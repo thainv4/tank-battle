@@ -21,11 +21,14 @@ expect() {
   echo "ok: $name"
 }
 base=https://localhost:8443
+# The game server refuses clients of another protocol version, so ask the source which one is current.
+version=$(sed -n 's/^export const PROTOCOL_VERSION = \([0-9][0-9]*\);.*/\1/p' ../packages/protocol/src/messages.ts)
+[ -n "$version" ] || fail "protocol: PROTOCOL_VERSION not found in packages/protocol/src/messages.ts"
 expect "web: index page" '<title>' "$base/"
 expect "game: /ws/health" '"ok":true' "$base/ws/health"
 expect "api: /api/health" '"ok":true' "$base/api/health"
 expect "api: guest sign-in (needs the database)" '"rating":1000' -X POST "$base/api/auth/guest"
 expect "game: create a room" sessionId -X POST -H 'content-type: application/json' \
-  -d '{"v":1,"name":"Smoke"}' "$base/ws/matchmake/create/battle"
+  -d "{\"v\":$version,\"name\":\"Smoke\"}" "$base/ws/matchmake/create/battle"
 expect "caddy: /api/internal is blocked" '\[http 404\]' -X POST "$base/api/internal/matches"
 echo "Everything answers."

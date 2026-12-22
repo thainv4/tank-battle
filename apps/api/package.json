@@ -1,0 +1,37 @@
+{
+  "name": "@tank/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "prisma generate",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "pnpm build && node --env-file=../../dev.env --env-file-if-exists=../../dev.local.env dist/dev/main.js",
+    "start": "node dist/src/main.js",
+    "migrate": "prisma migrate deploy",
+    "typecheck": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.3",
+    "@nestjs/core": "^12.7.3",
+    "@nestjs/platform-express": "^12.7.3",
+    "@nestjs/throttler": "^6.8.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@tank/core": "workspace:*",
+    "@tank/protocol": "workspace:*",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "jose": "^6.3.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@nestjs/testing": "^12.7.3",
+    "@types/express": "^5.0.6",
+    "pglite-prisma-adapter": "^0.7.2",
+    "prisma": "7.10.1"
+  }
+}

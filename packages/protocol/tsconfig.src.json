@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "rootDir": "src",
+    "outDir": "../../node_modules/.cache/tsc/protocol",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/protocol.tsbuildinfo"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"],
+  "references": [{ "path": "../core/tsconfig.src.json" }]
+}

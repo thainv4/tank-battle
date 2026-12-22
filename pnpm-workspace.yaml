@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  # Fetches the engine that runs database migrations.
+  "@prisma/engines": true
+  prisma: true
+  # Optional native speed-up; the pure JS fallback is fine.
+  msgpackr-extract: false

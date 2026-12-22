@@ -1,0 +1,341 @@
+import {
+  BOTS,
+  isTeamId,
+  POWERUPS,
+  TEAMS,
+  powerup,
+  type ItemId,
+  type KillCause,
+  type Tank,
+} from "@tank/core";
+import type { SessionEvent } from "../game/session.ts";
+import type { GameView } from "../game/view.ts";
+import { formatTime, summarize } from "../game/summary.ts";
+import { isBetter, loadBest, noteRun, runOf, type Run } from "../game/survival-record.ts";
+import { vi } from "../i18n/vi.ts";
+import { CONFETTI } from "../theme.ts";
+import {
+  boomPicture,
+  giftPicture,
+  powerupPicture,
+  starPicture,
+  tankPicture,
+  teamPicture,
+} from "../render/art.ts";
+import { byId, el, img, key } from "./dom.ts";
+import type { Handing } from "./daily.ts";
+import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
+import { ICONS } from "./icons.ts";
+
+const FEED_LIMIT = 4;
+const FEED_TIME = 4500;
+const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
+/** Same condition as the desktop layout in style.css. */
+const DESKTOP = "(min-width:900px) and (min-height:501px)";
+
+/** Everything around the canvas during a match: clock, team list, feed, overlays. */
+export class Hud {
+  private readonly chips = new Map<string, { node: HTMLElement; signature: string }>();
+  private readonly wide = matchMedia(DESKTOP);
+  private heldSignature = "";
+  private online = false;
+  private session: GameView | null = null;
+  /** The record in survival before this run. */
+  private best: Run | null = null;
+  private livesNode = el("div", { class: "chip lives" });
+
+  constructor() {
+    byId("hStar").replaceWith(img(starPicture(), "", vi.roundWins));
+    byId("hBoom").replaceWith(img(boomPicture(), "", vi.kills));
+    byId("bBack").innerHTML = ICONS.menu;
+    byId("conf").replaceChildren(
+      ...Array.from({ length: 26 }, (_, i) => {
+        const piece = el("i");
+        piece.style.left = `${(i * 37) % 100}%`;
+        piece.style.background = CONFETTI[i % CONFETTI.length] ?? "";
+        piece.style.animationDelay = `${-(i * 0.41) % 2.6}s`;
+        return piece;
+      }),
+    );
+    this.placeFeed();
+    this.wide.addEventListener("change", () => {
+      this.placeFeed();
+    });
+  }
+
+  /** `online`: the match runs on a server, which does not pause, speed up or wait. */
+  attach(session: GameView | null, settings: ModeAndControl, online = false): void {
+    this.session = session;
+    this.online = online;
+    for (const id of ["bPause", "bSpeed", "bNext", "bMenu"]) byId(id).hidden = online;
+    byId("ping").hidden = !online;
+    byId("over").hidden = true;
+    const solo = settings.mode === "solo";
+    const free = settings.control === "free";
+    byId("ctrl").hidden = !solo;
+    byId("joy").hidden = !free;
+    byId("moveBtn").hidden = free;
+    byId("hint").textContent = tipFor(settings);
+    byId("deskKeys").replaceChildren(...keyHints(settings, online).flat());
+  }
+
+  setSound(on: boolean): void {
+    byId("bSnd").innerHTML = on ? ICONS.sound : ICONS.mute;
+  }
+
+  /** Round trip in ms; null while the connection is gone. */
+  setPing(ms: number | null): void {
+    const text = ms === null ? vi.online.reconnecting : vi.online.ping(Math.round(ms));
+    if (byId("ping").textContent !== text) byId("ping").textContent = text;
+  }
+
+  setSpeed(speed: number): void {
+    byId("bSpeed").textContent = `×${speed}`;
+  }
+
+  handle(events: readonly SessionEvent[]): void {
+    const { session } = this;
+    if (!session) return;
+    for (const e of events) {
+      if (e.type === "roundStarted") this.resetRound(session);
+      else if (e.type === "waveStarted") {
+        byId("round").textContent = String(e.wave);
+        this.keepRun(session);
+      } else if (e.type === "tankKilled") {
+        this.addFeed(session.state.tanks, e.by, e.tank, e.cause);
+        if (session.humansDown && session.state.tanks.some((t) => t.alive)) this.showNote(session);
+      } else if (e.type === "tankArrived" && !session.humansDown) byId("note").hidden = true;
+      else if (e.type === "roundOver") this.showResult(session, e.outcome);
+      // Decided without a round result, because nobody was left to play against.
+      else if (e.type === "matchOver" && byId("over").hidden) this.showResult(session, "win");
+    }
+  }
+
+  /** Cheap to call every frame: only touches what changed. */
+  update(): void {
+    const { session } = this;
+    if (!session) return;
+    byId("time").textContent = formatTime(session.state.time);
+    byId("pause").hidden = !session.paused;
+    const icon = session.paused ? "play" : "pause";
+    const button = byId("bPause");
+    if (button.dataset.icon !== icon) {
+      button.dataset.icon = icon;
+      button.innerHTML = ICONS[icon];
+    }
+    for (const t of session.state.tanks) this.updateChip(session, t);
+    const { survival } = session.state;
+    if (survival) {
+      const hearts = "♥".repeat(Math.max(0, survival.lives));
+      if (this.livesNode.textContent !== hearts) this.livesNode.textContent = hearts;
+    }
+    const [first, second] = session.localIds;
+    const own = session.state.tanks.find((t) => t.id === first);
+    if (own?.ghost && second === undefined) this.updateGhost(own.cooldown);
+    else this.updateHeld(own?.alive && second === undefined ? own.item : null);
+  }
+
+  private resetRound(session: GameView): void {
+    const { survival } = session.state;
+    byId("roundLabel").parentElement?.classList.toggle("of", !!session.roundLimit);
+    byId("roundLabel").textContent = survival ? vi.survival.wave : vi.round;
+    byId("round").textContent = survival
+      ? "1"
+      : session.roundLimit
+        ? `${session.match.round}/${session.roundLimit}`
+        : String(session.match.round);
+    byId("feed").replaceChildren();
+    byId("note").hidden = true;
+    byId("over").hidden = true;
+    this.chips.clear();
+    const order = (t: Tank) => (TEAMS as readonly string[]).indexOf(t.side);
+    for (const t of session.state.tanks.toSorted((a, b) => order(a) - order(b)))
+      this.chips.set(t.id, {
+        node: el("div", {
+          class: session.localIds.includes(t.id) ? "chip me" : "chip",
+          title: tagOf(t),
+        }),
+        signature: "",
+      });
+    byId("chips").replaceChildren(...[...this.chips.values()].map((c) => c.node));
+    if (!survival) return;
+    // The bots come and go too fast for a list: lives and the record are what counts.
+    this.best = loadBest(session.state.config.control);
+    this.livesNode.title = vi.survival.lives;
+    const best = this.best ? vi.survival.best(this.best.wave) : vi.survival.noBest;
+    byId("chips").append(this.livesNode, el("div", { class: "chip best" }, best));
+  }
+
+  private updateChip(session: GameView, t: Tank): void {
+    const chip = this.chips.get(t.id);
+    if (!chip) return;
+    const wins = session.match.wins[t.side] ?? 0;
+    const effects = !t.alive
+      ? []
+      : POWERUPS.filter((p) => (p.kind === "buff" ? t.buffs[p.id] > 0 : t.item?.type === p.id));
+    const signature = [wins, t.kills, t.alive, ...effects.map((p) => p.id)].join("|");
+    if (signature === chip.signature) return;
+    chip.signature = signature;
+    chip.node.classList.toggle("dead", !t.alive);
+    chip.node.replaceChildren(
+      img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]?.pattern), "av"),
+      ...(isTeamId(t.side) ? [img(teamPicture(t.side), "tm", vi.teams[t.side])] : []),
+      el("span", { class: "nm" }, t.name),
+      el("span", { class: "ef" }, ...effects.map((p) => img(powerupPicture(p.id), "", p.label))),
+      // One long round: only the tanks destroyed count, on every screen size.
+      ...(session.state.survival
+        ? [img(boomPicture(), "st", vi.kills), el("b", { title: vi.kills }, String(t.kills))]
+        : [
+            img(starPicture(), "st"),
+            el("b", { title: vi.roundWins }, String(wins)),
+            el("b", { class: "kl", title: vi.kills }, String(t.kills)),
+          ]),
+    );
+  }
+
+  /** The end of a daily challenge: what became of it, and what the button does. */
+  setVerdict(text: string, state: Handing): void {
+    byId("overTitle").textContent = vi.daily.title;
+    byId("overSub").textContent = text;
+    byId("bNext").textContent = state === "retry" ? vi.daily.retry : vi.daily.board;
+    this.lockNext(state === "sending");
+  }
+
+  private lockNext(locked: boolean): void {
+    (byId("bNext") as HTMLButtonElement).disabled = locked;
+  }
+
+  private keepRun(session: GameView): Run {
+    const run = runOf(session.state, session.localIds[0] ?? "");
+    noteRun(session.state.config.control, run);
+    return run;
+  }
+
+  private showNote(session: GameView): void {
+    const lives = session.state.survival?.lives;
+    if (lives !== undefined) {
+      byId("note").textContent = vi.survival.back(lives);
+      byId("note").hidden = lives <= 0;
+      return;
+    }
+    const ghost = session.state.tanks.some((t) => t.ghost && session.localIds.includes(t.id));
+    byId("note").textContent = ghost
+      ? vi.ghost.note
+      : this.online
+        ? vi.online.watching
+        : vi.allHumansDown;
+    byId("note").hidden = false;
+  }
+
+  /** What the item button does for a ghost. */
+  private updateGhost(cooldown: number): void {
+    const wait = Math.max(0, Math.ceil(cooldown));
+    const signature = `ghost${wait}`;
+    if (signature === this.heldSignature) return;
+    this.heldSignature = signature;
+    const button = byId("itemBtn");
+    button.hidden = byId("held").hidden = false;
+    button.classList.toggle("wait", wait > 0);
+    button.replaceChildren(
+      img(giftPicture(), "", vi.ghost.drop),
+      ...(wait ? [el("b", {}, String(wait))] : []),
+    );
+    byId("held").replaceChildren(
+      img(giftPicture()),
+      el("span", {}, wait ? vi.ghost.wait(wait) : vi.ghost.drop),
+      key("G"),
+    );
+  }
+
+  private updateHeld(item: { type: ItemId; count: number } | null): void {
+    const signature = item ? `${item.type}${item.count}` : "";
+    if (signature === this.heldSignature) return;
+    this.heldSignature = signature;
+    byId("itemBtn").classList.remove("wait");
+    byId("itemBtn").hidden = byId("held").hidden = !item;
+    if (!item) return;
+    const count = item.count > 1 ? ` ×${item.count}` : "";
+    byId("itemBtn").replaceChildren(img(powerupPicture(item.type), "", powerup(item.type).label));
+    byId("held").replaceChildren(
+      img(powerupPicture(item.type)),
+      el("span", {}, vi.held[item.type] + count),
+      key("G"),
+    );
+  }
+
+  private addFeed(tanks: readonly Tank[], by: string, victimId: string, cause: KillCause): void {
+    const victim = tanks.find((t) => t.id === victimId);
+    const killer = tanks.find((t) => t.id === by) ?? victim;
+    if (!victim || !killer) return;
+    const self = killer === victim;
+    const entry = el(
+      "div",
+      {},
+      img(tankPicture(killer.color, self)),
+      el(
+        "span",
+        {},
+        killer.name,
+        el("br"),
+        " ",
+        el(
+          "small",
+          {},
+          cause === "forfeit"
+            ? vi.leftMatch
+            : cause === "zone"
+              ? vi.fellOff
+              : self
+                ? vi.killedSelf
+                : vi.killed(victim.name),
+        ),
+      ),
+      img(boomPicture(), "bm"),
+    );
+    const feed = byId("feed");
+    feed.append(entry);
+    while (feed.children.length > FEED_LIMIT) feed.firstElementChild?.remove();
+    setTimeout(() => {
+      entry.remove();
+    }, FEED_TIME);
+  }
+
+  private showResult(session: GameView, outcome: Parameters<typeof summarize>[2]): void {
+    const { title, detail, color } = summarize(
+      session.state,
+      session.match,
+      outcome,
+      session.champion,
+    );
+    const run = session.state.survival ? this.keepRun(session) : null;
+    const champion = run ? isBetter(run, this.best) : session.champion !== null;
+    byId("overPic").replaceChildren(img(color ? tankPicture(color, false, 8) : boomPicture()));
+    byId("overTitle").textContent = title;
+    // Online nobody has to press anything; say so instead of showing buttons.
+    const next = champion ? vi.online.toLobby : vi.online.nextRound;
+    byId("overSub").textContent = [detail, ...(this.online ? [next] : [])]
+      .filter(Boolean)
+      .join(" · ");
+    this.lockNext(false);
+    byId("bNext").textContent = run
+      ? vi.survival.again
+      : champion
+        ? vi.over.newMatch
+        : vi.over.next;
+    if (run && champion) byId("overSub").textContent = `${vi.survival.newBest} ${detail}`;
+    byId("over").classList.toggle("champ", champion);
+    byId("conf").hidden = !champion;
+    byId("note").hidden = true;
+    byId("over").hidden = false;
+  }
+
+  /** The feed sits in the side column on desktop and on the picture frame elsewhere. */
+  private placeFeed(): void {
+    if (this.wide.matches) byId("feedDesk").append(byId("feed"));
+    else byId("stage").insertBefore(byId("feed"), byId("note"));
+  }
+}
+
+function tagOf(t: Tank): string {
+  return BOT_TAGS.get(t.botId ?? "") ?? "";
+}

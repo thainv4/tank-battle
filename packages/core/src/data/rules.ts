@@ -1,0 +1,69 @@
+import type { Difficulty } from "../types.ts";
+import type { PowerupId } from "./powerups.ts";
+
+/** `classic` is the prototype, number by number; `arcade` is what people play. */
+export type RulesId = "classic" | "arcade";
+
+export interface PickupRules {
+  /** Seconds until the first box, then between boxes: `spawnMin` plus up to `spawnSpread`. */
+  readonly firstSpawn: number;
+  readonly spawnMin: number;
+  readonly spawnSpread: number;
+  readonly maxOnField: number;
+  /** Boxes lying there when the round begins. */
+  readonly initial: number;
+  /** Share of the boxes that appear in the middle, `CENTER` in data/arena.ts. */
+  readonly centerShare: number;
+  /** Keep boxes off cells that hold another box or a tank. */
+  readonly ownCell: boolean;
+  /** How far, in px, a bot that likes boxes leaves its way for one it can see. */
+  readonly botDetour: number;
+}
+
+export interface ZoneRules {
+  /** Seconds at which the outermost ring of cells still there falls away. */
+  readonly closes: readonly number[];
+  /** How long before that everybody can see it coming. */
+  readonly warning: number;
+}
+
+/** Everything that differs between two sets of rules. Constants shared by all live elsewhere. */
+export interface Ruleset {
+  /** What can be in a box. */
+  readonly powerups: readonly PowerupId[];
+  readonly pickups: PickupRules;
+  /** The arena shrinks from the border; null = it stays as it is. */
+  readonly zone: ZoneRules | null;
+  /** Factor on the distance each bot likes to keep: below 1 they fight at closer quarters. */
+  readonly botKeep: number;
+  /**
+   * Least seconds between two shots of a bot. With the spin controls this is what makes bots weak
+   * or strong: they get one chance per turn, and up close even a bad aim hits.
+   */
+  readonly botPause: Readonly<Record<Difficulty, number>>;
+}
+
+const CLASSIC: Ruleset = {
+  powerups: ["shield", "rapid", "speed", "mine", "missile"],
+  pickups: {
+    ...{ firstSpawn: 3, spawnMin: 5, spawnSpread: 4, maxOnField: 3 },
+    ...{ initial: 0, centerShare: 0, ownCell: false, botDetour: 0 },
+  },
+  zone: null,
+  botKeep: 1,
+  botPause: { easy: 0, normal: 0, hard: 0 },
+};
+
+export const RULES: Record<RulesId, Ruleset> = {
+  classic: CLASSIC,
+  arcade: {
+    powerups: [...CLASSIC.powerups, "scatter", "reverse", "spinner", "lock"],
+    pickups: {
+      ...{ firstSpawn: 1.5, spawnMin: 1.5, spawnSpread: 1.5, maxOnField: 6 },
+      ...{ initial: 4, centerShare: 0.7, ownCell: true, botDetour: 120 },
+    },
+    zone: { closes: [25, 35, 45], warning: 4 },
+    botKeep: 0.5,
+    botPause: { easy: 3.5, normal: 0, hard: 0 },
+  },
+};

@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+dist
+docs
+.claude
+*.md
+playwright-report
+test-results
+dist-e2e
+apps/api/src/generated

@@ -1,0 +1,105 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function openOnline(page: Page, name: string): Promise<void> {
+  await page.goto("/?debug");
+  await page.getByRole("button", { name: "Chơi online" }).click();
+  await page.getByLabel("Tên của bạn").fill(name);
+}
+const noSidewaysScroll = async (page: Page) => {
+  const extra = await page.evaluate(() => {
+    const d = document.documentElement;
+    return d.scrollWidth - d.clientWidth;
+  });
+  expect(extra).toBe(0);
+};
+
+test("two friends meet by room code, play, and survive a reload", async ({ page, browser }) => {
+  await openOnline(page, "Thái");
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Tạo phòng" }).click();
+  await expect(page.locator("#roomCode")).toHaveText(/^[A-Z]{4}$/);
+  const code = (await page.locator("#roomCode").textContent()) ?? "";
+
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(`/?room=${code}`);
+  await expect(other.getByLabel("Vào phòng của bạn bè bằng mã")).toHaveValue(code);
+  await other.getByLabel("Tên của bạn").fill("Lan");
+  await other.getByRole("button", { name: "Vào phòng" }).click();
+  await expect(page.locator("#players")).toContainText("Lan");
+  await expect(other.getByRole("button", { name: "Bắt đầu" })).toBeHidden();
+  await noSidewaysScroll(page);
+
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  for (const p of [page, other]) {
+    await expect(p.locator("#game")).toBeVisible();
+    await expect(p.locator(".chip")).toHaveCount(6);
+    await expect(p.locator(".chip.me")).toHaveCount(1);
+    await expect(p.locator("#ping")).toHaveText(/\d+ ms/);
+    await expect(p.locator("#bPause")).toBeHidden();
+  }
+  await expect(page.locator("#time")).not.toHaveText("00:00.0", { timeout: 8000 });
+
+  // Like a reload, but the page has taken `debug` out of its address meanwhile.
+  await other.goto("/?debug");
+  await expect(other.locator("#game")).toBeVisible();
+  await expect(other.locator(".chip.me")).toContainText("Lan");
+  // The server says who is moving, so this only passes if it listens to the new page.
+  await other.keyboard.down("KeyW");
+  await other.waitForFunction(() =>
+    window.tankDebug()?.state.tanks.some((t) => t.id === "p2" && t.moving),
+  );
+  await other.keyboard.up("KeyW");
+
+  await other.getByRole("button", { name: "Về menu" }).first().click();
+  await expect(other.locator("#online")).toBeVisible();
+  await expect(page.locator("#feed")).toContainText("Lan");
+  await other.context().close();
+});
+
+test("two friends on one side play a whole match against two bots", async ({ page, browser }) => {
+  await openOnline(page, "Thái");
+  const form = page.locator("#roomOpts");
+  await form.getByRole("button", { name: "Đồng đội 2v2" }).click();
+  await expect(form.getByText("Số xe trong trận")).toBeHidden();
+  await form.getByRole("button", { name: "1 ván" }).click();
+  await page.getByRole("button", { name: "Tạo phòng" }).click();
+  await expect(page.locator("#roomCode")).toHaveText(/^[A-Z]{4}$/);
+  const code = (await page.locator("#roomCode").textContent()) ?? "";
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(`/?room=${code}`);
+  await other.getByLabel("Tên của bạn").fill("Lan");
+  await other.getByRole("button", { name: "Vào phòng" }).click();
+  await other.getByRole("button", { name: "Sang đội này" }).click();
+  await expect(page.getByRole("button", { name: "Sang đội này" })).toHaveCount(1);
+  await expect(page.locator("#players li")).toHaveText([
+    "Đội Tam Giác",
+    /Thái/,
+    /Lan/,
+    /Đội Vuông/,
+    "Máy",
+    "Máy",
+  ]);
+  await noSidewaysScroll(page);
+
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  for (const p of [page, other]) {
+    await expect(p.locator(".chip")).toHaveCount(4);
+    await expect(p.getByAltText("Đội Tam Giác")).toHaveCount(2);
+  }
+  for (const p of [page, other])
+    await expect(p.locator("#overTitle")).toHaveText(/^(Đội .+ vô địch!|Hòa.*|Hết giờ.*)$/, {
+      timeout: 45_000,
+    });
+  await other.context().close();
+});
+
+test("a wrong code is explained", async ({ page }) => {
+  await openOnline(page, "");
+  const code = page.getByLabel("Vào phòng của bạn bè bằng mã");
+  await code.fill("12");
+  await page.getByRole("button", { name: "Vào phòng" }).click();
+  await expect(page.locator("#onlineNote")).toContainText("4 chữ cái");
+  await code.fill("zzzz");
+  await page.getByRole("button", { name: "Vào phòng" }).click();
+  await expect(page.locator("#onlineNote")).toContainText("Không tìm thấy phòng");
+});

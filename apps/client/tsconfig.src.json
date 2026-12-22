@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "rootDir": "src",
+    "outDir": "../../node_modules/.cache/tsc/client",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/client.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [{ "path": "../../packages/core/tsconfig.src.json" }]
+}

@@ -1,0 +1,243 @@
+# Kế hoạch triển khai Tank Battle
+
+Mỗi task có **Xong khi** (Definition of Done). Làm theo thứ tự; đánh dấu `[x]` khi xong.
+Nguồn luật chơi khi port: `docs/legacy/prototype.html`.
+
+---
+
+## Phase 0 — Khung dự án (≈ 0,5 ngày)
+
+- [x] **0.1 Monorepo.** pnpm workspaces (`apps/*`, `packages/*`), Node LTS, `tsconfig.base.json`
+  (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), project references.
+  Package names: `@tank/core`, `@tank/client`.
+  *Xong khi:* `pnpm install && pnpm typecheck` chạy được trên repo rỗng.
+- [x] **0.2 Chất lượng code.** ESLint flat config (typescript-eslint, `import/no-cycle`,
+  rule cấm `Math.random`/`Date.now`/`performance` trong `packages/core`), Prettier, Vitest
+  workspace, `.editorconfig`, `.gitignore`, `.nvmrc`.
+  *Xong khi:* `pnpm lint` và `pnpm test` chạy (0 test vẫn pass).
+- [x] **0.3 Client rỗng.** `apps/client` Vite + TS, trang hiện canvas trắng, import được `@tank/core`.
+  *Xong khi:* `pnpm dev` mở được trang; `pnpm build` ra `apps/client/dist`.
+- [ ] **0.4 CI.** GitHub Actions: install (cache pnpm) → typecheck → lint → test → build, cho PR và `main`.
+  Đã viết `.github/workflows/ci.yml`; chưa chạy vì repo chưa có remote.
+  *Xong khi:* workflow xanh trên commit đầu.
+
+## Phase 1 — Tách logic vào `packages/core` (≈ 2 ngày)
+
+Port từ prototype, giữ nguyên thông số (CELL 80, lưới 11×7, TR 13, TSPD 95, SPIN 2.7, BSPD 300,
+đạn chạm tường là biến mất (không nảy), sống tối đa 9 giây, mìn kích hoạt sau 1 giây, bán kính nổ 54…).
+
+- [x] **1.1 Kiểu dữ liệu & RNG.** `types.ts`: `GameConfig`, `GameState`, `Tank`, `Bullet`,
+  `Mine`, `Missile`, `Pickup`, `TankInput`, `GameEvent` (union có `type`). `rng.ts`:
+  mulberry32, state là số nguyên lưu trong `GameState`.
+  *Xong khi:* test: cùng seed sinh cùng dãy 1000 số.
+- [x] **1.2 Bản đồ.** `maze.ts`: DFS backtracker + đục tường theo `mapStyle` (maze/mixed/open),
+  xuất `hw`, `vw`, `walls[]`; BFS `nextStep`; `lineOfSight`.
+  *Xong khi:* test: mọi ô đều tới được nhau (1000 seed); tường biên luôn kín.
+- [x] **1.3 Vật lý.** `physics.ts`: đẩy xe ra khỏi tường (circle vs AABB), xe đẩy xe, đạn chạm
+  tường thì bị huỷ (không nảy, 2 sub-step), đạn chạm đạn triệt tiêu.
+  *Xong khi:* test: đạn bắn vào tường bị huỷ ngay, vận tốc không bao giờ đổi hướng; đạn không xuyên tường ở 60 Hz;
+  xe không bao giờ nằm trong tường sau 10k bước ngẫu nhiên.
+- [x] **1.4 Mô phỏng.** `simulate.ts`: `createGame(config, seed)`,
+  `step(state, inputs: Record<tankId, TankInput>): GameEvent[]` — bước cố định 1/60.
+  Gồm: điều khiển `spin` / `spinrev` / `free`, bắn + hồi chiêu + giới hạn đạn, khiên,
+  bắn nhanh, tăng tốc, mìn (nổ dây chuyền), tên lửa tự dẫn, hộp vật phẩm, kết thúc ván
+  (≤1 xe sống hoặc hết 90 giây, trễ 1,2 giây).
+  *Xong khi:* test tất định: chạy 2 lần cùng seed + cùng input ⇒ `hashState()` giống hệt.
+- [x] **1.5 Dữ liệu.** `data/powerups.ts`, `data/bots.ts` (6 tính cách: err, keep, dodge, mine,
+  cd, spd, tag), `data/tank.ts`. Không còn số “ma thuật” trong `simulate.ts`.
+  *Xong khi:* đổi một số trong data đổi hành vi mà không sửa code khác.
+- [x] **1.6 Bot.** `bot.ts`: `botInput(state, tankId, difficulty): TankInput` — chỉ đọc state,
+  dùng RNG của state; né mìn/đạn/tên lửa, ngắm, đi nhặt vật phẩm, BFS tìm đường, chống kẹt.
+  Kiểu `spin`: bot cũng chỉ được `move`/`fire`, phải chờ xoay đúng hướng.
+  *Xong khi:* test: 6 bot tự đấu 200 ván không lỗi, ≥ 90% ván kết thúc trước giờ giới hạn.
+- [x] **1.7 CLI mô phỏng.** `pnpm sim -- --rounds N --mode spin --map mixed` in tỉ lệ thắng từng bot,
+  thời lượng ván trung bình, số mạng hạ trung bình.
+  *Xong khi:* chạy 500 ván < 30 giây; dùng để cân bằng (skill `sim-balance`).
+
+## Phase 2 — Client offline bằng parity với prototype (≈ 2–3 ngày)
+
+- [x] **2.1 Vòng lặp.** Accumulator bước cố định 60 Hz, vẽ theo `requestAnimationFrame`
+  (nội suy vị trí giữa 2 bước), tạm dừng khi tab ẩn, tua ×1/×2/×3.
+- [x] **2.2 Renderer.** `render/` tách: sàn caro, lớp decal (vệt xích, vết cháy) trên canvas phụ,
+  tường có bóng, xe (bóng, xích chuyển động, giật nòng, chớp lửa), khiên, đạn có vệt, mìn nhấp nháy,
+  tên lửa, hộp vật phẩm nhấp nhô, hạt nổ, rung màn hình, đếm ngược 3-2-1. Hỗ trợ devicePixelRatio.
+  *Xong khi:* ảnh chụp Playwright giống prototype về bố cục và màu.
+- [x] **2.3 Input.** Bàn phím (1P, 2P cùng máy), cảm ứng: nút ĐI + BẮN + vật phẩm (kiểu spin),
+  cần điều khiển (kiểu free). Map phím cấu hình được trong một file.
+- [x] **2.4 Âm thanh.** WebAudio tổng hợp (không file), phát từ `GameEvent`, nút tắt tiếng, mở
+  AudioContext ở lần chạm đầu.
+- [x] **2.5 UI.** Menu cài đặt (kiểu điều khiển, chế độ, bản đồ, số bot, độ khó, vật phẩm, thắng trước N),
+  HUD (tên vòng, đồng hồ, chip người chơi có ★ thắng · ✕ hạ · hiệu ứng), bảng tin “A 🎯 B”,
+  màn tạm dừng, màn kết thúc ván/trận. Lưu cài đặt vào localStorage.
+- [x] **2.6 E2E.** Playwright test: mở menu → bắt đầu “Xem AI đấu” → chờ một ván kết thúc;
+  test “Tự lái” nhấn giữ W 1 giây thì xe đổi vị trí.
+- [ ] **2.7 Deploy tĩnh.** Cloudflare Pages (hoặc IIS nội bộ: `web.config` cho SPA + cache header).
+  Đã có `public/_headers` (Cloudflare) và `public/web.config` (IIS); còn thiếu bước đẩy lên và lấy link.
+  *Xong khi:* link công khai chạy được trên Chrome desktop và Safari iOS.
+- [ ] **2.8 Giao diện điện thoại và máy tính bảng.** Đã có: bố cục theo kích thước màn hình trong `style.css`
+  (điện thoại dọc, điện thoại xoay ngang, máy tính bảng cảm ứng, màn hẹp < 375px), vùng an toàn tai thỏ
+  (`safe-area-inset`), vùng chạm ≥ 44px, E2E trên desktop, Pixel 7 (390×844), iPad dọc (820×1180) và iPad ngang
+  (1180×820). Còn làm: thử tay trên máy thật (E2E chạy bằng Chromium, chưa phải Safari).
+  *Xong khi:* ở 390px, iPad dọc và iPad ngang: chơi được hết một ván bằng cảm ứng; nút điều khiển ≥ 44px và
+  không bị HUD hay bàn cờ che; menu và màn kết thúc không phải cuộn ngang; E2E xanh trên cả 4 cấu hình;
+  thử tay trên một máy iOS và một máy Android thật.
+- [x] **2.9 Âm thanh đầy đủ.** Vẫn tổng hợp bằng WebAudio, không file, không thư viện. `audio/cues.ts`: bảng tiếng
+  động nhiều lớp, tiếng riêng cho xe mình, cho từng vật phẩm, thắng/thua, bấm nút; to nhỏ và trái phải theo vị trí.
+  `audio/music.ts`: nhạc menu và nhạc trận viết bằng dữ liệu, dày dần khi sân thu hẹp, còn hai phe, hoặc ở các đợt
+  sau của Sinh tồn. `audio/engine.ts`: tiếng máy xe. Menu có “Tiếng động” và “Nhạc nền” (Không/Nhỏ/To).
+  *Xong khi:* E2E đo tín hiệu ra loa: có tiếng ở menu và trong trận, tắt thì im. Còn làm: nghe thử trên máy thật.
+
+**Mốc 1: bản offline hoàn chỉnh trên web.**
+
+## Phase 3 — Chơi online (≈ 4–6 ngày)
+
+Thiết kế: server có thẩm quyền chạy `core` 60 Hz; client gửi input khi thay đổi (kèm `seq`);
+server gửi snapshot nén 20 Hz bằng message riêng (không dùng `@colyseus/schema` cho state game,
+để `core` không phụ thuộc Colyseus); client nội suy trễ ~100 ms; xe của mình dự đoán nhẹ.
+
+- [x] **3.0 Chuẩn bị cho server.** (a) Luồng trận đấu vào core: `createMatch(config, target, seed)`,
+  `stepMatch(match, inputs)` (đếm ngược theo tick, ghi thắng, vô địch), `nextRound(match)`; seed
+  từng ván lấy từ RNG của trận. Client `Session` chỉ còn accumulator, tạm dừng, tua, nội suy.
+  (b) `step` không tự gọi bot: thiếu input ⇒ đứng yên với mọi xe; `withBots(state, inputs)` gán AI
+  cho bot chưa có input; input có thể là `Controller` được gọi đúng lượt xe (giữ parity prototype).
+  *Xong khi:* cùng seed + input ⇒ cả trận giống hệt; legacy parity vẫn xanh.
+- [x] **3.1** `apps/server` Colyseus + `@tank/core`; room `battle` với options (map, bots, items, target).
+- [x] **3.2** Giao thức `packages/protocol`: kiểu message, mã hoá snapshot gọn (mảng số, làm tròn).
+- [x] **3.3** Phòng bằng mã mời 4 ký tự, phòng công khai ghép nhanh, bot lấp chỗ trống,
+  chủ phòng bấm bắt đầu, xử lý rời/vào lại (`allowReconnection`).
+- [x] **3.4** Client: màn sảnh (tạo/vào phòng), nội suy, hiển thị ping.
+  *Xong khi:* sảnh và ô nhập mã mời dùng được trên điện thoại 390px và iPad (như 2.8).
+- [x] **3.5** Chống lạm dụng: giới hạn tốc độ message, kiểm tra input hợp lệ, giới hạn số phòng.
+- [x] **3.6** Test bằng `@colyseus/testing`: 2 client vào phòng, chơi hết một ván, kết quả khớp.
+- [x] **3.6b Ghi trận để tìm lỗi.** Core xuất/nhận bản ghi trận: `{ version, config, seed, inputs }`,
+  input chỉ lưu khi thay đổi (kèm số tick); input của bot không lưu (tính lại từ state).
+  Server lưu bản ghi mỗi trận; `pnpm sim -- --replay file.json` chạy lại headless và báo tick đầu tiên lệch.
+  *Xong khi:* test: ghi một trận rồi chạy lại ⇒ `hashState()` khớp ở mọi tick; đổi một input ⇒ báo đúng tick lệch.
+- [ ] **3.7** Docker Compose (server + Caddy HTTPS/WSS), deploy VPS; health check.
+  - [x] Docker Compose đủ bộ (web, game, api, postgres), health check, hướng dẫn `docs/DEPLOY.md`;
+    `deploy/smoke.sh` dựng thử và kiểm từng dịch vụ (chạy cả trong CI).
+  - [ ] Đưa lên VPS thật với tên miền.
+
+**Mốc 2: chơi online với bạn bè bằng mã phòng.**
+
+## Phase 4 — Tài khoản & xếp hạng (≈ 3–4 ngày)
+
+- [x] **4.1** `apps/api` NestJS + Prisma + PostgreSQL: `User`, `Match`, `MatchPlayer`, `Rating`.
+- [x] **4.2** Đăng nhập khách (tên ngẫu nhiên) + Google OAuth; JWT ngắn hạn.
+- [x] **4.3** Game server gửi kết quả trận qua endpoint nội bộ (token dịch vụ); tính Elo.
+- [x] **4.4** Trang bảng xếp hạng, hồ sơ, lịch sử trận ở client.
+  *Xong khi:* các trang dùng được trên điện thoại 390px và iPad (như 2.8).
+
+## Phase 5 — Mở rộng tuỳ chọn
+
+- PWA (cài lên màn hình chính), Capacitor cho iOS/Android.
+- Xem lại trận trong client (dùng bản ghi từ 3.6b, cần 7.1): thanh tua, tạm dừng, tốc độ, mở từ lịch sử trận;
+  gắn `version` luật chơi, bản ghi khác phiên bản thì báo không xem được.
+- Cướp cờ, bản đồ thiết kế sẵn + trình tạo bản đồ.
+- “Chỉ huy LLM”: service server gọi LLM mỗi 1–2 giây chọn mục tiêu cấp cao cho bot; bot vẫn tự canh bắn.
+- Giám sát: Sentry (client + server), log có cấu trúc, số liệu phòng/người chơi.
+
+## Phase 6 — Ván đấu vui hơn (đề xuất 1–5)
+
+Từ dùng trong ba phase này:
+
+- **Bộ luật (ruleset):** một bảng thông số chọn khi tạo ván. `classic` giữ đúng prototype, `arcade` là luật mới.
+- **Tất định (deterministic):** cùng số khởi đầu và cùng thao tác thì ván diễn ra y hệt.
+- **Snapshot:** ảnh chụp trạng thái ván mà server gửi cho client 20 lần mỗi giây.
+- **Buff:** hiệu ứng có thời hạn trên xe, ví dụ khiên 8 giây.
+
+Số đo trước khi làm (6 bot, kiểu `spin`, 500 ván mỗi bản đồ, seed 1):
+
+| Bản đồ | Hộp nhặt/ván | GPT thắng | Gemini thắng | Ván trung bình |
+| --- | --- | --- | --- | --- |
+| maze | 0,56 | 29% | 6% | 25,7 giây |
+| mixed | 0,28 | 36% | 6% | 18,8 giây |
+| open | 0,14 | 34% | 6% | 13,2 giây |
+
+- [x] **6.1 Bộ luật.** (nhỏ, làm đầu tiên) `data/rules.ts` có `classic` và `arcade`; thêm `rules` vào
+  `GameConfig` và `RoundInit`. Test `legacy-parity` chạy bằng `classic`; client, server và `pnpm sim` mặc định
+  `arcade`, `pnpm sim` thêm cờ `--rules`. Lúc này hai bộ còn giống nhau. Tăng `PROTOCOL_VERSION`; từ đây mỗi
+  thay đổi luật tăng `RULES_VERSION`.
+  *Xong khi:* parity vẫn giống từng bit; số đo của `arcade` trùng bảng trên.
+- [x] **6.2 Vật phẩm vào giữa trận.** (nhỏ, cần 6.1) Trong `arcade`: 4 hộp ngay đầu ván, hộp mới sau mỗi
+  1,5–3 giây, tối đa 6 hộp, 70% rơi vào vùng giữa 5×3 ô, không rơi vào ô đang có hộp. Bot thích nhặt đồ
+  (`seeker`) rẽ sang hộp trong tầm nhìn và cách dưới 120 px, kể cả khi đang thấy địch.
+  Thử nháp với các số này: nhặt 2,4–3,3 hộp/ván, GPT 27–31%, Gemini 8–9%, ván 18–29 giây.
+  *Xong khi:* mỗi bản đồ ≥ 2 hộp/ván; không bot nào > 31%; ván trung bình ≤ 30 giây.
+- [x] **6.3 Điểm nhấn pha bắn.** (nhỏ, độc lập) `apps/client/src/game/highlights.ts`: từ event và state suy ra
+  “Hạ đôi” (2 xe trong 3 giây), “Bắn xa”, “Suýt trúng”, “Trả thù”; mỗi loại có chữ và âm thanh. Phát bắn quyết
+  định: chơi offline quay chậm 0,5 giây; online chỉ phóng to nhẹ để hình không trễ so với server.
+  Tắt quay chậm và phóng to khi máy bật `prefers-reduced-motion`.
+  *Xong khi:* có test cho từng loại; core không đổi; đã xem ảnh chụp desktop và 390px.
+- [x] **6.4 Buff tổng quát.** (nhỏ, cần 6.1) Snapshot mã hoá buff theo bảng `POWERUPS`, thay cho ba cột cố định
+  shield/rapid/speed. Vật phẩm khai báo được: kiểu điều khiển nào dùng được, thuộc bộ luật nào, tác động lên
+  mình hay đối thủ.
+  *Xong khi:* thêm một buff thử trong test mà không phải sửa `snapshot.ts`.
+- [x] **6.5 Bốn vật phẩm mới.** (vừa, cần 6.4) Dùng skill `add-powerup`:
+  - [x] **Đạn chùm** (buff 6 giây): 3 viên hình quạt; giới hạn đạn tính theo loạt. Mọi kiểu điều khiển.
+  - [x] **Đảo chiều** (tác động lên đối thủ, 5 giây): xe xoay ngược. Chỉ `spin` và `spinrev`.
+  - [x] **Con quay** (buff 6 giây): xoay nhanh gấp đôi. Chỉ `spin` và `spinrev`.
+  - [x] **Khoá nòng** (bấm nút để dùng): ngừng xoay 2 giây để ngắm. Chỉ `spin` và `spinrev`.
+
+  *Xong khi:* bot biết dùng; xe của mình khi chơi online không giật lúc buff bắt đầu và kết thúc
+  (`predictTank`); không bot nào > 30%.
+- [x] **6.6 Vòng bo.** (vừa, cần 6.1) Vành ô ngoài cùng sập ở giây 25, vành kế ở 35 và 45, nhấp nháy cảnh báo
+  4 giây trước; cuối cùng còn 5×1 ô. Xe ở ô đã sập thì nổ, khiên không cứu, không ai được tính mạng
+  (`KillCause` thêm `zone`). Vành nào sập được tính từ `state.time`, không thêm gì vào snapshot. Lúc tạo bản đồ
+  đục thêm tường để mỗi vùng còn lại luôn liền nhau. Hộp không rơi vào ô sập; bot chạy khỏi ô sắp sập.
+  *Xong khi:* test 1000 seed: mọi vùng còn lại đều liền nhau; ván hết giờ < 0,5%; bot chết vì bo < 10% số xe nổ.
+- [x] **6.7 Hồn ma.** (vừa, cần 6.2 và 6.6) Người đã bị hạ lái hồn ma bằng chính `TankInput`: xoay, đi xuyên
+  tường, nút vật phẩm thả một hộp ngẫu nhiên, hồi 12 giây. Hộp hiện sau 1,5 giây, cách mọi xe ít nhất 1,5 ô.
+  Hồn ma không bắn, không chặn đạn. Bật ở phòng mã mời và “2 người”; tắt ở ghép nhanh vì trận đó tính Elo.
+  “Tự lái” giữ cách tua nhanh hiện tại.
+  *Xong khi:* bản ghi trận có hồn ma chạy lại khớp; server từ chối thả hộp sai luật; chơi được ở 390px.
+
+**Mốc 3: ván đấu mới. Mời vài người chơi thử trước khi sang Phase 7.**
+
+## Phase 7 — Chế độ mới (đề xuất 6)
+
+- [x] **7.1 Phép tính giống nhau trên mọi trình duyệt.** (vừa) JavaScript không bảo đảm `Math.sin`, `cos`,
+  `atan2`, `hypot` cho kết quả giống từng bit giữa Chrome, Safari và Node; lệch một chút là chạy lại trận ra kết
+  quả khác. Viết bản riêng trong `core/math.ts` chỉ dùng + − × ÷ và `Math.sqrt`; ESLint cấm bản gốc trong core;
+  test parity đưa cùng các hàm này vào prototype. Cần cho 7.5.
+  Đã khớp trên Node, Chromium và WebKit (`e2e/determinism.spec.ts`). Firefox chỉ chạy trong CI vì bản của
+  Playwright không mở được trên macOS 27, mà CI thì chưa chạy lần nào (0.4).
+  *Xong khi:* cùng một bản ghi ra `hashState()` giống nhau trên Node, Chromium, WebKit và Firefox (Playwright);
+  500 ván mô phỏng vẫn < 30 giây.
+- [x] **7.2 Phe.** (vừa) `Tank.side`: đấu tự do thì mỗi xe một phe. Ván kết thúc khi còn ≤ 1 phe; `winner`,
+  `wins`, `champion` tính theo phe.
+  *Xong khi:* đấu tự do cho kết quả y như trước; test 2v2 thắng, hoà, và một người rời trận.
+- [x] **7.3 Đồng đội 2v2.** (lớn, cần 7.2) Đạn xuyên qua đồng đội; mìn và tên lửa bỏ qua đồng đội; bot biết phe.
+  Phòng mã mời chọn phe ở sảnh, bot lấp chỗ trống; có cả bản offline. Phe hiện bằng viền và ký hiệu, không chỉ
+  bằng màu. Chưa tính Elo.
+  *Xong khi:* E2E 2 client cùng phe chơi hết trận với 2 bot; sảnh dùng được ở 390px và iPad.
+- [x] **7.4 Sinh tồn.** (lớn, cần 7.2) Một người, 3 mạng, chống từng đợt bot; các đợt nằm trong `data/waves.ts`.
+  Bot vào giữa ván ở ô xa người chơi và có báo trước; một loại bot xuất hiện nhiều lần nên cần id riêng. Tắt
+  vòng bo. Kỷ lục lưu trên máy. Chỉ offline, vì snapshot online cần danh sách xe cố định trong ván.
+  *Xong khi:* mô phỏng 200 lượt không lỗi, đợt sau khó hơn đợt trước; kỷ lục còn sau khi tải lại trang.
+- [x] **7.5 Thử thách hằng ngày.** (lớn, cần 7.1) API phát cấu hình và seed theo ngày (giờ Việt Nam): 5 ván với
+  5 bot, điểm = ván thắng × 3 + số xe hạ, bằng điểm thì ai xong nhanh hơn xếp trên. Client nộp bản ghi; API tự
+  chạy lại bằng cấu hình của mình rồi tính điểm, giới hạn độ dài bản ghi và số lần nộp. Mỗi người giữ điểm cao nhất.
+  *Xong khi:* bản ghi bị sửa hoặc sai ngày bị từ chối; bảng xếp hạng ngày dùng được ở 390px.
+
+**Mốc 4: có ba cách chơi mới.**
+
+## Phase 8 — Lý do quay lại (đề xuất 7)
+
+- [x] **8.4 Thành tích.** (vừa) Danh sách trong `packages/protocol`, tính ở API từ trận online đã lưu, ví dụ
+  “Hạ 50 xe”, “Thắng 10 trận”, “Chơi 7 ngày”. Khách cũng nhận; đăng nhập Google để giữ khi đổi máy.
+  *Xong khi:* một trận báo hai lần chỉ tính một lần; người chơi cũ được tính từ lịch sử có sẵn.
+- [x] **8.5 Ngoại hình.** (vừa, cần 8.4) Mở khoá hoa văn thân xe, vệt xích, kiểu nổ. Màu thân vẫn theo chỗ ngồi
+  để phân biệt các xe. API kiểm tra quyền dùng; không món nào đổi sức mạnh hay kích thước xe.
+  *Xong khi:* người khác trong phòng thấy đúng ngoại hình; món chưa mở khoá bị từ chối; 6 xe vẫn dễ phân biệt ở 390px.
+
+**Mốc 5: chơi xong có thứ để giữ và quay lại.**
+
+---
+
+## Cách giao việc cho Claude Code
+
+1. Mở phiên mới, bật Plan mode (Shift+Tab), gõ: *“Làm task 1.3 trong docs/PLAN.md”*.
+2. Duyệt kế hoạch Claude đưa ra, cho chạy. Claude phải chạy typecheck/lint/test trước khi báo xong.
+3. Phase 1, 3, 6 và 7 dùng subagent `netcode-reviewer` để soát tính tất định trước khi commit.
+4. Một task = một commit (hoặc một PR nếu dùng GitHub).

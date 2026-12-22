@@ -1,0 +1,14 @@
+node_modules
+dist
+*.tsbuildinfo
+playwright-report
+test-results
+.env
+.env.*
+!.env.example
+.DS_Store
+.claude/settings.local.json
+records
+dist-e2e
+apps/api/src/generated
+dev.local.env

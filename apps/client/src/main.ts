@@ -1,0 +1,262 @@
+import "@fontsource/baloo-2/latin-600.css";
+import "@fontsource/baloo-2/latin-700.css";
+import "@fontsource/baloo-2/latin-800.css";
+import "@fontsource/baloo-2/vietnamese-600.css";
+import "@fontsource/baloo-2/vietnamese-700.css";
+import "@fontsource/baloo-2/vietnamese-800.css";
+import "./style.css";
+import { Sound } from "./audio/sound.ts";
+import { Highlights } from "./game/highlights.ts";
+import { Session } from "./game/session.ts";
+import { DAILY, parseRoomCode } from "@tank/protocol";
+import { bindKeyboard, bindTouch } from "./input/bind.ts";
+import { Controls } from "./input/controls.ts";
+import { loadLook } from "./look-store.ts";
+import { AccountClient } from "./net/account.ts";
+import { API_URL } from "./net/endpoints.ts";
+import { OnlineSession } from "./net/online-session.ts";
+import { Renderer } from "./render/renderer.ts";
+import { DEFAULTS, effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
+import { byId } from "./ui/dom.ts";
+import { Hud } from "./ui/hud.ts";
+import { Menu } from "./ui/menu.ts";
+import { Online } from "./ui/online.ts";
+import { DailyPage } from "./ui/daily.ts";
+import { Ranking } from "./ui/ranking.ts";
+import { showScreen } from "./ui/screens.ts";
+
+const MAX_SPEED = 3;
+
+const params = new URLSearchParams(location.search);
+let settings = loadSettings();
+/** What the running match is played with. */
+let playing = settings;
+let session: Session | OnlineSession | null = null;
+let speed = 1;
+let highlights = new Highlights();
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+const controls = new Controls();
+const sound = new Sound(settings);
+const renderer = new Renderer(byId("cv") as HTMLCanvasElement);
+const hud = new Hud();
+const menu = new Menu(
+  settings,
+  (next) => {
+    applySettings(next);
+    sound.unlock();
+    hud.setSound(settings.sound);
+  },
+  startMatch,
+);
+hud.setSound(settings.sound);
+const accounts = new AccountClient(API_URL, localStorage);
+const online = new Online({
+  identify: (name) => accounts.identify(name),
+  onSession: startOnline,
+  onPing: (ms) => {
+    hud.setPing(ms);
+  },
+});
+const daily = new DailyPage({
+  accounts,
+  onStart: ({ config, seed }) => {
+    playing = { ...DEFAULTS, mode: "solo", control: config.control };
+    begin(new Session(playing, seed, { config, rounds: DAILY.rounds }));
+  },
+  onExit: () => {
+    showScreen("menu");
+  },
+  onVerdict: (text, state) => {
+    if (local()?.finished) hud.setVerdict(text, state);
+  },
+});
+new Ranking({
+  accounts,
+  onExit: () => {
+    online.enter();
+  },
+  onAccount: (account) => {
+    online.setName(account?.name ?? "");
+  },
+});
+
+function applySettings(next: Settings): void {
+  settings = next;
+  saveSettings(next);
+  sound.configure(next);
+}
+
+/** `?seed=5` replays the same match (all rounds); otherwise every match gets a fresh seed. */
+function matchSeed(): number {
+  const fixed = params.get("seed");
+  return fixed === null ? Math.floor(Math.random() * 2 ** 32) : Number(fixed);
+}
+
+function startMatch(): void {
+  playing = effective(settings);
+  begin(new Session(playing, matchSeed()));
+}
+
+function begin(next: Session): void {
+  controls.reset();
+  session = next;
+  // The first person at this device is the one with the account.
+  session.looks = { p1: loadLook() };
+  session.speed = speed;
+  session.slowMotion = !reducedMotion.matches;
+  highlights = new Highlights();
+  renderer.attach(session);
+  hud.attach(session, playing);
+  showScreen("game");
+}
+
+/** A match on the server begins, or (null) is over: `Online` then shows the lobby. */
+function startOnline(next: OnlineSession | null): void {
+  controls.reset();
+  session = next;
+  highlights = new Highlights();
+  renderer.attach(next);
+  if (!next) return;
+  hud.attach(next, { mode: "solo", control: next.state.config.control }, true);
+  showScreen("game");
+}
+
+function backToMenu(): void {
+  if (online.active) {
+    online.leave();
+    return;
+  }
+  session = null;
+  renderer.attach(null);
+  showScreen("menu");
+}
+
+function setPaused(paused: boolean): void {
+  controls.reset();
+  local()?.setPaused(paused);
+}
+
+/** The session if it runs in this page: only those can pause, speed up and go on by hand. */
+function local(): Session | null {
+  return session instanceof Session ? session : null;
+}
+
+const click = (id: string, action: () => void) => {
+  byId(id).addEventListener("click", action);
+};
+for (const id of ["bMenu", "bMenu2", "bBack"]) click(id, backToMenu);
+click("bNext", () => {
+  const own = local();
+  if (!own?.finished) own?.nextRound();
+  else if (daily.waiting) void daily.submit();
+  else {
+    backToMenu();
+    void daily.open();
+  }
+});
+click("bOnline", () => {
+  online.enter();
+});
+click("bOnlineBack", backToMenu);
+click("bResume", () => {
+  setPaused(false);
+});
+click("bPause", () => {
+  setPaused(!session?.paused);
+});
+click("bSpeed", () => {
+  speed = (speed % MAX_SPEED) + 1;
+  const own = local();
+  if (own) own.speed = speed;
+  hud.setSpeed(speed);
+});
+click("bSnd", () => {
+  applySettings({ ...settings, sound: !settings.sound });
+  menu.update(settings);
+  sound.unlock();
+  hud.setSound(settings.sound);
+});
+// A focused toolbar button would swallow Space and Enter, which are fire keys.
+for (const button of document.querySelectorAll<HTMLElement>(".tools button"))
+  button.addEventListener("click", () => {
+    button.blur();
+  });
+
+// Any gesture will do to start the sound: a reloaded page may be back in a match without a click.
+for (const type of ["pointerdown", "pointerup", "click", "keydown"])
+  document.addEventListener(type, () => {
+    sound.unlock();
+  });
+document.addEventListener("click", (e) => {
+  const button = e.target instanceof Element ? e.target.closest("button") : null;
+  // The buttons that drive the tank have sounds of their own.
+  if (button && !button.closest("#ctrl")) sound.click();
+});
+
+bindKeyboard(
+  controls,
+  () => session !== null && !session.paused && session.phase !== "over",
+  () => {
+    setPaused(!session?.paused);
+  },
+);
+bindTouch(controls, {
+  move: byId("moveBtn"),
+  fire: byId("fire"),
+  item: byId("itemBtn"),
+  joy: byId("joy"),
+  knob: byId("knob"),
+});
+byId("stage").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+});
+byId("ctrl").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+});
+document.addEventListener("visibilitychange", () => {
+  sound.setHidden(document.hidden);
+  if (document.hidden) setPaused(true);
+});
+
+const IDLE = { move: false, fire: false, item: false };
+function advance(game: Session | OnlineSession, now: number, dt: number) {
+  if (game instanceof OnlineSession) {
+    const { control } = game.state.config;
+    return game.advance(now, dt, () => controls.read("solo", control).p1 ?? IDLE);
+  }
+  const { mode, control } = playing;
+  return game.advance(dt, () => controls.read(mode, control));
+}
+
+let last = performance.now();
+function frame(now: number): void {
+  const dt = Math.max(0, (now - last) / 1000);
+  last = now;
+  if (session) {
+    const events = advance(session, now, dt);
+    renderer.handle(events);
+    hud.handle(events);
+    if (events.some((e) => e.type === "roundOver") && local()?.finished)
+      daily.finish(local() as Session);
+    sound.update(events, session);
+    for (const h of highlights.watch(events, session.state, session.localIds)) {
+      renderer.highlight(h);
+      sound.highlight(h.kind);
+    }
+    renderer.update(Math.min(dt, 0.1));
+    renderer.draw();
+    hud.update();
+  } else sound.update([], null);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const invitation = params.get("room");
+if (invitation !== null) {
+  online.enter(parseRoomCode(invitation));
+  history.replaceState(null, "", location.pathname);
+} else void online.resume();
+
+// Read-only window into the game for end-to-end tests and debugging.
+if (params.has("debug")) Object.assign(window, { tankDebug: () => session });

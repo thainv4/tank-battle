@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rootDir": ".",
+    "outDir": "../../node_modules/.cache/tsc/server",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/server.tsbuildinfo"
+  },
+  "include": ["src", "test", "vitest.config.ts"],
+  "references": [
+    { "path": "../../packages/core/tsconfig.src.json" },
+    { "path": "../../packages/protocol/tsconfig.src.json" }
+  ]
+}

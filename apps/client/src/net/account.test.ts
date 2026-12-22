@@ -1,0 +1,70 @@
+import { PLAIN_LOOK } from "@tank/protocol";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { AccountClient } from "./account.ts";
+
+/** A tiny account service: answers by "METHOD path". */
+let answers: Record<string, () => { status: number; body?: unknown }>;
+let calls: string[];
+const stored = new Map<string, string>();
+const store = {
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, value: string) => void stored.set(key, value),
+  removeItem: (key: string) => void stored.delete(key),
+};
+const me = (name: string) => ({
+  access: `token of ${name}`,
+  account: { id: "1", name, linked: false, rating: 1000, look: PLAIN_LOOK },
+});
+
+beforeEach(() => {
+  stored.clear();
+  calls = [];
+  answers = {
+    "POST auth/guest": () => ({ status: 201, body: { ...me("An"), refresh: "secret" } }),
+    "POST auth/refresh": () => ({ status: 200, body: me("An") }),
+    "PATCH me": () => ({ status: 200, body: me("Bình") }),
+  };
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    const what = `${init.method ?? ""} ${url.replace("http://api/", "")}`;
+    calls.push(what);
+    const answer = answers[what]?.();
+    if (!answer) return Promise.reject(new TypeError("Failed to fetch"));
+    return Promise.resolve(Response.json(answer.body ?? null, { status: answer.status }));
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const client = () => new AccountClient("http://api", store);
+
+it("opens one guest account and comes back to it", async () => {
+  const account = client();
+  const both = await Promise.all([account.identify("An"), account.signIn()]);
+  expect(both[0]).toEqual({ name: "An", token: "token of An" });
+  expect(calls).toEqual(["POST auth/guest"]);
+
+  expect(await client().identify("")).toEqual({ name: "An", token: "token of An" });
+  expect(calls).toEqual(["POST auth/guest", "POST auth/refresh"]);
+});
+
+it("renames the account when another name was typed", async () => {
+  expect(await client().identify("Bình")).toEqual({ name: "Bình", token: "token of Bình" });
+});
+
+it("plays anonymously without the service, and keeps the account for later", async () => {
+  stored.set("tank.device.v1", "secret");
+  answers = {};
+  expect(await client().identify("An")).toEqual({ name: "An" });
+  answers = { "POST auth/refresh": () => ({ status: 503 }) };
+  expect(await client().identify("An")).toEqual({ name: "An" });
+  expect(calls).not.toContain("POST auth/guest");
+  expect(stored.get("tank.device.v1")).toBe("secret");
+});
+
+it("starts over when the session has ended", async () => {
+  stored.set("tank.device.v1", "old");
+  answers["POST auth/refresh"] = () => ({ status: 401 });
+  expect((await client().signIn()).account.name).toBe("An");
+  expect(stored.get("tank.device.v1")).toBe("secret");
+});

@@ -1,0 +1,70 @@
+# Đưa game lên máy chủ
+
+Cả game chạy trên **một máy chủ thuê (VPS)** bằng Docker Compose, công cụ bật nhiều chương trình
+cùng lúc theo một file cấu hình ([deploy/compose.yaml](../deploy/compose.yaml)):
+
+| Tên        | Việc                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `web`      | Caddy: cửa ra vào duy nhất. Phát trang game, tự xin chứng chỉ HTTPS, chuyển tiếp phần còn lại |
+| `game`     | Máy chủ trận đấu (`https://<tên miền>/ws`)                                              |
+| `api`      | Tài khoản, lịch sử, xếp hạng (`https://<tên miền>/api`)                                 |
+| `migrate`  | Cập nhật cấu trúc cơ sở dữ liệu rồi tự tắt                                              |
+| `postgres` | Cơ sở dữ liệu, không mở ra ngoài                                                        |
+
+## Cần có
+
+- Một VPS Linux đã cài [Docker](https://docs.docker.com/engine/install/).
+- Một tên miền trỏ (bản ghi `A`) về địa chỉ IP của VPS.
+- Tường lửa mở cổng 80 và 443.
+
+## Lần đầu
+
+```sh
+git clone <địa chỉ repo> tank-battle && cd tank-battle
+cp deploy/env.example deploy/.env
+nano deploy/.env          # điền tên miền và ba bí mật; tạo bí mật: openssl rand -hex 32
+docker compose -f deploy/compose.yaml up -d --build --wait
+```
+
+`--wait` chỉ báo xong khi mọi dịch vụ đều "khoẻ" (health check). Mở `https://<tên miền>` để chơi.
+
+## Cập nhật bản mới
+
+```sh
+git pull && docker compose -f deploy/compose.yaml up -d --build --wait
+```
+
+Người đang trong trận sẽ bị ngắt khi máy chủ trận đấu khởi động lại; kết quả các ván đã xong vẫn
+được lưu. Nên cập nhật lúc vắng.
+
+## Đăng nhập Google (tuỳ chọn)
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/apis/credentials), tạo
+   **OAuth client ID** loại *Web application*.
+2. Thêm `https://<tên miền>` vào **Authorized JavaScript origins**.
+3. Ghi client ID vào `GOOGLE_CLIENT_ID` trong `deploy/.env`, rồi chạy lại lệnh cập nhật (mã này
+   được đóng vào trang game lúc build).
+
+Để trống thì game chỉ có tài khoản khách.
+
+## Trông coi
+
+```sh
+docker compose -f deploy/compose.yaml ps              # dịch vụ nào đang khoẻ
+docker compose -f deploy/compose.yaml logs -f game    # nhật ký, đổi `game` thành tên khác
+curl https://<tên miền>/ws/health                     # {"ok":true}
+curl https://<tên miền>/api/health
+```
+
+Sao lưu cơ sở dữ liệu (nên đặt lịch chạy hằng ngày và chép file sang máy khác):
+
+```sh
+docker compose -f deploy/compose.yaml exec -T postgres pg_dump -U tank tank | gzip > tank-$(date +%F).sql.gz
+```
+
+`docker compose down` giữ nguyên dữ liệu; `docker compose down -v` **xoá sạch** dữ liệu.
+
+## Thử trên máy mình
+
+`./deploy/smoke.sh` dựng toàn bộ ở `https://localhost:8443` với dữ liệu tạm, hỏi thử từng dịch vụ
+rồi dọn sạch.

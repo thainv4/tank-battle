@@ -1,0 +1,105 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { MatchResult, NewSession, SignedIn } from "@tank/protocol";
+import { API, SERVICE_TOKEN } from "./service-token.ts";
+
+const back = (page: Page) => page.getByRole("button", { name: "Quay lại" });
+const noSidewaysScroll = async (page: Page) => {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+  expect(scrollWidth).toBe(clientWidth);
+};
+
+async function report(request: APIRequestContext, winner: SignedIn, loser: SignedIn) {
+  const player = ({ account }: SignedIn, place: number) => ({
+    ...{ userId: account.id, botId: null, name: account.name, color: "#3f6fb0" },
+    ...{ wins: 6 - place, kills: 3, place, left: false },
+  });
+  const bot = (place: number) => ({
+    ...{ userId: null, botId: "sniper", name: "Xạ Thủ", color: "#d24b3e" },
+    ...{ wins: 6 - place, kills: 1, place, left: false },
+  });
+  const data: MatchResult = {
+    ...{ id: randomUUID(), control: "spin", map: "maze", target: 5, rounds: 9, rated: true },
+    startedAt: new Date(Date.now() - 200_000).toISOString(),
+    endedAt: new Date().toISOString(),
+    players: [player(winner, 1), player(loser, 2), bot(3), bot(4), bot(5), bot(6)],
+  };
+  const headers = { authorization: `Bearer ${SERVICE_TOKEN}` };
+  expect((await request.post(`${API}/internal/matches`, { data, headers })).status()).toBe(204);
+}
+
+test("a guest's profile fills with matches and leads to the leaderboard", async ({
+  page,
+  request,
+}, info) => {
+  const name = `An ${info.project.name}`.slice(0, 16);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Chơi online" }).click();
+  await page.getByLabel("Tên của bạn").fill(name);
+  // Entering a room opens the account under the typed name.
+  await page.getByRole("button", { name: "Tạo phòng" }).click();
+  await expect(page.locator("#players")).toContainText("★ 1000");
+  await page.getByRole("button", { name: "Rời phòng" }).click();
+
+  await page.getByRole("button", { name: "Hồ sơ của tôi" }).click();
+  await expect(page.locator("#profileName")).toHaveText(name);
+  await expect(page.locator("#historyEmpty")).toBeVisible();
+  await expect(page.locator("#accountInfo")).toContainText("tài khoản khách");
+  await noSidewaysScroll(page);
+
+  const refresh = await page.evaluate(() => localStorage.getItem("tank.device.v1"));
+  const refreshed = await request.post(`${API}/auth/refresh`, { data: { refresh } });
+  const me = (await refreshed.json()) as SignedIn;
+  const opened = await request.post(`${API}/auth/guest`, { data: { name: "Lan" } });
+  const other = (await opened.json()) as NewSession;
+  await report(request, other, me);
+  for (let i = 0; i < 21; i++) await report(request, me, other);
+
+  await back(page).click();
+  await page.getByRole("button", { name: "Hồ sơ của tôi" }).click();
+  await expect(page.locator("#stats")).toContainText("95%");
+  await expect(page.locator("#history li")).toHaveCount(20);
+  await expect(page.locator("#achievements .done")).toContainText([
+    "hạ 10 xe",
+    "hạ 50 xe",
+    "Trận thắng đầu tiên",
+    "thắng 10 trận",
+    "chơi 20 trận",
+  ]);
+  await expect(page.locator("#history li").first()).toContainText("Thắng trận");
+  await noSidewaysScroll(page);
+  const wear = page.locator("#looks");
+  await expect(wear.getByRole("button", { name: /Vương miện/ })).toBeDisabled();
+  await wear.getByRole("button", { name: "Sọc" }).click();
+  await expect(wear.getByRole("button", { name: "Sọc" })).toHaveAttribute("aria-pressed", "true");
+  await info.attach("profile", { body: await page.screenshot(), contentType: "image/png" });
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.locator("#history li")).toHaveCount(22);
+  await expect(page.locator("#history li").last()).toContainText("Hạng 2/6");
+  await expect(page.getByRole("button", { name: "Xem thêm" })).toBeHidden();
+
+  await back(page).click();
+  await page.getByRole("button", { name: "Bảng xếp hạng" }).click();
+  const mine = page.locator("#board .me");
+  await expect(mine).toContainText(name);
+  await expect(mine).toContainText("Thắng 21/22 trận");
+  await noSidewaysScroll(page);
+  await info.attach("board", { body: await page.screenshot(), contentType: "image/png" });
+  await mine.click();
+  await expect(page.locator("#profileName")).toHaveText(name);
+  await back(page).click();
+  await expect(page.locator("#board .me")).toBeVisible();
+});
+
+test("without the account service one can still play online", async ({ page }) => {
+  await page.route(`${API}/**`, (route) => route.abort());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Chơi online" }).click();
+  await page.getByRole("button", { name: "Bảng xếp hạng" }).click();
+  await expect(page.locator("#rankingNote")).toContainText("Không kết nối được");
+  await back(page).click();
+  await page.getByLabel("Tên của bạn").fill("Ẩn Danh");
+  await page.getByRole("button", { name: "Tạo phòng" }).click();
+  await expect(page.locator("#players")).toContainText("Ẩn Danh");
+  await expect(page.locator("#players")).not.toContainText("★");
+});

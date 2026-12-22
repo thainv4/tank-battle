@@ -1,0 +1,172 @@
+import { expect, test, type Page } from "@playwright/test";
+
+interface DebugTank {
+  id: string;
+  moving: boolean;
+  x: number;
+  y: number;
+}
+interface DebugSession {
+  phase: string;
+  paused: boolean;
+  state: { time: number; tanks: DebugTank[]; bullets: unknown[] };
+}
+declare global {
+  interface Window {
+    tankDebug: () => DebugSession | null;
+  }
+}
+
+const pick = (page: Page, name: string) =>
+  page.locator("#opts").getByRole("button", { name, exact: true }).click();
+const waitForPlay = (page: Page) =>
+  page.waitForFunction(() => window.tankDebug()?.phase === "play");
+const position = (page: Page) =>
+  page.evaluate(() => {
+    const t = window.tankDebug()?.state.tanks[0];
+    return t ? [t.x, t.y] : [];
+  });
+const travelled = (a: number[], b: number[]) =>
+  Math.hypot((b[0] ?? 0) - (a[0] ?? 0), (b[1] ?? 0) - (a[1] ?? 0));
+
+let errors: string[];
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  await page.goto("/?debug&seed=5");
+});
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+});
+
+test("watching bots: a round finishes and the next one starts by itself", async ({ page }) => {
+  await pick(page, "Xem AI đấu");
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await page.locator("#bSpeed").click();
+  await page.locator("#bSpeed").click();
+  await expect(page.locator("#over")).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("#overTitle")).toHaveText(/thắng!|hòa!|Hòa/);
+  await expect(page.locator("#round")).toHaveText("2", { timeout: 8000 });
+});
+
+test("driving: holding the move control for a second moves the tank", async ({
+  page,
+  isMobile,
+}) => {
+  await pick(page, "Tự lái");
+  await pick(page, "1");
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  const before = await position(page);
+  if (isMobile) {
+    const box = await page.locator("#moveBtn").boundingBox();
+    if (!box) throw new Error("no move button");
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1000);
+    await page.mouse.up();
+  } else {
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(1000);
+    await page.keyboard.up("KeyW");
+  }
+  expect(travelled(before, await position(page))).toBeGreaterThan(5);
+});
+
+test("pause stops the clock and resume continues it", async ({ page }) => {
+  await pick(page, "Tự lái");
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  await page.keyboard.press("KeyP");
+  await expect(page.locator("#pause")).toBeVisible();
+  const time = await page.locator("#time").textContent();
+  await page.waitForTimeout(400);
+  await expect(page.locator("#time")).toHaveText(time ?? "");
+  await page.getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(page.locator("#time")).not.toHaveText(time ?? "");
+});
+
+test("two players drive independently from one keyboard", async ({ page, isMobile }) => {
+  test.skip(isMobile, "needs a keyboard");
+  await pick(page, "2 người");
+  await pick(page, "0");
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  await page.keyboard.press("KeyF");
+  await expect
+    .poll(() => page.evaluate(() => window.tankDebug()?.state.bullets.length ?? 0))
+    .toBeGreaterThan(0);
+  await expect(page.locator("#ctrl")).toBeHidden();
+});
+
+test("settings survive a reload and nothing scrolls sideways", async ({ page }) => {
+  await pick(page, "Lái tự do");
+  await pick(page, "Khó");
+  await page.reload();
+  for (const name of ["Lái tự do", "Khó"])
+    await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  const overflow = await page.evaluate(() => {
+    const d = document.documentElement;
+    return [d.scrollWidth - d.clientWidth, d.scrollHeight - d.clientHeight];
+  });
+  expect(overflow).toEqual([0, 0]);
+});
+
+test("survival: lives on screen, and the record is still there after a reload", async ({
+  page,
+}) => {
+  const start = async () => {
+    await page.getByRole("button", { name: "Bắt đầu" }).click();
+    await waitForPlay(page);
+  };
+  await pick(page, "Sinh tồn");
+  await expect(page.locator("#opts").getByText("Số xe AI")).toBeHidden();
+  await start();
+  await expect(page.locator(".chip.best")).toHaveText("Chưa có kỷ lục");
+  await expect(page.locator(".chip.lives")).toHaveText("♥♥♥");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("tank.survival.v1")))
+    .toBeTruthy();
+  await page.reload();
+  await start();
+  await expect(page.locator(".chip.best")).toHaveText("Kỷ lục: đợt 1");
+});
+
+test("a whole round can be played with the thumbs", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "needs touch buttons");
+  await pick(page, "Tự lái");
+  await pick(page, "1");
+  await pick(page, "Khó");
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  // Every control is on screen, big enough and not covered by anything.
+  const problems = await page.evaluate(() =>
+    ["moveBtn", "fire", "bPause", "bBack"].flatMap((id) => {
+      const el = document.getElementById(id);
+      const r = el?.getBoundingClientRect();
+      if (!el || !r) return [`${id} is missing`];
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      const reach = (dx: number, dy: number) =>
+        el.contains(document.elementFromPoint(x + dx, y + dy));
+      const free = reach(0, 0) && reach(21, 0) && reach(-21, 0) && reach(0, 21) && reach(0, -21);
+      return free ? [] : [`${id} is covered or smaller than 44px`];
+    }),
+  );
+  expect(problems).toEqual([]);
+  const over = page.locator("#over");
+  while (!(await over.isVisible())) {
+    await page.locator("#fire").tap({ timeout: 2000 });
+    await page.locator("#moveBtn").tap({ timeout: 2000 });
+  }
+  await expect(page.locator("#overTitle")).not.toBeEmpty();
+  await page.getByRole("button", { name: "Ván tiếp theo" }).tap();
+  await expect(page.locator("#round")).toHaveText("2");
+});

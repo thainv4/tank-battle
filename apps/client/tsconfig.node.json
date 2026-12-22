@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "rootDir": ".",
+    "outDir": "../../node_modules/.cache/tsc/client-node",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/client-node.tsbuildinfo"
+  },
+  "include": ["*.config.ts", "e2e"],
+  "references": [{ "path": "../../packages/protocol/tsconfig.src.json" }]
+}

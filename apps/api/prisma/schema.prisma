@@ -1,0 +1,101 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A person. Guests have no Google account; their refresh token is all that ties them to the row.
+model User {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String        @db.VarChar(64)
+  googleSub String?       @unique
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  /// Chosen items, see `LOOKS` in packages/protocol.
+  pattern   String        @default("plain") @db.VarChar(16)
+  track     String        @default("plain") @db.VarChar(16)
+  boom      String        @default("plain") @db.VarChar(16)
+  rating    Rating?
+  sessions  Session[]
+  matches   MatchPlayer[]
+  daily     DailyResult[]
+}
+
+/// Standing in rated matches.
+model Rating {
+  userId String @id @db.Uuid
+  value  Int    @default(1000)
+  games  Int    @default(0)
+  wins   Int    @default(0)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([value(sort: Desc), wins(sort: Desc)])
+}
+
+/// A signed-in device. Only the hash of its refresh token is stored.
+model Session {
+  tokenHash String   @id @db.Char(64)
+  userId    String   @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// A finished online match; the id was chosen by the game server.
+model Match {
+  id        String        @id @db.Uuid
+  startedAt DateTime      @db.Timestamptz(3)
+  endedAt   DateTime      @db.Timestamptz(3)
+  control   String        @db.VarChar(16)
+  map       String        @db.VarChar(16)
+  target    Int
+  rounds    Int
+  /// Whether ratings changed.
+  rated     Boolean
+  players   MatchPlayer[]
+}
+
+/// One tank in a match: an account, an anonymous person or a bot.
+model MatchPlayer {
+  id           BigInt  @id @default(autoincrement())
+  matchId      String  @db.Uuid
+  userId       String? @db.Uuid
+  botId        String? @db.VarChar(32)
+  /// As it was during the match.
+  name         String  @db.VarChar(64)
+  color        String  @db.VarChar(16)
+  wins         Int
+  kills        Int
+  place        Int
+  left         Boolean
+  ratingBefore Int?
+  ratingAfter  Int?
+  match        Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user         User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([matchId])
+  @@index([userId, id(sort: Desc)])
+}
+
+/// Best run of a person in the challenge of one day.
+model DailyResult {
+  /// The date in Vietnam, like "2026-12-24".
+  day      String @db.Char(10)
+  userId   String @db.Uuid
+  /// Runs handed in, good or bad.
+  attempts Int    @default(0)
+  points   Int    @default(0)
+  wins     Int    @default(0)
+  kills    Int    @default(0)
+  /// Length of the run; null before the first one that counts.
+  ticks    Int?
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([day, userId])
+  @@index([day, points(sort: Desc), ticks])
+}

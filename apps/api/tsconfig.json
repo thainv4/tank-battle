@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    // NestJS uses the decorators from before the standard ones.
+    "experimentalDecorators": true,
+    "rootDir": ".",
+    "outDir": "../../node_modules/.cache/tsc/api",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/api.tsbuildinfo"
+  },
+  "include": ["src", "test", "dev", "*.config.ts"],
+  "references": [
+    { "path": "../../packages/core/tsconfig.src.json" },
+    { "path": "../../packages/protocol/tsconfig.src.json" }
+  ]
+}

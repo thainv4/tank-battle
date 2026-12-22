@@ -1,0 +1,454 @@
+import {
+  ARENA,
+  clamp,
+  closedRings,
+  GHOST,
+  isTeamId,
+  MINE,
+  PICKUP,
+  SURVIVAL,
+  powerup,
+  unsafeRings,
+  zoneOf,
+  zoneTime,
+  type Tank,
+} from "@tank/core";
+import { PLAIN_LOOK } from "@tank/protocol";
+import type { Highlight } from "../game/highlights.ts";
+import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
+import { poseKey, type GameView } from "../game/view.ts";
+import { ART, COUNTDOWN, SCENERY, TEAM_COLORS } from "../theme.ts";
+import { paintPowerup, paintTank, paintTeam } from "./art.ts";
+import { readableOn } from "./color.ts";
+import { Effects } from "./effects.ts";
+import { Decals, Layer, paintFloor, paintWalls } from "./layers.ts";
+import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
+import { drawText, fontOf } from "./text.ts";
+
+const { width: W, height: H } = ARENA;
+const MAX_PIXEL_RATIO = 2;
+/** Tanks are drawn slightly larger than their hit circle. */
+const TANK_SCALE = 1.08;
+/** Below this many CSS px per world px (phones), text is drawn larger. */
+const SMALL = 0.6;
+const FLASH_TIME = 0.08;
+const TRACK_SPACING = 8;
+const SHADOW = SCENERY.shadow;
+/** Buffs blink when this many seconds are left. */
+const SHIELD_WARNING = 1.5;
+const PICKUP_WARNING = 5;
+/** The deciding shot pulls the view in by this much, for this many seconds. */
+const ZOOM = { by: 0.16, time: 1.1 };
+
+/** Effect, power-up that causes it, turns of the ring in rad per second. */
+const SPIN_EFFECTS = [
+  ["reverse", "reverse", -4],
+  ["spinner", "spinner", 8],
+  ["locked", "lock", 0],
+] as const;
+
+interface TankVisual {
+  x: number;
+  y: number;
+  driven: number;
+  sinceTrack: number;
+  flash: number;
+}
+
+function freshVisual({ x, y }: Tank): TankVisual {
+  return { x, y, driven: 0, sinceTrack: 0, flash: 0 };
+}
+
+/** What is left of the arena inside the outer `rings` rings. */
+function ringRect(rings: number): [x: number, y: number, w: number, h: number] {
+  const edge = rings * ARENA.cell;
+  return [edge, edge, W - 2 * edge, H - 2 * edge];
+}
+
+/** Trace the ground between two of these rectangles; fill it with the "evenodd" rule. */
+function traceRing(g: Ctx, outer: number, inner: number): void {
+  g.beginPath();
+  g.rect(...ringRect(outer));
+  g.rect(...ringRect(inner));
+}
+
+/** Draws a session on a canvas. Reads the state, never changes it. */
+export class Renderer {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly g: Ctx;
+  private readonly floor = new Layer();
+  private readonly walls = new Layer();
+  private readonly decals = new Decals();
+  private readonly effects = new Effects(this.decals);
+  private readonly visuals = new Map<string, TankVisual>();
+  private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  private session: GameView | null = null;
+  private scale = 1;
+  private cssScale = 1;
+  private clock = 0;
+  /** Where the view is being pulled to, and for how much longer. */
+  private focus = { x: 0, y: 0, left: 0 };
+
+  constructor(canvas: HTMLCanvasElement) {
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("Canvas 2D is not available");
+    this.canvas = canvas;
+    this.g = g;
+    new ResizeObserver(() => {
+      this.fit();
+    }).observe(canvas);
+  }
+
+  attach(session: GameView | null): void {
+    this.session = session;
+  }
+
+  handle(events: readonly SessionEvent[]): void {
+    const { session } = this;
+    if (!session) return;
+    for (const e of events) {
+      if (e.type === "roundStarted") this.resetRound();
+      else if (e.type === "shoot" || e.type === "missileLaunched") {
+        const v = this.visuals.get(e.tank);
+        if (v) v.flash = FLASH_TIME;
+      }
+      this.effects.handle(e, session.state, session.looks);
+    }
+  }
+
+  highlight(h: Highlight): void {
+    this.effects.highlight(h);
+    if (h.kind === "finalKill" && !this.reducedMotion.matches)
+      this.focus = { x: h.x, y: h.y, left: ZOOM.time };
+  }
+
+  /** Advance animations by real time; frozen while paused. */
+  update(dt: number): void {
+    const { session } = this;
+    if (!session || session.paused) return;
+    this.clock += dt;
+    this.focus.left = Math.max(0, this.focus.left - dt);
+    this.effects.update(dt, session.state, session.phase === "play");
+    for (const t of session.state.tanks) {
+      const v = this.visuals.get(t.id);
+      if (!v) {
+        this.visuals.set(t.id, freshVisual(t)); // joined in the middle of the round
+        continue;
+      }
+      v.flash -= dt;
+      // While rotating in place a tank may still be nudged; only forward motion leaves tracks.
+      const moved = Math.hypot(t.x - v.x, t.y - v.y);
+      v.x = t.x;
+      v.y = t.y;
+      v.driven += moved;
+      v.sinceTrack += moved;
+      if (t.alive && v.sinceTrack > TRACK_SPACING) {
+        v.sinceTrack = 0;
+        this.decals.track(t.x, t.y, t.a, session.looks[t.id]?.track);
+      }
+    }
+  }
+
+  draw(): void {
+    const { g, session, scale, effects } = this;
+    if (!session) return;
+    const { state } = session;
+    const shake = this.reducedMotion.matches ? 0 : effects.shake * scale;
+    const jitter = () => (Math.random() - 0.5) * shake;
+
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = SCENERY.grassDark;
+    g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    // In quickly, out slowly, and always around the focus so that the arena keeps filling the view.
+    const { focus } = this;
+    const zoom = 1 + ZOOM.by * Math.sin(Math.PI * (focus.left / ZOOM.time) ** 2);
+    const pull = (at: number) => at * scale * (1 - zoom);
+    const size = scale * zoom;
+    g.setTransform(size, 0, 0, size, pull(focus.x) + jitter(), pull(focus.y) + jitter());
+    g.drawImage(this.floor.canvas, 0, 0, W, H);
+    g.drawImage(this.decals.canvas, 0, 0, W, H);
+    this.drawPickups();
+    this.drawMines();
+    g.drawImage(this.walls.canvas, 0, 0, W, H);
+    this.drawZone();
+    this.drawArrivals();
+    this.drawBullets();
+    this.drawMissiles();
+
+    const poses = state.tanks.map((t) => ({ t, pose: this.poseOf(t) }));
+    const living = poses.filter(({ t }) => t.alive);
+    for (const { t, pose } of living) this.drawTank(t, pose);
+    for (const { t, pose } of poses) if (t.ghost) this.drawGhost(t, pose);
+    effects.draw(g);
+    for (const { t, pose } of living) this.drawName(t, pose);
+    effects.drawLabels(g);
+    if (session.phase === "count") this.drawCountdown(session.countdown);
+  }
+
+  private fit(): void {
+    const width = this.canvas.clientWidth;
+    if (!width) return; // hidden
+    const ratio = Math.min(devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    this.canvas.width = Math.round(width * ratio);
+    this.canvas.height = Math.round((width * ratio * H) / W);
+    this.scale = this.canvas.width / W;
+    this.cssScale = width / W;
+    this.effects.labelScale = this.cssScale < SMALL ? 1.5 : 1;
+    this.paintLayers();
+    this.draw();
+  }
+
+  private paintLayers(): void {
+    if (!this.session) return;
+    this.floor.reset(this.scale);
+    paintFloor(this.floor.g, this.session.match.round);
+    this.walls.reset(this.scale);
+    paintWalls(this.walls.g, this.session.state.maze);
+  }
+
+  private resetRound(): void {
+    this.effects.clear();
+    this.decals.clear();
+    this.visuals.clear();
+    this.focus.left = 0;
+    for (const t of this.session?.state.tanks ?? []) this.visuals.set(t.id, freshVisual(t));
+    this.paintLayers();
+  }
+
+  private poseOf(t: Tank) {
+    const s = this.session;
+    return interpolate(s?.previous.get(poseKey.tank(t.id)), t, s?.alpha ?? 1);
+  }
+
+  /** On/off signal at `hz` toggles per second. */
+  private blink(hz: number): boolean {
+    return Math.floor(this.clock * hz) % 2 === 1;
+  }
+
+  /** Open sky where rings of the arena are gone, and a blinking one where the next will go. */
+  private drawZone(): void {
+    const { g, session } = this;
+    if (!session) return;
+    const zone = zoneOf(session.state.config);
+    const time = zoneTime(session.state);
+    const closed = closedRings(zone, time);
+    const unsafe = unsafeRings(zone, time);
+    if (unsafe > closed) {
+      traceRing(g, closed, unsafe);
+      g.globalAlpha = this.blink(5) ? 0.5 : 0.25;
+      g.fillStyle = ART.mineArmed;
+      g.fill("evenodd");
+      g.globalAlpha = 1;
+    }
+    if (closed > 0) {
+      traceRing(g, -1, closed);
+      g.fillStyle = SCENERY.sky;
+      g.fill("evenodd");
+      const [x, y, w, h] = ringRect(closed);
+      box(g, [x, y + h, w, 14, 0], SCENERY.cliff, 2.5);
+      box(g, [x, y, w, h, 0], null, 4);
+    }
+  }
+
+  /** Where a tank is about to land: a ring that closes in, in the colour of the tank. */
+  private drawArrivals(): void {
+    const { g } = this;
+    for (const { x, y, left, color, botId } of this.session?.state.survival?.arrivals ?? []) {
+      const danger = botId !== null;
+      g.globalAlpha = danger && this.blink(6) ? 0.35 : 0.8;
+      dot(g, x, y, 24, danger ? ART.mineArmed : color, 3);
+      g.globalAlpha = 1;
+      dot(g, x, y, 24 + Math.min(1, left / SURVIVAL.warning) * 26, null, 6, ART.white);
+      dot(g, x, y, 24 + Math.min(1, left / SURVIVAL.warning) * 26, null, 3, color);
+      drawText(g, danger ? "!" : "★", x, y + 2, 28, ART.white, 7);
+    }
+  }
+
+  private drawPickups(): void {
+    const { g } = this;
+    for (const p of this.session?.state.pickups ?? []) {
+      ellipse(g, p.x + 1, p.y + 17, 15, 5, SHADOW);
+      if (p.age > PICKUP.maxAge - PICKUP_WARNING && this.blink(8)) g.globalAlpha = 0.4;
+      g.save();
+      g.translate(p.x, p.y + Math.sin(this.clock * 3 + p.x) * 2);
+      // A box dropped by a ghost grows until it can be taken.
+      const size = 1.15 * (1 - clamp(-p.age / GHOST.boxDelay, 0, 0.8));
+      g.scale(size, size);
+      paintPowerup(g, p.type);
+      g.restore();
+      g.globalAlpha = 1;
+    }
+  }
+
+  private drawMines(): void {
+    const { g } = this;
+    for (const m of this.session?.state.mines ?? []) {
+      g.save();
+      g.translate(m.x, m.y);
+      ellipse(g, 1, 5, 13, 9, SHADOW);
+      for (let i = 0; i < 6; i++) {
+        box(g, [-2, -13, 4, 6, 1.8], ART.steel, 1.4);
+        g.rotate(Math.PI / 3);
+      }
+      dot(g, 0, 0, 9.5, powerup("mine").color, 2);
+      g.beginPath();
+      g.arc(0, 0, 6.5, 3.5, 4.4);
+      paint(g, null, 1.8, "rgba(255,255,255,.7)");
+      const lit = this.blink(m.age > MINE.armTime ? 4 : 12);
+      dot(g, 0, 0, 4, lit ? ART.mineArmed : ART.mineIdle, 1.5);
+      g.restore();
+    }
+  }
+
+  private drawBullets(): void {
+    const { g, session } = this;
+    if (!session) return;
+    for (const b of session.state.bullets) {
+      const { x, y } = interpolate(
+        session.previous.get(poseKey.bullet(b.id)),
+        { x: b.x, y: b.y, a: 0 },
+        session.alpha,
+      );
+      [0.03, 0.055, 0.078].forEach((lag, i) => {
+        if (b.age > lag)
+          dot(
+            g,
+            x - b.vx * lag,
+            y - b.vy * lag,
+            3 - i * 0.7,
+            `rgba(255,255,255,${0.95 - i * 0.22})`,
+          );
+      });
+      dot(g, x, y, 4.2, OUTLINE, 1.5, ART.white);
+      dot(g, x - 1.3, y - 1.4, 1.2, ART.white);
+    }
+  }
+
+  private drawMissiles(): void {
+    const { g, session } = this;
+    if (!session) return;
+    const missile = powerup("missile").color;
+    for (const m of session.state.missiles) {
+      const pose = interpolate(session.previous.get(poseKey.missile(m.id)), m, session.alpha);
+      const flame = 4 + Math.sin(this.clock * 40) * 2.5;
+      g.save();
+      g.translate(pose.x, pose.y);
+      g.rotate(pose.a);
+      g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(-9, -3);
+      g.lineTo(-13 - flame, 0);
+      g.lineTo(-9, 3);
+      g.closePath();
+      paint(g, ART.gold, 1.5, ART.flame);
+      g.beginPath();
+      g.moveTo(-9, -7);
+      g.lineTo(-2, -3);
+      g.lineTo(-2, 3);
+      g.lineTo(-9, 7);
+      g.closePath();
+      paint(g, missile, 1.6);
+      box(g, [-9, -4, 14, 8, 3], ART.white, 1.8);
+      g.beginPath();
+      g.moveTo(4, -4);
+      g.quadraticCurveTo(11, -2, 12, 0);
+      g.quadraticCurveTo(11, 2, 4, 4);
+      g.closePath();
+      paint(g, missile, 1.8);
+      g.restore();
+    }
+  }
+
+  private drawTank(t: Tank, pose: { x: number; y: number; a: number }): void {
+    const { g } = this;
+    const v = this.visuals.get(t.id);
+    if (isTeamId(t.side)) {
+      // Closed for one side, dashed for the other, so that it does not take the colours.
+      g.setLineDash(t.side === "A" ? [] : [9, 7]);
+      g.lineCap = "butt";
+      dot(g, pose.x, pose.y, 25, null, 6, ART.white);
+      dot(g, pose.x, pose.y, 25, null, 3.5, TEAM_COLORS[t.side]);
+      g.setLineDash([]);
+    }
+    g.save();
+    g.translate(pose.x, pose.y);
+    g.scale(TANK_SCALE, TANK_SCALE);
+    ellipse(g, 1.5, 5, 19, 15, SHADOW);
+    g.rotate(pose.a);
+    const { pattern } = this.session?.looks[t.id] ?? PLAIN_LOOK;
+    paintTank(g, t.color, { flash: (v?.flash ?? 0) > 0, tread: v?.driven ?? 0, pattern });
+    g.restore();
+    this.drawSpinEffects(t, pose);
+    const { shield } = t.buffs;
+    if (shield > SHIELD_WARNING || (shield > 0 && this.blink(10))) {
+      const r = 29 + Math.sin(this.clock * 6);
+      dot(g, pose.x, pose.y, r, ART.shieldGlow, 3, powerup("shield").color);
+      g.lineCap = "round";
+      g.beginPath();
+      g.arc(pose.x, pose.y, r - 6, 3.5, 4.2);
+      paint(g, null, 4, ART.white);
+    }
+  }
+
+  /** Pale, hovering, and with a name, as everybody wants to know who is up to something. */
+  private drawGhost(t: Tank, pose: { x: number; y: number; a: number }): void {
+    const { g } = this;
+    const y = pose.y - 5 + Math.sin(this.clock * 4) * 3;
+    ellipse(g, pose.x, pose.y + 14, 13, 4, SHADOW);
+    g.globalAlpha = 0.5;
+    g.save();
+    g.translate(pose.x, y);
+    g.rotate(pose.a);
+    paintTank(g, t.color, { dead: true });
+    g.restore();
+    this.drawName(t, { x: pose.x, y });
+    g.globalAlpha = 1;
+  }
+
+  /** Whatever changes the rotation shows as a ring that turns the same way, or stands still. */
+  private drawSpinEffects(t: Tank, { x, y }: { x: number; y: number }): void {
+    const { g } = this;
+    for (const [buff, id, turn] of SPIN_EFFECTS) {
+      if (t.buffs[buff] <= 0) continue;
+      const from = this.clock * turn;
+      g.lineCap = "round";
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.arc(x, y, 24, from + (i * Math.PI * 2) / 3, from + (i * Math.PI * 2) / 3 + 1.2);
+        paint(g, null, 6, OUTLINE);
+        paint(g, null, 3.2, powerup(id).color);
+      }
+    }
+  }
+
+  private drawName(t: Tank, pose: { x: number; y: number }): void {
+    const { g } = this;
+    const size = this.cssScale < SMALL ? 15 : 12; // stay legible on phones
+    const h = size + 7;
+    g.font = fontOf(size);
+    const mark = isTeamId(t.side) ? size + 3 : 0;
+    const w = g.measureText(t.name).width + 15 + mark;
+    const gap = t.buffs.shield > 0 ? 35 : 33;
+    const above = pose.y - gap - h;
+    const y = above < 4 ? pose.y + gap : above;
+    const x = clamp(pose.x, w / 2 + 5, W - w / 2 - 5);
+    box(g, [x - w / 2, y, w, h, h / 2], t.color, 2.2);
+    drawText(g, t.name, x + mark / 2, y + h / 2 + 1.2, size, readableOn(t.color));
+    if (!isTeamId(t.side)) return;
+    g.save();
+    g.translate(x - w / 2 + mark / 2 + 5, y + h / 2);
+    paintTeam(g, t.side, size * 0.42);
+    g.restore();
+  }
+
+  private drawCountdown(left: number): void {
+    const n = Math.min(3, Math.ceil(left / COUNT_BEAT));
+    if (n < 1) return;
+    const { g } = this;
+    const k = (left % COUNT_BEAT) / COUNT_BEAT;
+    g.globalAlpha = Math.min(1, 0.3 + k * 1.4);
+    const color = COUNTDOWN[n - 1] ?? ART.white;
+    drawText(g, String(n), W / 2, H / 2 + 12, 150 + (1 - k) * 46, color, 26);
+    g.globalAlpha = 1;
+  }
+}

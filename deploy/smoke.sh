@@ -10,13 +10,22 @@ compose() { docker compose --env-file /dev/null -p tank-battle-smoke "$@"; }
 trap 'code=$?; [ $code = 0 ] || compose logs --tail 40; compose down -v >/dev/null 2>&1; exit $code' EXIT
 compose up --build --detach --wait --wait-timeout 180
 
-get() { curl -ksS --fail-with-body "https://localhost:8443$1"; }
-status() { curl -ks -o /dev/null -w '%{http_code}' -X POST "https://localhost:8443$1"; }
-get / | grep -q '<title>'
-get /ws/health | grep -q '"ok":true'
-get /api/health | grep -q '"ok":true'
-curl -ksS -X POST https://localhost:8443/api/auth/guest | grep -q '"rating":1000'
-curl -ksS -X POST -H 'content-type: application/json' -d '{"v":1,"name":"Smoke"}' \
-  https://localhost:8443/ws/matchmake/create/battle | grep -q sessionId
-[ "$(status /api/internal/matches)" = 404 ]
+# expect <name> <pattern> <curl args...>: one request through Caddy; on failure say which step,
+# the curl error or HTTP status, and the start of the answer (grep -q alone fails silently).
+fail() { echo "SMOKE FAILED: $1" >&2; shift; for line in "$@"; do echo "  $line" >&2; done; exit 1; }
+expect() {
+  name=$1 pattern=$2; shift 2
+  out=$(curl -ksS --max-time 20 -w '\n[http %{http_code}]' "$@" 2>&1) || fail "$name" "curl failed: $out"
+  printf '%s' "$out" | grep -q -- "$pattern" ||
+    fail "$name" "expected: $pattern" "got: $(printf '%s' "$out" | head -c 500)"
+  echo "ok: $name"
+}
+base=https://localhost:8443
+expect "web: index page" '<title>' "$base/"
+expect "game: /ws/health" '"ok":true' "$base/ws/health"
+expect "api: /api/health" '"ok":true' "$base/api/health"
+expect "api: guest sign-in (needs the database)" '"rating":1000' -X POST "$base/api/auth/guest"
+expect "game: create a room" sessionId -X POST -H 'content-type: application/json' \
+  -d '{"v":1,"name":"Smoke"}' "$base/ws/matchmake/create/battle"
+expect "caddy: /api/internal is blocked" '\[http 404\]' -X POST "$base/api/internal/matches"
 echo "Everything answers."

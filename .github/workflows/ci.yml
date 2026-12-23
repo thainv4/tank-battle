@@ -1,9 +1,13 @@
-name: CI
+name: CI/CD
 
+# Every pull request and push to main is checked. A push to main whose checks pass is built into
+# images and, once the server is set up (docs/DEPLOY.md, "Tự động cập nhật"), put live.
 on:
   pull_request:
   push:
     branches: [main]
+  # "Run workflow" in the Actions tab: check, build and deploy main again.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,3 +37,104 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./deploy/smoke.sh
+
+  images:
+    needs: [check, smoke]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        target: [web, game, api, migrate]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: ${{ matrix.target }}
+          # Only the web image uses it: the Google client id is built into the game's page.
+          build-args: GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
+          push: true
+          # Same names as deploy/compose.yaml (the registry wants them in lower case).
+          tags: |
+            ghcr.io/${{ github.repository }}/${{ matrix.target }}:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository }}/${{ matrix.target }}:latest
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  deploy:
+    needs: images
+    # Skipped until the server is described in the repository's variables.
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://${{ vars.DOMAIN }}
+    # One deploy at a time; a newer one waits instead of cutting the running one short.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DIR: ${{ vars.DEPLOY_DIR || 'tank-battle' }}
+      IMAGES: ghcr.io/${{ github.repository }}
+      TAG: sha-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          SSH_USER: ${{ vars.DEPLOY_USER }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Pinned host keys: never trust whatever answers at that address.
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$HOST" "$SSH_USER" "$PORT" > ~/.ssh/config
+
+      - name: Copy the compose file
+        run: scp deploy/compose.yaml "server:$DIR/deploy/compose.yaml"
+
+      - name: Pull the images and restart
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          # The token only lives as long as this job, and is removed from the server at the end.
+          printf '%s' "$TOKEN" | ssh server "docker login ghcr.io -u '$ACTOR' --password-stdin"
+          ssh server "set -eu
+            trap 'docker logout ghcr.io >/dev/null' EXIT
+            cd '$DIR'
+            export IMAGES='$IMAGES' TAG='$TAG'
+            docker compose -f deploy/compose.yaml pull web game api migrate
+            docker compose -f deploy/compose.yaml up -d --no-build --wait --wait-timeout 300
+            docker image prune -af --filter until=168h >/dev/null"
+
+      - name: Ask the live services
+        if: vars.DOMAIN != ''
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 20 "https://$DOMAIN/" | grep -q '<title>'
+          curl -fsS --retry 5 --retry-all-errors --max-time 20 "https://$DOMAIN/ws/health" | grep -q '"ok":true'
+          curl -fsS --retry 5 --retry-all-errors --max-time 20 "https://$DOMAIN/api/health" | grep -q '"ok":true'
+          echo "https://$DOMAIN is up with $TAG"

@@ -6,6 +6,8 @@ cd "$(dirname "$0")"
 export DOMAIN=localhost HTTP_PORT=8080 HTTPS_PORT=8443 GOOGLE_CLIENT_ID=
 export POSTGRES_PASSWORD=smoke JWT_SECRET=smoke-smoke-smoke-smoke-smoke-smoke
 export SERVICE_TOKEN=smoke-token-smoke-token-smoke-token
+# Local names, so the smoke build never stands in for images pulled from the registry.
+export IMAGES=tank-battle-smoke TAG=local
 compose() { docker compose --env-file /dev/null -p tank-battle-smoke "$@"; }
 trap 'code=$?; [ $code = 0 ] || compose logs --tail 40; compose down -v >/dev/null 2>&1; exit $code' EXIT
 compose up --build --detach --wait --wait-timeout 180

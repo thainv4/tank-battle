@@ -23,19 +23,67 @@ cùng lúc theo một file cấu hình ([deploy/compose.yaml](../deploy/compose.
 git clone <địa chỉ repo> tank-battle && cd tank-battle
 cp deploy/env.example deploy/.env
 nano deploy/.env          # điền tên miền và ba bí mật; tạo bí mật: openssl rand -hex 32
-docker compose -f deploy/compose.yaml up -d --build --wait
+docker compose -f deploy/compose.yaml up -d --wait
 ```
 
-`--wait` chỉ báo xong khi mọi dịch vụ đều "khoẻ" (health check). Mở `https://<tên miền>` để chơi.
+Lệnh này tải các image (gói chương trình dựng sẵn) mà GitHub Actions đã build từ nhánh `main` về
+từ GitHub Container Registry (`ghcr.io`), nên VPS không phải tự build. `--wait` chỉ báo xong khi mọi
+dịch vụ đều "khoẻ" (health check). Mở `https://<tên miền>` để chơi.
+
+Muốn build ngay trên VPS (ví dụ thử một nhánh chưa lên `main`): thêm `--build` vào lệnh.
 
 ## Cập nhật bản mới
 
+Khi đã bật [tự động cập nhật](#tự-động-cập-nhật-cicd), mỗi lần đẩy code vào `main` là đủ. Làm tay:
+
 ```sh
-git pull && docker compose -f deploy/compose.yaml up -d --build --wait
+git pull && docker compose -f deploy/compose.yaml pull && docker compose -f deploy/compose.yaml up -d --wait
 ```
 
 Người đang trong trận sẽ bị ngắt khi máy chủ trận đấu khởi động lại; kết quả các ván đã xong vẫn
 được lưu. Nên cập nhật lúc vắng.
+
+## Tự động cập nhật (CI/CD)
+
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) chạy trên GitHub Actions:
+
+| Job      | Khi nào                          | Việc                                                                 |
+| -------- | -------------------------------- | -------------------------------------------------------------------- |
+| `check`  | mọi pull request và push `main`  | typecheck, lint, test, build, e2e                                    |
+| `smoke`  | như trên                         | `deploy/smoke.sh`: dựng cả hệ thống bằng Docker, hỏi thử từng dịch vụ |
+| `images` | push `main`, hai job trên xanh   | build 4 image (`web`, `game`, `api`, `migrate`), đẩy lên `ghcr.io`   |
+| `deploy` | sau `images`, nếu đã cấu hình VPS | SSH vào VPS, kéo đúng image của commit đó, khởi động lại, hỏi thử   |
+
+Chưa cấu hình VPS thì `deploy` tự bỏ qua, các job khác vẫn chạy. Cài đặt một lần:
+
+1. **Trên VPS:** làm xong mục [Lần đầu](#lần-đầu). Người dùng SSH phải chạy được `docker` không
+   cần `sudo` (`sudo usermod -aG docker <tên>`, rồi đăng nhập lại).
+2. **Tạo khoá SSH riêng cho GitHub** (trên máy mình):
+
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C github-deploy -f deploy_key
+   ssh-copy-id -i deploy_key.pub <tên>@<IP VPS>     # cho phép khoá này vào VPS
+   ssh-keyscan <IP VPS>                              # "dấu vân tay" của VPS, dùng ở bước 3
+   ```
+
+3. **Trên GitHub:** repo → *Settings* → *Secrets and variables* → *Actions*.
+   - Tab **Secrets** (giữ kín):
+     - `DEPLOY_SSH_KEY`: toàn bộ nội dung file `deploy_key` (khoá bí mật).
+     - `DEPLOY_KNOWN_HOSTS`: kết quả lệnh `ssh-keyscan` ở trên. Nhờ nó GitHub chỉ nói chuyện với đúng VPS của bạn.
+   - Tab **Variables** (không bí mật):
+     - `DEPLOY_HOST`: IP hoặc tên miền của VPS. Có biến này thì `deploy` mới chạy.
+     - `DEPLOY_USER`: tên người dùng SSH.
+     - `DOMAIN`: tên miền của game, để kiểm tra sau khi cập nhật.
+     - Tuỳ chọn: `DEPLOY_PORT` (mặc định `22`), `DEPLOY_DIR` (thư mục repo trên VPS, tính từ thư
+       mục nhà; mặc định `tank-battle`), `GOOGLE_CLIENT_ID` (xem bên dưới).
+
+   Xong thì xoá `deploy_key` trên máy mình. Muốn bấm duyệt trước mỗi lần lên mạng: *Settings* →
+   *Environments* → `production` → *Required reviewers*.
+
+Cập nhật lại bằng tay: tab *Actions* → *CI/CD* → *Run workflow*. Quay về bản cũ: chạy lại job
+`deploy` của lần chạy cũ (*Re-run jobs*), vì mỗi lần chạy giữ image của đúng commit đó.
+
+File `deploy/.env` trên VPS vẫn là chỗ giữ bí mật của máy chủ; GitHub không bao giờ thấy nó.
 
 ## Đổi tên miền
 
@@ -50,8 +98,9 @@ Trình duyệt lưu đăng nhập riêng cho từng tên miền, nên người c
 1. Vào [Google Cloud Console](https://console.cloud.google.com/apis/credentials), tạo
    **OAuth client ID** loại *Web application*.
 2. Thêm `https://<tên miền>` vào **Authorized JavaScript origins**.
-3. Ghi client ID vào `GOOGLE_CLIENT_ID` trong `deploy/.env`, rồi chạy lại lệnh cập nhật (mã này
-   được đóng vào trang game lúc build).
+3. Ghi client ID vào `GOOGLE_CLIENT_ID` ở hai chỗ: `deploy/.env` trên VPS (máy chủ tài khoản kiểm
+   tra đăng nhập bằng nó) và biến `GOOGLE_CLIENT_ID` trên GitHub (mã này được đóng vào trang game
+   lúc build). Rồi chạy lại workflow (*Run workflow*).
 
 Để trống thì game chỉ có tài khoản khách.
 

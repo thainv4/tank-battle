@@ -18,7 +18,8 @@ Nguồn luật chơi khi port: `docs/legacy/prototype.html`.
 - [x] **0.3 Client rỗng.** `apps/client` Vite + TS, trang hiện canvas trắng, import được `@tank/core`.
   *Xong khi:* `pnpm dev` mở được trang; `pnpm build` ra `apps/client/dist`.
 - [ ] **0.4 CI.** GitHub Actions: install (cache pnpm) → typecheck → lint → test → build, cho PR và `main`.
-  Đã viết `.github/workflows/ci.yml`; chưa chạy vì repo chưa có remote.
+  Đã viết `.github/workflows/ci.yml` (kèm CD: build image lên `ghcr.io`, SSH deploy lên VPS — xem
+  `docs/DEPLOY.md`); chưa thấy chạy xanh lần nào.
   *Xong khi:* workflow xanh trên commit đầu.
 
 ## Phase 1 — Tách logic vào `packages/core` (≈ 2 ngày)

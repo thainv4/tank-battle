@@ -41,7 +41,7 @@ const SHIELD_WARNING = 1.5;
 const PICKUP_WARNING = 5;
 /** The deciding shot pulls the view in by this much, for this many seconds. */
 const ZOOM = { by: 0.16, time: 1.1 };
-/** Radius of the plate under the player's own tank, and of the light on it as a round begins. */
+/** Radius of the plate under the player's own tank and of the light on it, before a round begins. */
 const OWN = { plate: 29, light: 64 };
 
 /** Effect, power-up that causes it, turns of the ring in rad per second. */
@@ -187,7 +187,7 @@ export class Renderer {
     const living = poses.filter(({ t }) => t.alive);
     const own = living.filter(({ t }) => this.isOwn(t));
     const { dim, cue } = spotlight(session, this.sinceArrival);
-    for (const { pose } of own) this.drawPlate(pose);
+    if (dim > 0) for (const { pose } of own) this.drawPlate(pose, dim);
     for (const { t, pose } of living) this.drawTank(t, pose);
     for (const { t, pose } of poses) if (t.ghost) this.drawGhost(t, pose);
     effects.draw(g);
@@ -386,11 +386,13 @@ export class Renderer {
     }
   }
 
-  /** A pale plate instead of one more ring: those stand for sides, shields and the rotation. */
-  private drawPlate({ x, y }: { x: number; y: number }): void {
+  /** Only until play begins: from then on, circles stand for sides and power-ups. */
+  private drawPlate({ x, y }: { x: number; y: number }, strength: number): void {
     const { g } = this;
+    g.globalAlpha = strength;
     dot(g, x, y, OWN.plate, ART.ownPlate, 5.5);
     dot(g, x, y, OWN.plate, null, 2.8, ART.white);
+    g.globalAlpha = 1;
   }
 
   /** Darken the arena except for a circle around each of the players' tanks. */

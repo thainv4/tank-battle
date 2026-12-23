@@ -90,7 +90,8 @@ Port từ prototype, giữ nguyên thông số (CELL 80, lưới 11×7, TR 13, T
   *Xong khi:* E2E đo tín hiệu ra loa: có tiếng ở menu và trong trận, tắt thì im. Còn làm: nghe thử trên máy thật.
 
 - [x] **2.10 Nhận ra xe mình.** Đầu ván sân tối đi, chỉ sáng quanh xe mình, có mũi tên và chữ “BẠN” (2 người chơi:
-  P1, P2) rồi mờ dần (`render/spotlight.ts`); cả ván xe mình có đĩa trắng dưới chân, bảng tên có mũi nhọn.
+  P1, P2) rồi mờ dần (`render/spotlight.ts`). Vào trận thì bỏ các vòng tròn đánh dấu này, vì dễ nhầm với vật phẩm
+  đang dùng; cả ván chỉ còn bảng tên có mũi nhọn.
 - [x] **2.11 Phiên bản.** Menu và màn tạm dừng hiện `version` của `apps/client/package.json`.
 - [x] **2.12 Xuất phát xa nhau.** Luật `arcade`: các xe cách nhau ít nhất `startGap` và ưu tiên ô khuất tầm nhìn của
   nhau (`startCells` trong `spawn.ts`); `classic` giữ như prototype. Trên bản đồ “Cân bằng” với 7 xe, số xe nổ trong

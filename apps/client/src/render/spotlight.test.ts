@@ -14,9 +14,14 @@ describe("spotlight", () => {
 
   it("carries on without a jump when play starts, fades, and is gone soon after", () => {
     expect(spotlight(view("play", 0))).toEqual({ dim: 1, cue: 1 });
-    const dims = [0.3, 0.6, 0.9, 1.2].map((t) => spotlight(view("play", t)).dim);
-    expect(dims).toEqual(dims.toSorted((a, b) => b - a));
+    const cues = [0.3, 0.6, 0.9, 1.2].map((t) => spotlight(view("play", t)).cue);
+    expect(cues).toEqual(cues.toSorted((a, b) => b - a));
     expect(spotlight(view("play", 2))).toEqual({ dim: 0, cue: 0 });
+  });
+
+  it("leaves no circle around the tank during play, where that means a power-up", () => {
+    expect(spotlight(view("play", 0.15)).dim).toBeCloseTo(0.5);
+    expect(spotlight(view("play", 0.3))).toEqual({ dim: 0, cue: 1 });
   });
 
   it("stays off when nobody at this device drives, and once the round is over", () => {

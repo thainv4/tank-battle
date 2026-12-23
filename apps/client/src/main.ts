@@ -24,6 +24,7 @@ import { Online } from "./ui/online.ts";
 import { DailyPage } from "./ui/daily.ts";
 import { Ranking } from "./ui/ranking.ts";
 import { showScreen } from "./ui/screens.ts";
+import { vi } from "./i18n/vi.ts";
 
 const MAX_SPEED = 3;
 
@@ -50,6 +51,8 @@ const menu = new Menu(
   startMatch,
 );
 hud.setSound(settings.sound);
+for (const node of document.querySelectorAll(".version"))
+  node.textContent = vi.version(__APP_VERSION__);
 const accounts = new AccountClient(API_URL, localStorage);
 const online = new Online({
   identify: (name) => accounts.identify(name),

@@ -3,6 +3,7 @@ import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
 
 /** Every piece of player-facing text. */
 export const vi = {
+  version: (v: string) => `Phiên bản ${v}`,
   you: "Bạn",
   player: (n: number) => `P${n}`,
   round: "Ván",

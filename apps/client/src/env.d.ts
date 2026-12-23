@@ -8,3 +8,6 @@ interface ImportMetaEnv {
   /** OAuth client id; without it there is no Google button. */
   readonly VITE_GOOGLE_CLIENT_ID?: string;
 }
+
+/** Version of the game people see: `version` in package.json, filled in by vite.config.ts. */
+declare const __APP_VERSION__: string;

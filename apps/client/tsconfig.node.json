@@ -7,6 +7,6 @@
     "outDir": "../../node_modules/.cache/tsc/client-node",
     "tsBuildInfoFile": "../../node_modules/.cache/tsc/client-node.tsbuildinfo"
   },
-  "include": ["*.config.ts", "e2e"],
+  "include": ["*.config.ts", "e2e", "package.json"],
   "references": [{ "path": "../../packages/protocol/tsconfig.src.json" }]
 }

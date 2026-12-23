@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import manifest from "../package.json" with { type: "json" };
 
 interface DebugTank {
   id: string;
@@ -83,6 +84,7 @@ test("pause stops the clock and resume continues it", async ({ page }) => {
   await waitForPlay(page);
   await page.keyboard.press("KeyP");
   await expect(page.locator("#pause")).toBeVisible();
+  await expect(page.locator("#pause .version")).toHaveText(`Phiên bản ${manifest.version}`);
   const time = await page.locator("#time").textContent();
   await page.waitForTimeout(400);
   await expect(page.locator("#time")).toHaveText(time ?? "");
@@ -101,6 +103,10 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
     .poll(() => page.evaluate(() => window.tankDebug()?.state.bullets.length ?? 0))
     .toBeGreaterThan(0);
   await expect(page.locator("#ctrl")).toBeHidden();
+});
+
+test("the menu says which version this is", async ({ page }) => {
+  await expect(page.locator("#menu .version")).toHaveText(`Phiên bản ${manifest.version}`);
 });
 
 test("settings survive a reload and nothing scrolls sideways", async ({ page }) => {

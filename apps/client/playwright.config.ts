@@ -38,6 +38,17 @@ export default defineConfig({
       testIgnore: DETERMINISM,
       use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } },
     },
+    // What Safari leaves of an iPhone's screen below its toolbars, upright and on its side.
+    {
+      name: "iphone-safari",
+      testIgnore: DETERMINISM,
+      use: { ...devices["Pixel 7"], viewport: { width: 390, height: 664 } },
+    },
+    {
+      name: "iphone-landscape",
+      testIgnore: DETERMINISM,
+      use: { ...devices["Pixel 7"], viewport: { width: 750, height: 342 } },
+    },
     {
       name: "ipad-portrait",
       testIgnore: DETERMINISM,
@@ -75,7 +86,8 @@ export default defineConfig({
     },
     {
       command: "pnpm --filter @tank/api dev",
-      env: { ...SECRETS, PORT: new URL(API).port },
+      // In memory, even where dev.local.env names a database: tests stay out of that one.
+      env: { ...SECRETS, PORT: new URL(API).port, DATABASE_URL: "" },
       url: `${API}/health`,
       reuseExistingServer: false,
     },

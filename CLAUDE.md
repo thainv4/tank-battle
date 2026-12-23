@@ -51,5 +51,7 @@ Trước khi báo xong một task: chạy `pnpm typecheck && pnpm lint && pnpm t
 - Mỗi phiên làm **một task** trong `docs/PLAN.md`. Đọc task, lên kế hoạch ngắn, làm, test,
   rồi đánh dấu `[x]` trong PLAN.md và commit (`feat(core): ...`, Conventional Commits).
 - Sửa logic trong core ⇒ thêm/sửa test Vitest tương ứng. Lỗi đã sửa ⇒ thêm test tái hiện.
+- Mỗi lần phát hành: tăng `version` trong `apps/client/package.json` — số này hiện ở menu và màn tạm dừng,
+  độc lập với `RULES_VERSION` (luật chơi) và `PROTOCOL_VERSION` (tin nhắn mạng).
 - Khi luật chơi chưa rõ: làm giống `prototype.html`; nếu prototype mâu thuẫn với PLAN, hỏi.
 - Thay đổi UI ⇒ mở trang bằng Playwright MCP, chụp ảnh màn hình desktop + mobile (390px) để tự kiểm.

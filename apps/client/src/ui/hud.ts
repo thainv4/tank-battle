@@ -26,12 +26,13 @@ import { byId, el, img, key } from "./dom.ts";
 import type { Handing } from "./daily.ts";
 import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
 import { ICONS } from "./icons.ts";
+import { hideTurnTip, turnTipHidden } from "./turn-tip.ts";
 
 const FEED_LIMIT = 4;
 const FEED_TIME = 4500;
 const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
 /** Same condition as the desktop layout in style.css. */
-const DESKTOP = "(min-width:900px) and (min-height:501px)";
+const DESKTOP = "(min-width:900px) and (min-height:501px) and (pointer:fine)";
 
 /** Everything around the canvas during a match: clock, team list, feed, overlays. */
 export class Hud {
@@ -57,6 +58,11 @@ export class Hud {
         return piece;
       }),
     );
+    byId("turnText").textContent = vi.tip.turn;
+    byId("bTurn").addEventListener("click", () => {
+      hideTurnTip();
+      byId("turn").hidden = true;
+    });
     this.placeFeed();
     this.wide.addEventListener("change", () => {
       this.placeFeed();
@@ -76,6 +82,7 @@ export class Hud {
     byId("joy").hidden = !free;
     byId("moveBtn").hidden = free;
     byId("hint").textContent = tipFor(settings);
+    byId("turn").hidden = !solo || turnTipHidden();
     byId("deskKeys").replaceChildren(...keyHints(settings, online).flat());
   }
 
@@ -137,6 +144,7 @@ export class Hud {
 
   private resetRound(session: GameView): void {
     const { survival } = session.state;
+    byId("game").classList.toggle("survival", !!survival);
     byId("roundLabel").parentElement?.classList.toggle("of", !!session.roundLimit);
     byId("roundLabel").textContent = survival ? vi.survival.wave : vi.round;
     byId("round").textContent = survival
@@ -148,7 +156,9 @@ export class Hud {
     byId("note").hidden = true;
     byId("over").hidden = true;
     this.chips.clear();
-    const order = (t: Tank) => (TEAMS as readonly string[]).indexOf(t.side);
+    // Side by side in a team game, and whoever holds this device before the others.
+    const order = (t: Tank) =>
+      (TEAMS as readonly string[]).indexOf(t.side) * 2 - Number(session.localIds.includes(t.id));
     for (const t of session.state.tanks.toSorted((a, b) => order(a) - order(b)))
       this.chips.set(t.id, {
         node: el("div", {

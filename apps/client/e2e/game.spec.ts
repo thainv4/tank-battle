@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import manifest from "../package.json" with { type: "json" };
 
 interface DebugTank {
   id: string;
@@ -83,6 +84,7 @@ test("pause stops the clock and resume continues it", async ({ page }) => {
   await waitForPlay(page);
   await page.keyboard.press("KeyP");
   await expect(page.locator("#pause")).toBeVisible();
+  await expect(page.locator("#pause .version")).toHaveText(`Phiên bản ${manifest.version}`);
   const time = await page.locator("#time").textContent();
   await page.waitForTimeout(400);
   await expect(page.locator("#time")).toHaveText(time ?? "");
@@ -101,6 +103,28 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
     .poll(() => page.evaluate(() => window.tankDebug()?.state.bullets.length ?? 0))
     .toBeGreaterThan(0);
   await expect(page.locator("#ctrl")).toBeHidden();
+});
+
+test("phones held upright suggest turning them, until told not to", async ({ page }) => {
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const start = async () => {
+    await pick(page, "Tự lái");
+    await page.getByRole("button", { name: "Bắt đầu" }).click();
+  };
+  const tip = page.getByText("Xoay ngang máy");
+  await start();
+  await expect(tip).toBeVisible({ visible: width < 600 && height > width });
+  if (!(await tip.isVisible())) return;
+  await page.getByRole("button", { name: "Ẩn gợi ý xoay máy" }).click();
+  await expect(tip).toBeHidden();
+  await page.reload();
+  await start();
+  await expect(page.locator("#cv")).toBeVisible();
+  await expect(tip).toBeHidden();
+});
+
+test("the menu says which version this is", async ({ page }) => {
+  await expect(page.locator("#menu .version")).toHaveText(`Phiên bản ${manifest.version}`);
 });
 
 test("settings survive a reload and nothing scrolls sideways", async ({ page }) => {
@@ -161,6 +185,23 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
     }),
   );
   expect(problems).toEqual([]);
+  // The thumbs do not hide the arena, everything fits on the screen, and the arena is as wide as
+  // the shape of the screen allows.
+  const layout = await page.evaluate(() => {
+    const rect = (id: string) => document.getElementById(id)?.getBoundingClientRect();
+    const cv = rect("cv");
+    const d = document.documentElement;
+    const hidden = ["moveBtn", "fire"].filter((id) => {
+      const r = rect(id);
+      if (!r || !cv) return true;
+      return r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top;
+    });
+    const scroll = [d.scrollWidth - d.clientWidth, d.scrollHeight - d.clientHeight];
+    return { hidden, scroll, share: (cv?.width ?? 0) / innerWidth };
+  });
+  expect(layout).toMatchObject({ hidden: [], scroll: [0, 0] });
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  expect(layout.share).toBeGreaterThan(width > height ? 0.64 : 0.93);
   const over = page.locator("#over");
   while (!(await over.isVisible())) {
     await page.locator("#fire").tap({ timeout: 2000 });

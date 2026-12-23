@@ -5,6 +5,8 @@ import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
 export const vi = {
   version: (v: string) => `Phiên bản ${v}`,
   you: "Bạn",
+  /** Points at the tank of whoever holds the device. */
+  youHere: "BẠN",
   player: (n: number) => `P${n}`,
   round: "Ván",
   survival: {
@@ -91,6 +93,7 @@ export const vi = {
     fastForward: "Bấm ×1 để tua nhanh",
   },
   tip: {
+    turn: "⟳ Xoay ngang máy để xe to hơn",
     duo: "Hai người chơi cần dùng chung một bàn phím.",
     soloFree: "Đẩy cần để lái, đẩy nhẹ để xoay tại chỗ. Đạn chạm tường là mất.",
     soloSpin: "Giữ ĐI để chạy, thả ra xe lại xoay. Đạn chạm tường là mất, canh rồi hãy bắn!",

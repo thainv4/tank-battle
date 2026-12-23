@@ -17,11 +17,13 @@ import { PLAIN_LOOK } from "@tank/protocol";
 import type { Highlight } from "../game/highlights.ts";
 import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
 import { poseKey, type GameView } from "../game/view.ts";
+import { vi } from "../i18n/vi.ts";
 import { ART, COUNTDOWN, SCENERY, TEAM_COLORS } from "../theme.ts";
 import { paintPowerup, paintTank, paintTeam } from "./art.ts";
 import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { Decals, Layer, paintFloor, paintWalls } from "./layers.ts";
+import { spotlight } from "./spotlight.ts";
 import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
 import { drawText, fontOf } from "./text.ts";
 
@@ -39,6 +41,8 @@ const SHIELD_WARNING = 1.5;
 const PICKUP_WARNING = 5;
 /** The deciding shot pulls the view in by this much, for this many seconds. */
 const ZOOM = { by: 0.16, time: 1.1 };
+/** Radius of the plate under the player's own tank, and of the light on it as a round begins. */
+const OWN = { plate: 29, light: 64 };
 
 /** Effect, power-up that causes it, turns of the ring in rad per second. */
 const SPIN_EFFECTS = [
@@ -88,6 +92,8 @@ export class Renderer {
   private clock = 0;
   /** Where the view is being pulled to, and for how much longer. */
   private focus = { x: 0, y: 0, left: 0 };
+  /** Seconds since the player's tank last landed in the middle of a round. */
+  private sinceArrival = Infinity;
 
   constructor(canvas: HTMLCanvasElement) {
     const g = canvas.getContext("2d");
@@ -111,7 +117,8 @@ export class Renderer {
       else if (e.type === "shoot" || e.type === "missileLaunched") {
         const v = this.visuals.get(e.tank);
         if (v) v.flash = FLASH_TIME;
-      }
+      } else if (e.type === "tankArrived" && session.localIds.includes(e.tank))
+        this.sinceArrival = 0;
       this.effects.handle(e, session.state, session.looks);
     }
   }
@@ -127,6 +134,7 @@ export class Renderer {
     const { session } = this;
     if (!session || session.paused) return;
     this.clock += dt;
+    this.sinceArrival += dt;
     this.focus.left = Math.max(0, this.focus.left - dt);
     this.effects.update(dt, session.state, session.phase === "play");
     for (const t of session.state.tanks) {
@@ -177,12 +185,30 @@ export class Renderer {
 
     const poses = state.tanks.map((t) => ({ t, pose: this.poseOf(t) }));
     const living = poses.filter(({ t }) => t.alive);
+    const own = living.filter(({ t }) => this.isOwn(t));
+    const { dim, cue } = spotlight(session, this.sinceArrival);
+    for (const { pose } of own) this.drawPlate(pose);
     for (const { t, pose } of living) this.drawTank(t, pose);
     for (const { t, pose } of poses) if (t.ghost) this.drawGhost(t, pose);
     effects.draw(g);
-    for (const { t, pose } of living) this.drawName(t, pose);
+    for (const { t, pose } of living) {
+      g.globalAlpha = this.isOwn(t) ? 1 - cue : 1; // the cue says it louder
+      this.drawName(t, pose);
+    }
+    g.globalAlpha = 1;
     effects.drawLabels(g);
+    if (own.length && dim > 0)
+      this.drawDimmed(
+        own.map(({ pose }) => pose),
+        dim,
+      );
     if (session.phase === "count") this.drawCountdown(session.countdown);
+    if (cue > 0) for (const { t, pose } of own) this.drawCue(t, pose, cue);
+  }
+
+  /** Driven from this device. */
+  private isOwn(t: Tank): boolean {
+    return this.session?.localIds.includes(t.id) ?? false;
   }
 
   private fit(): void {
@@ -211,6 +237,7 @@ export class Renderer {
     this.decals.clear();
     this.visuals.clear();
     this.focus.left = 0;
+    this.sinceArrival = Infinity;
     for (const t of this.session?.state.tanks ?? []) this.visuals.set(t.id, freshVisual(t));
     this.paintLayers();
   }
@@ -359,6 +386,72 @@ export class Renderer {
     }
   }
 
+  /** A pale plate instead of one more ring: those stand for sides, shields and the rotation. */
+  private drawPlate({ x, y }: { x: number; y: number }): void {
+    const { g } = this;
+    dot(g, x, y, OWN.plate, ART.ownPlate, 5.5);
+    dot(g, x, y, OWN.plate, null, 2.8, ART.white);
+  }
+
+  /** Darken the arena except for a circle around each of the players' tanks. */
+  private drawDimmed(lit: readonly { x: number; y: number }[], strength: number): void {
+    const { g } = this;
+    const all = [-W, -H, 3 * W, 3 * H] as const;
+    g.save();
+    // One clip after the other: in a single path, circles that overlap would cancel out.
+    for (const { x, y } of lit) {
+      g.beginPath();
+      g.rect(...all);
+      g.arc(x, y, OWN.light, 0, Math.PI * 2);
+      g.clip("evenodd");
+    }
+    g.globalAlpha = strength;
+    g.fillStyle = ART.dimmed;
+    g.fillRect(...all);
+    for (const { x, y } of lit) dot(g, x, y, OWN.light, null, 8, ART.white);
+    g.restore();
+  }
+
+  /** "This one is you": a big arrow with a label, above the tank or below it near the top. */
+  private drawCue(t: Tank, pose: { x: number; y: number }, strength: number): void {
+    const { g } = this;
+    const k = this.effects.labelScale;
+    const several = (this.session?.localIds.length ?? 0) > 1;
+    const text = several ? t.name : vi.youHere;
+    const hop = this.reducedMotion.matches ? 0 : Math.abs(Math.sin(this.clock * 6)) * 9;
+    const size = 30 * k;
+    const tip = 31 + hop;
+    const far = tip + 20 * k + size * 0.62;
+    const up = pose.y - far - size / 2 > 0 ? -1 : 1;
+    g.font = fontOf(size);
+    const half = g.measureText(text).width / 2 + 6;
+    g.globalAlpha = strength;
+    this.drawArrow(pose.x, pose.y + up * tip, 17 * k * up, t.color);
+    drawText(
+      g,
+      text,
+      clamp(pose.x, half, W - half),
+      pose.y + up * far + size * 0.08,
+      size,
+      ART.white,
+      size * 0.3,
+    );
+    g.globalAlpha = 1;
+  }
+
+  /** A triangle with its tip at a point; `length` goes from there to its flat side. */
+  private drawArrow(x: number, y: number, length: number, color: string): void {
+    const { g } = this;
+    const half = Math.abs(length) * 0.8;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x - half, y + length);
+    g.lineTo(x + half, y + length);
+    g.closePath();
+    g.lineJoin = "round";
+    paint(g, color, 3);
+  }
+
   private drawTank(t: Tank, pose: { x: number; y: number; a: number }): void {
     const { g } = this;
     const v = this.visuals.get(t.id);
@@ -432,7 +525,12 @@ export class Renderer {
     const above = pose.y - gap - h;
     const y = above < 4 ? pose.y + gap : above;
     const x = clamp(pose.x, w / 2 + 5, W - w / 2 - 5);
-    box(g, [x - w / 2, y, w, h, h / 2], t.color, 2.2);
+    if (this.isOwn(t)) {
+      // Points at the tank from behind the name, on whichever side that is.
+      const below = y > pose.y;
+      this.drawArrow(pose.x, below ? y - 6 : y + h + 6, below ? 10 : -10, t.color);
+    }
+    box(g, [x - w / 2, y, w, h, h / 2], t.color, this.isOwn(t) ? 3 : 2.2);
     drawText(g, t.name, x + mark / 2, y + h / 2 + 1.2, size, readableOn(t.color));
     if (!isTeamId(t.side)) return;
     g.save();

@@ -51,6 +51,9 @@ export const ART = {
   mineArmed: UI.red,
   mineIdle: "#8c2a3a",
   shieldGlow: "rgba(127,212,255,.28)",
+  /** The plate under the player's own tank, and the dark around it when a round begins. */
+  ownPlate: "rgba(255,255,255,.55)",
+  dimmed: "rgba(37,50,77,.55)",
 } as const;
 
 /** The arena floor, log walls and the backdrop behind the page. */

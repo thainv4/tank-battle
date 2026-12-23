@@ -649,12 +649,26 @@ button:focus-visible {
   width: 27px;
 }
 /* ---------- Trong ván ---------- */
+/* No pull to refresh, no zoom on a double tap, no menu on a long press. */
+html[data-screen="game"] {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+/* Touch screens held upright; on their side, and with a mouse, see further down. */
 #game {
+  --gap: 8px;
+  /* Height taken by everything except the arena. */
+  --res: 300px;
   display: grid;
-  gap: 10px;
+  gap: var(--gap);
   justify-items: center;
-  grid-template-areas: "hud" "team" "stage" "ctrl" "hint";
+  grid-template-areas: "hud" "team" "stage" "hint" "ctrl";
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr auto;
+  min-height: calc(
+    100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))
+  );
 }
 #game .logo {
   display: none;
@@ -730,23 +744,24 @@ button:focus-visible {
 .team {
   grid-area: team;
   width: 100%;
-  padding: 5px 5px 9px;
+  padding: 2px 4px 6px;
 }
 .team h2 {
   display: none;
 }
+/* One row: a picture and the rounds won. The names are on the tanks. */
 .chips {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 4px;
+  display: flex;
+  gap: 2px;
 }
 .chip {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 31px;
-  padding: 0 4px 0 0;
+  justify-content: center;
+  flex: 1 1 0;
+  gap: 2px;
+  min-height: 34px;
   border-radius: 10px;
   font-size: 13px;
   line-height: 1.15;
@@ -754,6 +769,7 @@ button:focus-visible {
 }
 .chip.me {
   background: var(--me);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 .chip .av {
   width: 33px;
@@ -762,6 +778,10 @@ button:focus-visible {
 }
 .chip .tm {
   width: 15px;
+  flex: none;
+}
+.chip.lives,
+.chip.best {
   flex: none;
 }
 .chip.lives {
@@ -773,19 +793,20 @@ button:focus-visible {
   padding-left: 8px;
 }
 .chip .nm {
+  display: none;
   flex: 1;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* On the corner of the picture. */
 .chip .ef {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 34px;
   display: flex;
-  justify-content: flex-end;
+  align-self: flex-end;
+}
+.chip .ef:not(:empty) {
+  margin-left: -14px;
 }
 .chip .ef img + img {
   margin-left: -11px;
@@ -816,7 +837,7 @@ button:focus-visible {
 .stage {
   grid-area: stage;
   position: relative;
-  width: 100%;
+  width: min(100%, calc((100dvh - var(--res)) * 1.5714));
   background: var(--wood);
   border: 3px solid var(--ink);
   border-radius: 20px;
@@ -1005,8 +1026,8 @@ button:focus-visible {
   width: 100%;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 30px 4px 10px;
+  align-items: flex-end;
+  padding: 0 4px 6px;
 }
 .rb {
   border: 3.5px solid var(--ink);
@@ -1052,10 +1073,7 @@ button:focus-visible {
   font-size: 32px;
 }
 .itm {
-  position: absolute;
-  left: 55%;
-  top: 0;
-  margin-left: -32px;
+  align-self: flex-start;
   width: 64px;
   height: 64px;
   background: var(--card);
@@ -1111,8 +1129,124 @@ button:focus-visible {
   line-height: 1.35;
 }
 #deskKeys,
-#held {
+#held,
+.turn {
   display: none;
+}
+.turn {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 15px;
+}
+.turn button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 800;
+  font-size: 17px;
+}
+/* Phones: the arena goes from edge to edge. */
+@media (max-width: 599px) and (orientation: portrait) {
+  html[data-screen="game"] .wrap {
+    padding: max(6px, env(safe-area-inset-top)) 0 max(6px, env(safe-area-inset-bottom));
+  }
+  #game {
+    min-height: calc(
+      100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom))
+    );
+  }
+  .hud,
+  .ctrl,
+  .foot {
+    padding-inline: 8px;
+  }
+  .team {
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .chip .st {
+    display: none;
+  }
+  .chip.lives ~ .best,
+  .chip.lives {
+    padding-inline: 6px;
+  }
+  .stage {
+    padding: 5px 0 9px;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  #cv {
+    box-sizing: content-box;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .turn {
+    display: flex;
+  }
+  .foot {
+    font-size: 14px;
+  }
+}
+@media (max-width: 599px) and (max-height: 620px) and (orientation: portrait) {
+  #game {
+    --gap: 5px;
+  }
+  #hint {
+    display: none;
+  }
+  .mv,
+  .joy {
+    width: 116px;
+    height: 116px;
+    font-size: 38px;
+  }
+  .fire {
+    width: 108px;
+    height: 108px;
+    font-size: 28px;
+  }
+}
+/* Tablets held upright */
+@media (min-width: 600px) and (orientation: portrait) {
+  #game {
+    --gap: 14px;
+    --res: 380px;
+  }
+  .ctrl {
+    padding: 0 12px 24px;
+  }
+  .mv,
+  .joy {
+    width: 176px;
+    height: 176px;
+    font-size: 54px;
+  }
+  .fire {
+    width: 160px;
+    height: 160px;
+    font-size: 40px;
+  }
+  .itm {
+    width: 84px;
+    height: 84px;
+  }
+  .itm img {
+    width: 56px;
+  }
+  .chip {
+    min-height: 44px;
+    gap: 5px;
+  }
+  .chip .av {
+    width: 44px;
+  }
+  .chip b {
+    font-size: 18px;
+  }
 }
 
 /* ---------- Desktop ---------- */
@@ -1151,6 +1285,15 @@ button:focus-visible {
   .hero .logo {
     width: 330px;
   }
+  .ov p {
+    margin-bottom: 8px;
+  }
+  .btn {
+    font-size: 18px;
+    padding: 6px 22px;
+  }
+}
+@media (min-width: 900px) and (min-height: 501px) and (pointer: fine) {
   #game {
     --res: 215px;
     grid-template-columns: 240px minmax(0, 1fr);
@@ -1159,7 +1302,11 @@ button:focus-visible {
     justify-items: stretch;
     grid-template-areas: "logo hud" "team stage" "team foot" "team ctrl";
     width: min(100%, calc((100dvh - var(--res)) * 1.5714 + 286px));
+    min-height: 0;
     margin: 0 auto;
+  }
+  .stage {
+    width: 100%;
   }
   #game .logo {
     display: block;
@@ -1224,13 +1371,19 @@ button:focus-visible {
     margin-left: auto;
   }
   .chips {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1px;
   }
   .chip {
+    justify-content: flex-start;
+    gap: 4px;
     min-height: 44px;
     font-size: 15px;
     padding-right: 3px;
+  }
+  .chip .nm {
+    display: block;
   }
   .chip .av {
     width: 40px;
@@ -1245,9 +1398,14 @@ button:focus-visible {
     font-size: 18px;
     width: 22px;
   }
-  .chip .ef {
-    width: 42px;
+  .chip .ef,
+  .chip .ef:not(:empty) {
+    position: absolute;
+    left: 0;
     bottom: -1px;
+    justify-content: flex-end;
+    width: 42px;
+    margin: 0;
   }
   .chip .ef img + img {
     margin-left: -14px;
@@ -1322,30 +1480,8 @@ button:focus-visible {
     background: var(--sun);
     box-shadow: none;
   }
-  .ov p {
-    margin-bottom: 8px;
-  }
-  .btn {
-    font-size: 18px;
-    padding: 6px 22px;
-  }
   .ctrl {
     display: none;
-  }
-}
-@media (min-width: 900px) and (min-height: 501px) and (pointer: coarse) {
-  #game {
-    --res: 372px;
-  }
-  .ctrl {
-    display: flex;
-    padding-top: 20px;
-  }
-  #deskKeys {
-    display: none;
-  }
-  #hint {
-    display: block;
   }
 }
 /* ---------- Ngón tay cần ít nhất 44px ---------- */
@@ -1367,58 +1503,200 @@ button:focus-visible {
     inset: -7px -5.5px;
   }
 }
-/* ---------- Điện thoại xoay ngang ---------- */
-@media (max-height: 500px) and (orientation: landscape) {
-  #feed {
-    top: auto;
-    bottom: -15px;
-  }
-  .wrap {
-    padding: 6px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+/* ---------- Cảm ứng, cầm ngang ---------- */
+/* Three columns: the arena in the middle, a thumb and a few panels on either side. */
+@media (orientation: landscape) and (pointer: coarse),
+  (orientation: landscape) and (max-height: 500px) {
+  html[data-screen="game"] .wrap {
+    max-width: none;
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
   #game {
-    gap: 8px;
-    grid-template-areas: "hud" "stage";
-    width: calc((100dvh - 92px) * 1.5714 + 22px);
-    max-width: 100%;
-    margin: 0 auto;
+    --gap: 6px;
+    --col: 104px;
+    /* Arena height = the screen without this. */
+    --res: 26px;
+    --h: calc(100dvh - max(4px, env(safe-area-inset-top)) - max(4px, env(safe-area-inset-bottom)));
+    --w: calc(100vw - max(8px, env(safe-area-inset-left)) - max(8px, env(safe-area-inset-right)));
+    height: var(--h);
+    min-height: 0;
+    justify-items: stretch;
+    grid-template-areas: none;
+    grid-template-columns:
+      minmax(0, 1fr)
+      min(var(--w) - 2 * (var(--col) + var(--gap)), (100dvh - var(--res)) * 1.5714 + 14px)
+      minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto auto;
+  }
+  .stage {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: center;
+    width: 100%;
+    padding: 4px 4px 7px;
+    border-radius: 16px;
+  }
+  .ov {
+    inset: 4px 4px 7px;
   }
   .side,
   .foot {
     display: none;
   }
-  .hud .panel,
-  .ib {
-    height: 36px;
+  /* No room for the list of tanks, but the lives left have to be seen. */
+  .survival .side {
+    display: block;
+    grid-area: 3 / 1;
+    max-width: 132px;
   }
-  .ctrl {
-    position: static;
+  .survival .chip:not(.lives) {
+    display: none;
+  }
+  .survival .chip.lives {
     padding: 0;
-    height: 0;
+  }
+  #feed {
+    top: auto;
+    bottom: -3px;
+  }
+  .hud,
+  .ctrl {
+    display: contents;
+  }
+  .hud .rd,
+  .hud .time,
+  .hud .ping {
+    grid-column: 1;
+    justify-self: start;
+    width: 100%;
+    max-width: 132px;
+    min-width: 0;
+    height: 38px;
+    margin: 0;
+  }
+  .hud .rd {
+    grid-row: 1;
+  }
+  .hud .time {
+    grid-row: 2;
+    font-size: 20px;
+  }
+  .hud .ping {
+    grid-row: 3;
+    height: 30px;
+  }
+  .hud .tools {
+    grid-area: 1 / 3 / 4 / 4;
+    align-self: start;
+    justify-self: end;
+    display: grid;
+    grid-template-columns: 44px 44px;
+    margin: 0;
+  }
+  .ib {
+    width: 44px;
+    height: 44px;
+  }
+  .ib::after {
+    inset: -3px;
+  }
+  .mv,
+  .joy,
+  .fire {
+    width: min(100%, 150px);
+    height: auto;
+    aspect-ratio: 1;
+    align-self: end;
+    margin-bottom: 6px;
   }
   .mv,
   .joy {
-    position: fixed;
-    left: max(10px, env(safe-area-inset-left));
-    bottom: 22px;
-    width: 118px;
-    height: 118px;
-    font-size: 38px;
+    grid-area: 4 / 1 / 6 / 2;
+    justify-self: start;
+    font-size: 36px;
   }
   .fire {
-    position: fixed;
-    right: max(10px, env(safe-area-inset-right));
-    bottom: 22px;
-    width: 108px;
-    height: 108px;
-    font-size: 28px;
+    grid-area: 5 / 3;
+    justify-self: end;
+    font-size: 27px;
   }
   .itm {
-    position: fixed;
-    left: auto;
-    top: auto;
-    right: max(32px, env(safe-area-inset-right));
-    bottom: 154px;
+    grid-area: 4 / 3;
+    align-self: end;
+    justify-self: end;
+    margin-right: 20px;
+  }
+}
+/* Tablets have room above and below the arena. */
+@media (orientation: landscape) and (pointer: coarse) and (min-height: 501px) {
+  html[data-screen="game"] .wrap {
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  #game {
+    --gap: 12px;
+    --col: 132px;
+    --res: 150px;
+    --h: calc(
+      100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))
+    );
+    --w: calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));
+  }
+  .side,
+  .foot,
+  .survival .side {
+    display: block;
+    grid-area: 1 / 2 / -1 / 3;
+    max-width: none;
+  }
+  .survival .chip:not(.lives) {
+    display: flex;
+  }
+  .survival .chip.lives {
+    padding-left: 8px;
+  }
+  .foot {
+    align-self: end;
+  }
+  #feed {
+    top: -8px;
+    bottom: auto;
+  }
+  .hud .rd,
+  .hud .time {
+    height: 46px;
+    max-width: none;
+  }
+  .hud .time {
+    font-size: 25px;
+  }
+  .hud .tools {
+    grid-template-columns: 54px 54px;
+    gap: 10px;
+  }
+  .ib {
+    width: 54px;
+    height: 54px;
+    font-size: 21px;
+  }
+  .mv,
+  .joy,
+  .fire {
+    margin-bottom: 7vh;
+  }
+  .mv {
+    font-size: 44px;
+  }
+  .fire {
+    font-size: 34px;
+  }
+  .itm {
+    width: 80px;
+    height: 80px;
+    margin-right: 26px;
+  }
+  .itm img {
+    width: 54px;
   }
 }
 @media (min-width: 900px) and (min-height: 501px) and (max-height: 730px) {
@@ -1444,20 +1722,31 @@ button:focus-visible {
     display: none;
   }
 }
-@media (max-width: 374px) {
+@media (max-width: 380px) {
   .chip {
     font-size: 12px;
-    gap: 2px;
+    gap: 1px;
   }
   .chip .av {
-    width: 30px;
+    width: 28px;
+  }
+  .mv,
+  .joy {
+    width: 114px;
+    height: 114px;
+    font-size: 40px;
+  }
+  .fire {
+    width: 108px;
+    height: 108px;
+    font-size: 28px;
   }
   .hud .rd {
     font-size: 15px;
     padding: 0 6px;
   }
   .time {
-    min-width: 88px;
+    min-width: 84px;
     font-size: 19px;
     padding: 0 5px;
   }
@@ -1466,7 +1755,10 @@ button:focus-visible {
   }
   .hud,
   .hud .tools {
-    gap: 6px;
+    gap: 5px;
+  }
+  .turn {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

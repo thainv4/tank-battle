@@ -37,6 +37,14 @@ git pull && docker compose -f deploy/compose.yaml up -d --build --wait
 Người đang trong trận sẽ bị ngắt khi máy chủ trận đấu khởi động lại; kết quả các ván đã xong vẫn
 được lưu. Nên cập nhật lúc vắng.
 
+## Đổi tên miền
+
+1. Trỏ bản ghi `A` của tên miền mới về VPS, chờ `nslookup <tên miền mới>` hiện đúng IP.
+2. Trong `deploy/.env`, ghi tên miền mới vào `DOMAIN` và tên miền cũ vào `OLD_DOMAIN`, rồi chạy lại
+   lệnh cập nhật. Link cũ tự chuyển sang tên miền mới, miễn là tên miền cũ vẫn trỏ về VPS.
+
+Trình duyệt lưu đăng nhập riêng cho từng tên miền, nên người chơi phải đăng nhập lại.
+
 ## Đăng nhập Google (tuỳ chọn)
 
 1. Vào [Google Cloud Console](https://console.cloud.google.com/apis/credentials), tạo

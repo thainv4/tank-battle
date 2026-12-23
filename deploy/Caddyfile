@@ -1,3 +1,8 @@
+# A former domain keeps its links working. Unset, it is a name that nobody can ask for.
+{$OLD_DOMAIN:http://unused.invalid} {
+	redir https://{$DOMAIN}{uri}
+}
+
 # Caddy fetches and renews the HTTPS certificate for this domain by itself.
 {$DOMAIN} {
 	encode zstd gzip

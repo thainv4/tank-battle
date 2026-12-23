@@ -32,6 +32,11 @@ export interface Ruleset {
   /** What can be in a box. */
   readonly powerups: readonly PowerupId[];
   readonly pickups: PickupRules;
+  /**
+   * Least distance, in px, between any two tanks when a round begins; it shrinks when the tanks do
+   * not all fit. 0 = anywhere, even next to each other.
+   */
+  readonly startGap: number;
   /** The arena shrinks from the border; null = it stays as it is. */
   readonly zone: ZoneRules | null;
   /** Factor on the distance each bot likes to keep: below 1 they fight at closer quarters. */
@@ -49,6 +54,7 @@ const CLASSIC: Ruleset = {
     ...{ firstSpawn: 3, spawnMin: 5, spawnSpread: 4, maxOnField: 3 },
     ...{ initial: 0, centerShare: 0, ownCell: false, botDetour: 0 },
   },
+  startGap: 0,
   zone: null,
   botKeep: 1,
   botPause: { easy: 0, normal: 0, hard: 0 },
@@ -62,6 +68,7 @@ export const RULES: Record<RulesId, Ruleset> = {
       ...{ firstSpawn: 1.5, spawnMin: 1.5, spawnSpread: 1.5, maxOnField: 6 },
       ...{ initial: 4, centerShare: 0.7, ownCell: true, botDetour: 120 },
     },
+    startGap: 200,
     zone: { closes: [25, 35, 45], warning: 4 },
     botKeep: 0.5,
     botPause: { easy: 3.5, normal: 0, hard: 0 },

@@ -1,4 +1,4 @@
-import { hashState, MatchRecorder } from "@tank/core";
+import { COUNTDOWN, hashState, MatchRecorder } from "@tank/core";
 import {
   DAILY,
   DailyTally,
@@ -120,10 +120,12 @@ it("refuses runs that were tampered with, cut short or drawn out", async () => {
   const challenge = await today();
   const me = await guest("An");
   const { run } = play(challenge, 2);
-  // In the middle of the play: buttons during a countdown change nothing.
+  // As play begins, when the tank is there for sure: buttons do nothing in a countdown, or once
+  // it has been destroyed, and leaving those out gives the same run.
+  const go = run.inputs.findIndex((n) => n >> 3 > COUNTDOWN.from * COUNTDOWN.beatTicks);
   const half = run.inputs.length >> 1;
   const bad: DailyRun[] = [
-    { ...run, inputs: run.inputs.toSpliced(half, 12) },
+    { ...run, inputs: run.inputs.toSpliced(go, 12) },
     { ...run, inputs: run.inputs.map((n, i) => (i > half ? n ^ 1 : n)) },
     { ...run, inputs: [...run.inputs, run.ticks * 8 + 15] },
     { ...run, inputs: run.inputs.toReversed() },

@@ -19,7 +19,7 @@ import { cellCenter, cellIndex, generateMaze } from "./maze.ts";
 import { clashBullets, moveBullet, pushOutOfWalls, separateTanks, wallDistSq } from "./physics.ts";
 import { nextRandom, randomInt, shuffle } from "./rng.ts";
 import { areFoes, isSpared, livingSides, sidePicker } from "./sides.ts";
-import { createTank } from "./spawn.ts";
+import { createTank, startCells } from "./spawn.ts";
 import { pauseOf, startSurvival, stepSurvival } from "./survival.ts";
 import type {
   ControlMode,
@@ -69,9 +69,14 @@ export function createGame(config: GameConfig, seed: number): GameState {
   const maze = generateMaze(rng, config.map);
   const zone = zoneOf(config);
   if (zone) connectRings(rng, maze, zone);
-  const cells = shuffle(
-    rng,
-    Array.from({ length: ARENA.cols * ARENA.rows }, (_, i) => i),
+  const cells = startCells(
+    shuffle(
+      rng,
+      Array.from({ length: ARENA.cols * ARENA.rows }, (_, i) => i),
+    ),
+    maze.walls,
+    config.humans.length + clamp(config.bots, 0, BOTS.length),
+    RULES[config.rules].startGap,
   );
   const pickSide = sidePicker(config);
   const spawn = (spec: HumanSpec, botId: string | null): Tank => {

@@ -77,15 +77,24 @@ Port từ prototype, giữ nguyên thông số (CELL 80, lưới 11×7, TR 13, T
 - [ ] **2.8 Giao diện điện thoại và máy tính bảng.** Đã có: bố cục theo kích thước màn hình trong `style.css`
   (điện thoại dọc, điện thoại xoay ngang, máy tính bảng cảm ứng, màn hẹp < 375px), vùng an toàn tai thỏ
   (`safe-area-inset`), vùng chạm ≥ 44px, E2E trên desktop, Pixel 7 (390×844), iPad dọc (820×1180) và iPad ngang
-  (1180×820). Còn làm: thử tay trên máy thật (E2E chạy bằng Chromium, chưa phải Safari).
+  (1180×820). Ưu tiên cầm ngang: ba cột, sân ở giữa, hai ngón cái ở hai góc dưới; cầm dọc thì sân sát hai mép,
+  nút ghim đáy và có gợi ý xoay máy (tắt được). E2E thêm phần màn hình Safari chừa lại trên iPhone (390×664,
+  750×342): nút không đè lên sân, trang không cuộn. Còn làm: thử tay trên máy thật (E2E chạy bằng Chromium, chưa phải Safari).
   *Xong khi:* ở 390px, iPad dọc và iPad ngang: chơi được hết một ván bằng cảm ứng; nút điều khiển ≥ 44px và
-  không bị HUD hay bàn cờ che; menu và màn kết thúc không phải cuộn ngang; E2E xanh trên cả 4 cấu hình;
+  không bị HUD hay bàn cờ che; menu và màn kết thúc không phải cuộn ngang; E2E xanh trên mọi cấu hình;
   thử tay trên một máy iOS và một máy Android thật.
 - [x] **2.9 Âm thanh đầy đủ.** Vẫn tổng hợp bằng WebAudio, không file, không thư viện. `audio/cues.ts`: bảng tiếng
   động nhiều lớp, tiếng riêng cho xe mình, cho từng vật phẩm, thắng/thua, bấm nút; to nhỏ và trái phải theo vị trí.
   `audio/music.ts`: nhạc menu và nhạc trận viết bằng dữ liệu, dày dần khi sân thu hẹp, còn hai phe, hoặc ở các đợt
   sau của Sinh tồn. `audio/engine.ts`: tiếng máy xe. Menu có “Tiếng động” và “Nhạc nền” (Không/Nhỏ/To).
   *Xong khi:* E2E đo tín hiệu ra loa: có tiếng ở menu và trong trận, tắt thì im. Còn làm: nghe thử trên máy thật.
+
+- [x] **2.10 Nhận ra xe mình.** Đầu ván sân tối đi, chỉ sáng quanh xe mình, có mũi tên và chữ “BẠN” (2 người chơi:
+  P1, P2) rồi mờ dần (`render/spotlight.ts`); cả ván xe mình có đĩa trắng dưới chân, bảng tên có mũi nhọn.
+- [x] **2.11 Phiên bản.** Menu và màn tạm dừng hiện `version` của `apps/client/package.json`.
+- [x] **2.12 Xuất phát xa nhau.** Luật `arcade`: các xe cách nhau ít nhất `startGap` và ưu tiên ô khuất tầm nhìn của
+  nhau (`startCells` trong `spawn.ts`); `classic` giữ như prototype. Trên bản đồ “Cân bằng” với 7 xe, số xe nổ trong
+  3 giây đầu giảm từ khoảng 2 xuống 0,55 mỗi ván. `RULES_VERSION` 11.
 
 **Mốc 1: bản offline hoàn chỉnh trên web.**
 

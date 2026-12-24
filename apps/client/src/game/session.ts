@@ -27,11 +27,10 @@ const FAST_FORWARD = 2.5;
 const SLOW_MOTION = { rate: 0.25, time: 0.5 };
 /** Nobody replays these records here, so no time goes into fingerprints. */
 const HASH_EVERY = 2 ** 31;
-const AUTO_NEXT = { round: 3.5, match: 6 };
 
 /**
- * Drives a core match in real time: fixed-step accumulator, pause, speed, interpolation, and
- * the automatic next round of watch mode. The rules of the match itself live in the core.
+ * Drives a core match in real time: fixed-step accumulator, pause, speed and
+ * interpolation. The rules of the match itself live in the core.
  */
 export class Session implements GameView {
   readonly match: MatchState;
@@ -46,10 +45,8 @@ export class Session implements GameView {
   readonly previous = new Map<string, Pose>();
 
   private lag = 0;
-  private autoNext = 0;
   /** Real seconds of slow motion left. */
   private slow = 0;
-  private readonly settings: Settings;
   private readonly recorder: MatchRecorder;
   /** Rounds to play, whoever wins them; null = as the settings say. */
   readonly roundLimit: number | null;
@@ -60,7 +57,6 @@ export class Session implements GameView {
     seed: number,
     challenge?: { config: GameConfig; rounds: number },
   ) {
-    this.settings = { ...settings };
     this.roundLimit = challenge?.rounds ?? null;
     const config = challenge?.config ?? toGameConfig(settings);
     this.recorder = new MatchRecorder(config, settings.target, seed, HASH_EVERY);
@@ -126,14 +122,7 @@ export class Session implements GameView {
   /** Advance by `seconds` of real time. `readInputs` is sampled once per simulation step. */
   advance(seconds: number, readInputs: () => Record<string, TankInput>): SessionEvent[] {
     const events: SessionEvent[] = [];
-    if (this.paused) return events;
-    if (this.phase === "over") {
-      if (this.settings.mode === "watch") {
-        this.autoNext -= seconds;
-        if (this.autoNext <= 0) this.nextRound();
-      }
-      return events;
-    }
+    if (this.paused || this.phase === "over") return events;
     // The countdown keeps its real-time pace; only the play itself is sped up.
     const rate =
       this.phase === "play"
@@ -149,7 +138,6 @@ export class Session implements GameView {
       if (this.roundOver()) {
         this.lag = 0;
         this.alpha = 1;
-        this.autoNext = this.champion ? AUTO_NEXT.match : AUTO_NEXT.round;
         return events;
       }
       // Whoever fast-forwards is not here for the drama.

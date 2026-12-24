@@ -26,42 +26,42 @@ export interface BotDef {
 export const BOTS: readonly BotDef[] = [
   {
     id: "claude",
-    name: "Claude Fable 5.2",
+    name: "Cáo Lửa",
     color: "#ff8a3c",
     tag: "Cân bằng",
     personality: { err: 0.05, keep: 170, dodge: 95, mine: 0.15, cd: 1, spd: 1 },
   },
   {
     id: "gemini",
-    name: "Gemini 4 Carbon",
+    name: "Sói Xanh",
     color: "#3f8cff",
     tag: "Thợ săn: áp sát liên tục",
     personality: { err: 0.07, keep: 90, dodge: 85, mine: 0.1, cd: 1, spd: 1.1 },
   },
   {
     id: "gpt",
-    name: "GPT-6.3 Astra",
+    name: "Đại Bàng",
     color: "#4a5169",
     tag: "Bắn tỉa: giữ khoảng cách, ngắm chuẩn",
     personality: { err: 0.025, keep: 300, dodge: 100, mine: 0.05, cd: 1.25, spd: 0.95 },
   },
   {
     id: "deepseek",
-    name: "DeepSeek-V4.1",
+    name: "Nhện Độc",
     color: "#12c2c9",
     tag: "Gài mìn",
     personality: { err: 0.06, keep: 200, dodge: 90, mine: 0.6, cd: 1, spd: 1 },
   },
   {
     id: "doubao",
-    name: "Doubao 2.1 Pro",
+    name: "Trâu Điên",
     color: "#ff4d5e",
     tag: "Cuồng nộ: bắn dày nhưng lệch",
     personality: { err: 0.12, keep: 120, dodge: 70, mine: 0.1, cd: 0.65, spd: 1.05 },
   },
   {
     id: "qwen",
-    name: "Qwen4-Max",
+    name: "Bóng Ma",
     color: "#a65cf0",
     tag: "Né đạn cực tốt",
     personality: { err: 0.07, keep: 220, dodge: 130, mine: 0.2, cd: 1, spd: 1 },
@@ -90,6 +90,8 @@ export const BOT_TUNING = {
   dodgeFlipChance: 0.1,
   /** How far ahead, in px, a bot checks that it does not run off the safe ground. */
   lookAhead: 50,
+  /** An enemy this close behind nothing but brick is shot at through the wall, px. */
+  breachDist: 300,
   missileFleeDist: 130,
   mineDropDist: 230,
   fireTolerance: 0.12,

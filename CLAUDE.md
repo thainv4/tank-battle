@@ -1,6 +1,8 @@
 # Tank Battle — hướng dẫn cho Claude Code
 
-Game xe tăng 2D nhìn từ trên xuống, mê cung lưới, đạn chạm tường là biến mất (không nảy), một phát là nổ.
+Game xe tăng 2D nhìn từ trên xuống, mê cung lưới, đạn chạm tường là biến mất (không nảy); tường gạch vỡ sau 2 phát,
+tường thép thì không. Mỗi xe có 3 mạng mỗi ván,
+trúng một phát mất 1 mạng (luật `classic` và bản mẫu: một phát là nổ).
 Kiểu điều khiển chính: xe **luôn tự xoay tròn**, giữ nút Đi để chạy thẳng, canh lúc để bắn.
 Bản mẫu chạy được (một file HTML): `docs/legacy/prototype.html` — đây là nguồn sự thật về
 luật chơi và cảm giác chơi khi port. Kế hoạch triển khai: `docs/PLAN.md`.

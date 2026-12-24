@@ -4,7 +4,7 @@ import type { Highlight } from "../game/highlights.ts";
 import type { SessionEvent } from "../game/session.ts";
 import type { GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
-import { ART, CONFETTI } from "../theme.ts";
+import { ART, CONFETTI, SCENERY } from "../theme.ts";
 import { traceHeart } from "./art.ts";
 import type { Decals } from "./layers.ts";
 import { dot, OUTLINE, paint, spikes, type Ctx } from "./shapes.ts";
@@ -48,6 +48,17 @@ export class Effects {
       case "bulletClash":
         this.ring(e.x, e.y, 12, 0.2, ART.steel);
         break;
+      case "wallHit":
+        this.burst(e.x, e.y, SCENERY.brick, e.left ? 5 : 14, e.left ? 70 : 120);
+        if (!e.left) this.burst(e.x, e.y, SCENERY.mortar, 6, 90);
+        break;
+      case "tankHit": {
+        const { color } = powerup("heart");
+        this.burst(e.x, e.y, color, 9, 120);
+        this.ring(e.x, e.y, 30, 0.35, color);
+        this.addShake(2.5);
+        break;
+      }
       case "tankKilled": {
         const color = state.tanks.find((t) => t.id === e.tank)?.color ?? ART.flame;
         this.burst(e.x, e.y, color, 18, 170);

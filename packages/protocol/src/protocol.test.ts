@@ -1,5 +1,6 @@
 import {
   ARENA,
+  damageWall,
   BUFF_IDS,
   createMatch,
   DT,
@@ -83,6 +84,7 @@ describe("snapshot", () => {
     const events: [number, MatchEvent][] = [];
     let largest = 0;
     let seen = 0;
+    let hurt = false;
     for (let tick = 1; tick < 3000 && m.phase !== "over"; tick++) {
       for (const e of stepMatch(m, withBots(m.game))) events.push([tick, e]);
       if (tick % 3) continue;
@@ -104,15 +106,17 @@ describe("snapshot", () => {
         if (!real) throw new Error("tank missing");
         expect(Math.hypot(t.x - real.x, t.y - real.y)).toBeLessThan(0.02);
         expect(t.a).toBeCloseTo(real.a, 2);
-        expect([t.id, t.alive, t.spin, t.moving, t.kills, t.item]).toEqual([
+        expect([t.id, t.alive, t.lives, t.spin, t.moving, t.kills, t.item]).toEqual([
           real.id,
           real.alive,
+          real.lives,
           real.spin,
           real.moving,
           real.kills,
           real.item,
         ]);
       });
+      hurt ||= copy.tanks.some((t) => t.alive && t.lives === 2 && t.buffs.safe > 0);
       copy.bullets.forEach((b, i) => {
         const real = m.game.bullets[i];
         expect([b.id, b.owner]).toEqual([real?.id, real?.owner]);
@@ -120,16 +124,24 @@ describe("snapshot", () => {
         expect(Math.abs(b.age - (real?.age ?? NaN))).toBeLessThan(DT);
         seen++;
       });
+      expect(copy.maze).toEqual(m.game.maze);
       expect(copy.pickups.map((p) => p.type)).toEqual(m.game.pickups.map((p) => p.type));
       expect(copy.mines).toHaveLength(m.game.mines.length);
       expect(copy.missiles).toHaveLength(m.game.missiles.length);
     }
     expect(seen).toBeGreaterThan(50);
+    expect(hurt).toBe(true);
+    expect(m.game.maze.bricks.some((n) => n === 0 || n === 1)).toBe(true);
     expect(largest).toBeLessThan(2500);
   });
 
   test("the maze arrives unchanged", () => {
     const { maze } = createMatch(CONFIG, 3, 9).game;
+    expect(decodeMaze(encodeMaze(maze), ARENA.cols)).toEqual(maze);
+    // Whoever comes back in the middle of a round gets the walls as they are by then.
+    const [cracked = 0, broken = 0] = maze.bricks.flatMap((n, i) => (n > 0 ? [i] : []));
+    damageWall(maze, cracked, 1);
+    damageWall(maze, broken, 0);
     expect(decodeMaze(encodeMaze(maze), ARENA.cols)).toEqual(maze);
   });
 });

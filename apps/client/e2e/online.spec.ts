@@ -57,6 +57,7 @@ test("two friends meet by room code, play, and survive a reload", async ({ page,
 });
 
 test("two friends on one side play a whole match against two bots", async ({ page, browser }) => {
+  test.setTimeout(150_000); // nobody drives: it may take until the arena is gone, or time is up
   await openOnline(page, "Thái");
   const form = page.locator("#roomOpts");
   await form.getByRole("button", { name: "Đồng đội 2v2" }).click();
@@ -88,7 +89,7 @@ test("two friends on one side play a whole match against two bots", async ({ pag
   }
   for (const p of [page, other])
     await expect(p.locator("#overTitle")).toHaveText(/^(Đội .+ vô địch!|Hòa.*|Hết giờ.*)$/, {
-      timeout: 45_000,
+      timeout: 100_000,
     });
   await other.context().close();
 });

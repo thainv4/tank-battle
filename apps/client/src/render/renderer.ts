@@ -4,6 +4,7 @@ import {
   closedRings,
   GHOST,
   isTeamId,
+  maxLives,
   MINE,
   PICKUP,
   SURVIVAL,
@@ -11,6 +12,7 @@ import {
   unsafeRings,
   zoneOf,
   zoneTime,
+  type Maze,
   type Tank,
 } from "@tank/core";
 import { PLAIN_LOOK } from "@tank/protocol";
@@ -19,7 +21,7 @@ import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
 import { poseKey, type GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
 import { ART, COUNTDOWN, SCENERY, TEAM_COLORS } from "../theme.ts";
-import { paintPowerup, paintTank, paintTeam } from "./art.ts";
+import { paintPowerup, paintTank, paintTeam, traceHeart } from "./art.ts";
 import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { Decals, Layer, paintFloor, paintWalls } from "./layers.ts";
@@ -39,6 +41,8 @@ const SHADOW = SCENERY.shadow;
 /** Buffs blink when this many seconds are left. */
 const SHIELD_WARNING = 1.5;
 const PICKUP_WARNING = 5;
+/** Hearts next to a tank: size, distance from each other and from the tank. */
+const HEART = { r: 4.6, step: 12, gap: 30 };
 /** The deciding shot pulls the view in by this much, for this many seconds. */
 const ZOOM = { by: 0.16, time: 1.1 };
 /** Radius of the plate under the player's own tank and of the light on it, before a round begins. */
@@ -50,6 +54,8 @@ const SPIN_EFFECTS = [
   ["spinner", "spinner", 8],
   ["locked", "lock", 0],
 ] as const;
+
+const bricksLeft = (maze: Maze) => maze.bricks.reduce((sum, n) => sum + Math.max(0, n), 0);
 
 interface TankVisual {
   x: number;
@@ -82,6 +88,8 @@ export class Renderer {
   private readonly g: Ctx;
   private readonly floor = new Layer();
   private readonly walls = new Layer();
+  /** Hits left of all bricks when the walls were painted; every shot at one lowers it. */
+  private paintedBricks = 0;
   private readonly decals = new Decals();
   private readonly effects = new Effects(this.decals);
   private readonly visuals = new Map<string, TankVisual>();
@@ -177,6 +185,7 @@ export class Renderer {
     g.drawImage(this.decals.canvas, 0, 0, W, H);
     this.drawPickups();
     this.drawMines();
+    if (bricksLeft(state.maze) !== this.paintedBricks) this.paintWallLayer();
     g.drawImage(this.walls.canvas, 0, 0, W, H);
     this.drawZone();
     this.drawArrivals();
@@ -228,8 +237,15 @@ export class Renderer {
     if (!this.session) return;
     this.floor.reset(this.scale);
     paintFloor(this.floor.g, this.session.match.round);
+    this.paintWallLayer();
+  }
+
+  private paintWallLayer(): void {
+    if (!this.session) return;
+    const { maze } = this.session.state;
     this.walls.reset(this.scale);
-    paintWalls(this.walls.g, this.session.state.maze);
+    paintWalls(this.walls.g, maze);
+    this.paintedBricks = bricksLeft(maze);
   }
 
   private resetRound(): void {
@@ -468,6 +484,8 @@ export class Renderer {
     g.save();
     g.translate(pose.x, pose.y);
     g.scale(TANK_SCALE, TANK_SCALE);
+    // Just lost a life and cannot lose another yet.
+    if (t.buffs.safe > 0 && this.blink(8)) g.globalAlpha = 0.35;
     ellipse(g, 1.5, 5, 19, 15, SHADOW);
     g.rotate(pose.a);
     const { pattern } = this.session?.looks[t.id] ?? PLAIN_LOOK;
@@ -516,6 +534,22 @@ export class Renderer {
     }
   }
 
+  /** One heart per life, the lost ones hollow, on the side of the tank where its name is not. */
+  private drawLives(t: Tank, { x, y }: { x: number; y: number }, nameBelow: boolean): void {
+    const { g } = this;
+    const max = this.session ? maxLives(this.session.state.config) : 1;
+    if (!t.alive || max <= 1) return;
+    const half = ((max - 1) * HEART.step) / 2;
+    const left = clamp(x, half + HEART.step, W - half - HEART.step) - half;
+    for (let i = 0; i < max; i++) {
+      g.save();
+      g.translate(left + i * HEART.step, y + (nameBelow ? -HEART.gap : HEART.gap));
+      traceHeart(g, HEART.r);
+      paint(g, i < t.lives ? powerup("heart").color : ART.white, 2);
+      g.restore();
+    }
+  }
+
   private drawName(t: Tank, pose: { x: number; y: number }): void {
     const { g } = this;
     const size = this.cssScale < SMALL ? 15 : 12; // stay legible on phones
@@ -527,6 +561,7 @@ export class Renderer {
     const above = pose.y - gap - h;
     const y = above < 4 ? pose.y + gap : above;
     const x = clamp(pose.x, w / 2 + 5, W - w / 2 - 5);
+    this.drawLives(t, pose, y > pose.y);
     if (this.isOwn(t)) {
       // Points at the tank from behind the name, on whichever side that is.
       const below = y > pose.y;

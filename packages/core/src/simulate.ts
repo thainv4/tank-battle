@@ -2,6 +2,7 @@ import { ARENA, CENTER, DT, ROUND } from "./data/arena.ts";
 import { BOTS, personalityOf } from "./data/bots.ts";
 import {
   BUFF_IDS,
+  HIT_GRACE,
   LOCK_TIME,
   noBuffs,
   PICKUP,
@@ -14,8 +15,9 @@ import {
 } from "./data/powerups.ts";
 import { RULES } from "./data/rules.ts";
 import { BULLET, GHOST, MINE, MISSILE, TANK } from "./data/tank.ts";
+import { canTake, heal, maxLives } from "./lives.ts";
 import { angleDiff, atan2, clamp, cos, distance, sin } from "./math.ts";
-import { cellCenter, cellIndex, generateMaze } from "./maze.ts";
+import { cellCenter, cellIndex, damageWall, edgeOf, generateMaze, layBricks } from "./maze.ts";
 import { clashBullets, moveBullet, pushOutOfWalls, separateTanks, wallDistSq } from "./physics.ts";
 import { nextRandom, randomInt, shuffle } from "./rng.ts";
 import { areFoes, isSpared, livingSides, sidePicker } from "./sides.ts";
@@ -69,6 +71,7 @@ export function createGame(config: GameConfig, seed: number): GameState {
   const maze = generateMaze(rng, config.map);
   const zone = zoneOf(config);
   if (zone) connectRings(rng, maze, zone);
+  layBricks(rng, maze, RULES[config.rules].bricks);
   const cells = startCells(
     shuffle(
       rng,
@@ -82,7 +85,8 @@ export function createGame(config: GameConfig, seed: number): GameState {
   const spawn = (spec: HumanSpec, botId: string | null): Tank => {
     const cell = cells.shift();
     if (cell === undefined) throw new Error("createGame: more tanks than cells");
-    return createTank(rng, spec, pickSide(spec.id, spec.side), botId, cellCenter(cell));
+    const side = pickSide(spec.id, spec.side);
+    return createTank(rng, spec, side, botId, cellCenter(cell), maxLives(config));
   };
   const tanks = config.humans.map((h) => spawn(h, null));
   const roster = shuffle(
@@ -326,7 +330,8 @@ function givePowerup(state: GameState, t: Tank, id: PowerupId): void {
     const foes = def.on === "foes";
     for (const o of state.tanks)
       if (o.alive && (foes ? areFoes(o, t) : o === t)) o.buffs[def.id] = def.duration;
-  } else t.item = { type: def.id, count: def.count };
+  } else if (def.kind === "heal") heal(state, t);
+  else t.item = { type: def.id, count: def.count };
 }
 
 /** Put a random box on a random cell; null when no fitting cell turned up. */
@@ -367,13 +372,28 @@ function stepPickups(state: GameState, events: GameEvent[]): void {
   for (const p of state.pickups) {
     p.age += DT;
     for (const t of state.tanks)
-      if (t.alive && !p.taken && p.age >= 0 && distance(t, p) < TANK.radius + PICKUP.reach) {
+      if (
+        t.alive &&
+        !p.taken &&
+        p.age >= 0 &&
+        distance(t, p) < TANK.radius + PICKUP.reach &&
+        canTake(state, t, p.type)
+      ) {
         p.taken = true;
         givePowerup(state, t, p.type);
         events.push({ type: "pickupTaken", powerup: p.type, tank: t.id, x: t.x, y: t.y });
       }
   }
   state.pickups = state.pickups.filter((p) => !p.taken && p.age < PICKUP.maxAge);
+}
+
+/** One shot less for a brick wall; steel does not care. */
+function hitWall(state: GameState, w: Wall, events: GameEvent[]): void {
+  const edge = edgeOf(w);
+  const left = (state.maze.bricks[edge] ?? 0) - 1;
+  if (left < 0) return;
+  damageWall(state.maze, edge, left);
+  events.push({ type: "wallHit", left, x: w.x + w.w / 2, y: w.y + w.h / 2 });
 }
 
 function hitTank(
@@ -383,10 +403,16 @@ function hitTank(
   cause: KillCause,
   events: GameEvent[],
 ): void {
-  if (!t.alive) return;
+  if (!t.alive || t.buffs.safe > 0) return;
   if (t.buffs.shield > 0) {
     t.buffs.shield = 0;
     events.push({ type: "shieldBlocked", tank: t.id, x: t.x, y: t.y });
+    return;
+  }
+  if (t.lives > 1) {
+    t.lives--;
+    t.buffs.safe = HIT_GRACE;
+    events.push({ type: "tankHit", tank: t.id, by, cause, lives: t.lives, x: t.x, y: t.y });
     return;
   }
   destroy(state, t, by, cause, events);
@@ -402,6 +428,7 @@ function destroy(
   events: GameEvent[],
 ): void {
   t.alive = false;
+  t.lives = 0;
   const { ghosts, items } = state.config;
   if (ghosts && items && t.botId === null && cause !== "forfeit") {
     t.ghost = true;
@@ -497,6 +524,7 @@ function stepMissile(state: GameState, m: Missile, events: GameEvent[]): void {
   m.y += sin(m.a) * MISSILE.speed * DT;
   for (const w of state.maze.walls)
     if (wallDistSq(w, m.x, m.y) < MISSILE.wallDistSq) {
+      hitWall(state, w, events);
       explode();
       return;
     }
@@ -516,7 +544,8 @@ function stepBullets(state: GameState, events: GameEvent[]): void {
   for (let s = 0; s < BULLET.subSteps; s++)
     for (const b of state.bullets) {
       if (b.dead) continue;
-      moveBullet(b, dt, state.maze.walls, events);
+      const wall = moveBullet(b, dt, state.maze.walls, events);
+      if (wall) hitWall(state, wall, events);
       if (b.age > BULLET.maxAge) b.dead = true;
       // Re-read through a helper: TypeScript cannot see that moveBullet may have killed it.
       if (isDead(b)) continue;
@@ -533,7 +562,7 @@ function stepBullets(state: GameState, events: GameEvent[]): void {
           distance(t, b) < TANK.radius + BULLET.radius - BULLET.hitOverlap &&
           !isSpared(state, t, b.owner)
         ) {
-          const shielded = t.buffs.shield > 0;
+          const shielded = t.buffs.shield > 0 && t.buffs.safe <= 0;
           hitTank(state, t, b.owner, "bullet", events);
           b.dead = true;
           // A shield stops one shot, and all bullets of a scatter shot are one. Those further

@@ -2,6 +2,7 @@ import { ARENA, DT } from "./data/arena.ts";
 import { BOTS } from "./data/bots.ts";
 import { RULES } from "./data/rules.ts";
 import { SURVIVAL, waveAt } from "./data/waves.ts";
+import { maxLives } from "./lives.ts";
 import { distance } from "./math.ts";
 import { cellCenter } from "./maze.ts";
 import { pickOne } from "./rng.ts";
@@ -82,12 +83,15 @@ function land(state: GameState, a: Arrival, events: GameEvent[]): void {
   if (a.botId === null) {
     const t = state.tanks.find((o) => o.id === a.id);
     if (!t) return;
-    Object.assign(t, { x: a.x, y: a.y, alive: true, item: null, cooldown: 0 });
+    const lives = maxLives(state.config);
+    Object.assign(t, { x: a.x, y: a.y, alive: true, lives, item: null, cooldown: 0 });
     t.buffs.shield = SURVIVAL.shield;
     return;
   }
   const bot = BOTS.find((b) => b.id === a.botId);
-  if (bot) state.tanks.push(createTank(state, { ...bot, id: a.id }, HORDE, a.botId, a));
+  if (!bot) return;
+  const spec = { ...bot, id: a.id };
+  state.tanks.push(createTank(state, spec, HORDE, a.botId, a, maxLives(state.config)));
 }
 
 /** The player, or where they are about to come back. */

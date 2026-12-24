@@ -24,11 +24,10 @@ test("the menu shows when the sound is off, and turning up either volume brings 
 });
 
 test("teams: two against two, with the people of this device on the same side", () => {
-  const config = (mode: "watch" | "solo" | "duo") => {
+  const config = (mode: "solo" | "duo") => {
     const c = toGameConfig({ ...DEFAULTS, format: "teams", mode, bots: 6 });
     return [c.mode, c.bots, ...c.humans.map((h) => h.side)];
   };
-  expect(config("watch")).toEqual(["teams", 4]);
   expect(config("solo")).toEqual(["teams", 3, "A"]);
   expect(config("duo")).toEqual(["teams", 2, "A", "A"]);
 });
@@ -39,8 +38,15 @@ test("survival is one person against the waves, whatever else was chosen", () =>
   expect(toGameConfig(s).humans).toHaveLength(1);
 });
 
-test("watching always has at least two bots; other modes add their humans", () => {
-  expect(toGameConfig({ ...DEFAULTS, bots: 0 }).bots).toBe(2);
+test("whoever had chosen to watch the bots, which is gone, now drives", () => {
+  expect(parseSettings('{"mode":"watch","bots":3}')).toEqual({
+    ...DEFAULTS,
+    mode: "solo",
+    bots: 3,
+  });
+});
+
+test("every mode adds its humans to the bots", () => {
   expect(toGameConfig({ ...DEFAULTS, mode: "solo", bots: 0 })).toMatchObject({
     bots: 0,
     humans: [{ id: "p1" }],

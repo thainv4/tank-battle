@@ -9,6 +9,7 @@ export const BUFF_IDS = [
   "reverse",
   "spinner",
   "locked",
+  "safe",
 ] as const;
 export type BuffId = (typeof BUFF_IDS)[number];
 /** Seconds left per effect. */
@@ -16,9 +17,12 @@ export type Buffs = Record<BuffId, number>;
 export const noBuffs = (): Buffs => Object.fromEntries(BUFF_IDS.map((id) => [id, 0])) as Buffs;
 
 export type ItemId = "mine" | "missile" | "lock";
-/** Effects that come straight out of a box; a gun is `locked` by using an item. */
-type BoxBuffId = Exclude<BuffId, "locked">;
-export type PowerupId = BoxBuffId | ItemId;
+/**
+ * Effects that come straight out of a box; a gun is `locked` by using an item, and a tank that lost
+ * a life is `safe` for a moment.
+ */
+type BoxBuffId = Exclude<BuffId, "locked" | "safe">;
+export type PowerupId = BoxBuffId | ItemId | "heart";
 
 interface PowerupBase {
   readonly label: string;
@@ -39,7 +43,12 @@ export interface ItemDef extends PowerupBase {
   readonly kind: "item";
   readonly count: number;
 }
-export type PowerupDef = BuffDef | ItemDef;
+/** Gives back one life; only for tanks that miss one, see `canTake`. */
+export interface HealDef extends PowerupBase {
+  readonly id: "heart";
+  readonly kind: "heal";
+}
+export type PowerupDef = BuffDef | ItemDef | HealDef;
 
 const SPINNING: readonly ControlMode[] = ["spin", "spinrev"];
 
@@ -73,8 +82,11 @@ export const POWERUPS: readonly PowerupDef[] = [
     ...{ id: "lock", kind: "item", label: "Khoá nòng ×2", color: "#12a5ad", spawnWeight: 0.6 },
     ...{ count: 2, controls: SPINNING },
   },
+  { id: "heart", kind: "heal", label: "Thêm mạng", color: "#ff4f7b", spawnWeight: 1 },
 ];
 
+/** Seconds during which a tank that just lost a life cannot lose another. */
+export const HIT_GRACE = 1;
 /** `scatter`: every shot is a fan of this many bullets, this far apart in rad. */
 export const SCATTER = { bullets: 3, angle: 0.2 } as const;
 /** `spinner`: factor on the constant rotation. */

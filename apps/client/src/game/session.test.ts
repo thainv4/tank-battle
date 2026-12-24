@@ -55,10 +55,16 @@ test("pause freezes the game; speed multiplies it; a long hitch does not skip ah
   expect(s.state.time - before).toBeLessThan(0.15);
 });
 
-test("watch mode chains rounds until somebody takes the match, then starts a new one", () => {
+test("rounds go on until somebody takes the match, then a new one starts", () => {
   const s = make({ target: 3 });
   s.speed = 3;
-  const events = play(s, 400);
+  const events: SessionEvent[] = [];
+  for (let i = 0; i < 60 && !s.champion; i++) {
+    if (s.phase === "over") s.nextRound();
+    while (s.phase !== "over") events.push(...s.advance(FRAME, () => ({})));
+  }
+  s.nextRound();
+  events.push(...play(s, 1));
   const champion = events.findIndex((e) => e.type === "matchOver");
   expect(champion).toBeGreaterThan(0);
   const rounds = events.slice(0, champion).filter((e) => e.type === "roundStarted").length;
@@ -88,6 +94,7 @@ test("without ghosts the rest of a round is fast-forwarded, with them it is not"
     play(s, 2);
     for (const t of s.state.tanks) {
       t.buffs.shield = t.botId === null ? 0 : 99;
+      t.lives = 1;
       if (t.botId === null)
         s.state.mines.push({ id: 900, x: t.x, y: t.y, owner: "x", age: 2, dead: false });
     }
@@ -146,6 +153,7 @@ test("the deciding shot plays in slow motion, unless that is switched off or fas
     play(s, 2);
     const [a, b] = s.state.tanks;
     if (!a || !b) throw new Error("two tanks expected");
+    b.lives = 1;
     s.state.mines.push({ id: 99, x: b.x, y: b.y, owner: a.id, age: 2, dead: false });
     while (b.alive) s.advance(FRAME, () => ({}));
     const from = s.state.time;

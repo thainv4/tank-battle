@@ -44,6 +44,7 @@ export function createTank(
   team: string,
   botId: string | null,
   { x, y }: { x: number; y: number },
+  lives: number,
 ): Tank {
   // The order of the random draws below is part of the replay format.
   const a = nextRandom(rng) * Math.PI * 2;
@@ -61,6 +62,7 @@ export function createTank(
     y,
     a,
     alive: true,
+    lives,
     ghost: false,
     cooldown: 0,
     kills: 0,

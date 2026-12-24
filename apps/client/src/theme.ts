@@ -56,19 +56,20 @@ export const ART = {
   dimmed: "rgba(37,50,77,.55)",
 } as const;
 
-/** The arena floor, log walls and the backdrop behind the page. */
+/** The arena floor, brick and steel walls and the backdrop behind the page. */
 export const SCENERY = {
   grass: UI.grass,
   grassDark: "#bfea69",
   tuft: "#8fcc3f",
   petals: [UI.white, "#ffd0e4", "#fff3a0"],
   pollen: "#ffb800",
-  log: UI.wood,
-  logDark: "#b5682c",
-  logHi: UI.woodHi,
-  grain: "#c97a38",
-  logEnd: "#ffe3b5",
-  logRing: "#d9954f",
+  brick: "#e0704a",
+  brickDark: "#b0482b",
+  brickHi: "#f59b78",
+  mortar: "#ffd9c2",
+  steel: "#a9b7cf",
+  steelDark: "#6f7f9e",
+  steelHi: "#e3ebf8",
   shadow: "rgba(28,74,26,.22)",
   track: "rgba(100,165,35,.42)",
   scorch: "rgba(122,106,74,.3)",

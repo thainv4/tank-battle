@@ -32,7 +32,7 @@ export class Controls {
   read(mode: Mode, control: ControlMode): Record<string, TankInput> {
     const out: Record<string, TankInput> = {};
     if (mode === "solo") out.p1 = this.readPlayer(SOLO_KEYS, control, true);
-    else if (mode === "duo") {
+    else {
       out.p1 = this.readPlayer(DUO_KEYS.p1, control, false);
       out.p2 = this.readPlayer(DUO_KEYS.p2, control, false);
     }

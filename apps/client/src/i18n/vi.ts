@@ -3,7 +3,7 @@ import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
 
 /** Every piece of player-facing text. */
 export const vi = {
-  version: (v: string) => `Phiên bản ${v}`,
+  version: (v: string) => `v${v}`,
   you: "Bạn",
   /** Points at the tank of whoever holds the device. */
   youHere: "BẠN",
@@ -45,7 +45,7 @@ export const vi = {
     spinrev: "Xoay, đổi chiều mỗi lần đi",
     free: "Lái tự do",
   },
-  mode: { watch: "Xem AI đấu", solo: "Tự lái", duo: "2 người" },
+  mode: { solo: "Tự lái", duo: "2 người" },
   map: { maze: "Mê cung", mixed: "Cân bằng", open: "Thoáng" },
   difficulty: { easy: "Dễ", normal: "Vừa", hard: "Khó" },
   on: "Bật",
@@ -61,8 +61,9 @@ export const vi = {
     free: "Lái xe đi mọi hướng. Trên điện thoại dùng cần bên trái, đẩy nhẹ để xoay tại chỗ.",
   },
   survivalRules:
-    "Đạn chạm tường là mất. Bạn có 3 mạng, các đợt máy đông dần và bắn nhanh dần. Vòng đỏ nhấp nháy là chỗ xe sắp đáp xuống!",
-  rules: "Đạn chạm tường là mất, trúng một phát là nổ. Từ giây 25, rìa sân sụp dần: chạy vào giữa!",
+    "Tường gạch vỡ sau 2 phát, tường thép thì không. Bạn có 3 mạng, các đợt máy đông dần và bắn nhanh dần. Vòng đỏ nhấp nháy là chỗ xe sắp đáp xuống!",
+  rules:
+    "Tường gạch vỡ sau 2 phát, tường thép thì không. Mỗi xe có 3 mạng, trúng một phát mất 1. Từ giây 25, rìa sân sụp dần: chạy vào giữa!",
   powerupHelp: {
     shield: "Chặn 1 phát",
     rapid: "Bắn nhanh",
@@ -73,6 +74,7 @@ export const vi = {
     reverse: "Địch xoay ngược",
     spinner: "Xoay nhanh gấp đôi",
     lock: "Ngừng xoay để ngắm",
+    heart: "+1 mạng",
   } satisfies Record<PowerupId, string>,
   held: { mine: "Mìn", missile: "Tên lửa tự dẫn", lock: "Khoá nòng" } satisfies Record<
     ItemId,
@@ -90,17 +92,15 @@ export const vi = {
     fire: "Bắn",
     item: "Vật phẩm",
     pause: "Tạm dừng",
-    fastForward: "Bấm ×1 để tua nhanh",
   },
   tip: {
     turn: "⟳ Xoay ngang máy để xe to hơn",
     duo: "Hai người chơi cần dùng chung một bàn phím.",
     soloFree: "Đẩy cần để lái, đẩy nhẹ để xoay tại chỗ. Đạn chạm tường là mất.",
     soloSpin: "Giữ ĐI để chạy, thả ra xe lại xoay. Đạn chạm tường là mất, canh rồi hãy bắn!",
-    watchFree: "Ngồi xem các AI đấu nhau. Bấm ×1 để tua nhanh.",
-    watchSpin: "Ngồi xem các AI đấu nhau: chúng cũng phải canh lúc xe xoay đúng hướng.",
   },
 
+  livesLeft: (n: number) => `Còn ${n} mạng`,
   roundWins: "Số ván thắng",
   kills: "Số xe hạ được",
   killed: (name: string) => `hạ ${name}`,

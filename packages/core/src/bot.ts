@@ -2,8 +2,9 @@ import { ARENA, DT } from "./data/arena.ts";
 import { BOT_TUNING as T, DIFFICULTY, personalityOf, type Personality } from "./data/bots.ts";
 import { RULES } from "./data/rules.ts";
 import { BULLET } from "./data/tank.ts";
+import { canTake, keepOf } from "./lives.ts";
 import { angleDiff, atan2, cos, distance, hypot, sin } from "./math.ts";
-import { cellCenter, cellIndex, lineOfSight, nextStep } from "./maze.ts";
+import { cellCenter, cellIndex, lineOfSight, nextStep, steelWalls } from "./maze.ts";
 import { nextRandom } from "./rng.ts";
 import { areFoes, isSpared } from "./sides.ts";
 import { difficultyOf } from "./survival.ts";
@@ -135,7 +136,10 @@ function think(state: GameState, t: Tank, p: Personality, difficulty: Difficulty
   const { botDetour } = pickups;
   if (m.seeker && botDetour > 0) {
     const box = state.pickups.find(
-      (b) => distance(b, t) < botDetour && lineOfSight(state.maze.walls, t, b),
+      (b) =>
+        distance(b, t) < botDetour &&
+        canTake(state, t, b.type) &&
+        lineOfSight(state.maze.walls, t, b),
     );
     if (box) {
       m.angle = atan2(box.y - t.y, box.x - t.x);
@@ -155,6 +159,17 @@ function think(state: GameState, t: Tank, p: Personality, difficulty: Difficulty
       targetDist = d;
     }
   }
+  if (!target && RULES[state.config.rules].bricks > 0 && nearest < T.breachDist) {
+    const steel = steelWalls(state.maze);
+    for (const e of state.tanks) {
+      if (!areFoes(e, t) || !e.alive) continue;
+      const d = distance(e, t);
+      if (d < Math.min(targetDist, T.breachDist) && lineOfSight(steel, t, e)) {
+        target = e;
+        targetDist = d;
+      }
+    }
+  }
   let useItem = t.item?.type === "mine" && nearest < T.mineDropDist && nextRandom(state) < p.mine;
 
   if (target) {
@@ -168,7 +183,7 @@ function think(state: GameState, t: Tank, p: Personality, difficulty: Difficulty
     if (t.item?.type === "missile" && targetDist > T.missileMinDist && off < T.missileAngle)
       useItem = true;
     if (t.item?.type === "lock" && off < T.lockAngle && t.buffs.locked <= 0) useItem = true;
-    m.thrust = targetDist > p.keep * botKeep;
+    m.thrust = targetDist > keepOf(state, t, p.keep) * botKeep;
     return useItem;
   }
   const ahead = {
@@ -181,10 +196,11 @@ function think(state: GameState, t: Tank, p: Personality, difficulty: Difficulty
   }
 
   const enemies = () => state.tanks.filter((e) => areFoes(e, t) && e.alive).map(cellIndex);
-  const wantsPickup = m.seeker && state.pickups.length > 0;
+  const boxes = state.pickups.filter((b) => canTake(state, t, b.type));
+  const wantsPickup = m.seeker && boxes.length > 0;
   const towards = (goals: number[]) => nextStep(state.maze, here, goals, isSafe);
-  let next = towards(wantsPickup ? state.pickups.map(cellIndex) : enemies());
-  if (next === null && state.pickups.length) next = towards(enemies());
+  let next = towards(wantsPickup ? boxes.map(cellIndex) : enemies());
+  if (next === null && boxes.length) next = towards(enemies());
   if (next !== null) {
     const c = cellCenter(next);
     m.angle = atan2(c.y - t.y, c.x - t.x);

@@ -4,13 +4,14 @@ import manifest from "../package.json" with { type: "json" };
 interface DebugTank {
   id: string;
   moving: boolean;
+  cooldown: number;
   x: number;
   y: number;
 }
 interface DebugSession {
   phase: string;
   paused: boolean;
-  state: { time: number; tanks: DebugTank[]; bullets: unknown[] };
+  state: { time: number; tanks: DebugTank[] };
 }
 declare global {
   interface Window {
@@ -183,10 +184,10 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
   await pick(page, "0");
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await waitForPlay(page);
-  // Looks at every frame: next to a wall, a bullet is gone within a few of them.
+  // Not the bullet: next to a wall it can come and go within a single frame of a slow machine.
   await page.evaluate(() => {
     const look = () => {
-      if (window.tankDebug()?.state.bullets.length) window.shotSeen = true;
+      if ((window.tankDebug()?.state.tanks[0]?.cooldown ?? 0) > 0) window.shotSeen = true;
       else requestAnimationFrame(look);
     };
     look();

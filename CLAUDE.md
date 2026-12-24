@@ -55,5 +55,8 @@ Trước khi báo xong một task: chạy `pnpm typecheck && pnpm lint && pnpm t
 - Sửa logic trong core ⇒ thêm/sửa test Vitest tương ứng. Lỗi đã sửa ⇒ thêm test tái hiện.
 - Mỗi lần phát hành: tăng `version` trong `apps/client/package.json` — số này hiện ở menu và màn tạm dừng,
   độc lập với `RULES_VERSION` (luật chơi) và `PROTOCOL_VERSION` (tin nhắn mạng).
+  Hook `.githooks/pre-push` so với `origin/main`: tự tăng và commit số này theo loại commit (`feat`/`fix`), rồi dừng để
+  push lại. Sửa core/protocol mà chưa tăng hai số kia thì push bị chặn; nếu không cần tăng, ghi
+  `Rules-Version: unchanged` hoặc `Protocol-Version: unchanged` ở cuối commit message.
 - Khi luật chơi chưa rõ: làm giống `prototype.html`; nếu prototype mâu thuẫn với PLAN, hỏi.
 - Thay đổi UI ⇒ mở trang bằng Playwright MCP, chụp ảnh màn hình desktop + mobile (390px) để tự kiểm.

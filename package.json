@@ -7,6 +7,7 @@
   },
   "packageManager": "pnpm@12.30.1",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "pnpm --filter @tank/client dev",
     "dev:all": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --filter @tank/client build",

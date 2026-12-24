@@ -1,67 +1,135 @@
+import type { GameMode } from "@tank/core";
 import { LOOKS, type Look } from "@tank/protocol";
 import { vi } from "../i18n/vi.ts";
 import { loadLook, saveLook } from "../look-store.ts";
-import { heroPicture, tankPicture } from "../render/art.ts";
-import { choose, hiddenOptions, MATCH_OPTIONS, type Settings } from "../settings.ts";
-import { PLAYERS } from "../theme.ts";
+import {
+  boomPicture,
+  flagPicture,
+  heroPicture,
+  powerupPicture,
+  tankPicture,
+  teamPicture,
+} from "../render/art.ts";
+import { choose, describeMatch, hiddenOptions, MATCH_OPTIONS, type Settings } from "../settings.ts";
+import { PLAYERS, TEAM_COLORS } from "../theme.ts";
+import { setUpDialog } from "./dialog.ts";
 import { byId, el, img } from "./dom.ts";
 import { helpContent } from "./help.ts";
+import { ICONS } from "./icons.ts";
 import { OptionGroups } from "./options.ts";
 
-/** Settings menu. Calls `onChange` with the new settings, which come back through `update`. */
+const MODELS = Object.keys(LOOKS.model) as Look["model"][];
+/** Pixels a finger has to travel to change the model. */
+const SWIPE = 40;
+
+/** What the card of each format shows. */
+const FORMAT_PICTURES: Record<GameMode, () => string[]> = {
+  ffa: () => [tankPicture(PLAYERS.p1), tankPicture(TEAM_COLORS.A), tankPicture(TEAM_COLORS.B)],
+  teams: () => [teamPicture("A"), teamPicture("B")],
+  ctf: () => [flagPicture("A"), flagPicture("B")],
+  survival: () => [powerupPicture("heart"), boomPicture()],
+};
+
+/** Start page. Calls `onChange` with the new settings, which come back through `update`. */
 export class Menu {
   private settings: Settings;
   private readonly groups;
+  private readonly formats = new Map<GameMode, HTMLButtonElement>();
+  private readonly dots = new Map<Look["model"], HTMLButtonElement>();
 
   constructor(settings: Settings, onChange: (s: Settings) => void, onStart: () => void) {
     this.settings = settings;
     byId("bStart").addEventListener("click", onStart);
+    byId("bSettings").innerHTML = ICONS.gear;
     this.groups = new OptionGroups(MATCH_OPTIONS, "opt", (key, value) => {
       onChange(choose(this.settings, key, value));
     });
     byId("opts").replaceChildren(...this.groups.nodes);
-    this.refresh();
+    const custom = setUpDialog("custom");
+    byId("bCustom").addEventListener("click", () => {
+      custom.showModal();
+    });
+    for (const [format, name] of Object.entries(vi.format) as [GameMode, string][]) {
+      const pictures = FORMAT_PICTURES[format]().map((src) => img(src));
+      const node = el("button", {}, el("span", {}, ...pictures), name);
+      node.type = "button";
+      node.addEventListener("click", () => {
+        onChange(choose(this.settings, "format", format));
+      });
+      this.formats.set(format, node);
+    }
+    byId("formats").replaceChildren(...this.formats.values());
+    this.setUpModels();
+    this.update(settings);
   }
 
   /** Reflect the settings, and the look worn now. */
   update(settings: Settings): void {
     this.settings = settings;
-    this.refresh();
+    this.showModel();
+    // The cards on the page choose the format.
+    this.groups.show(settings, ["format", ...hiddenOptions(settings)]);
+    this.formats.forEach((node, format) => {
+      press(node, format === settings.format);
+    });
+    byId("summary").textContent = describeMatch(settings);
+    byId("helpBody").replaceChildren(...helpContent(settings));
   }
 
-  private refresh(): void {
-    this.showModels();
-    this.groups.show(this.settings, hiddenOptions(this.settings));
-    byId("helpDesk").replaceChildren(...helpContent(this.settings));
-    byId("helpMob").replaceChildren(...helpContent(this.settings));
-  }
-
-  /** The tank to play with, and a button for each model of it. */
-  private showModels(): void {
-    const look = loadLook();
-    byId("heroPic").replaceChildren(img(heroPicture(PLAYERS.p1, look)));
-    const box = byId("models");
-    const models = Object.keys(LOOKS.model) as Look["model"][];
-    if (!box.children.length)
-      box.append(
-        ...models.map((model) => {
-          const node = el("button", {}, img(""), el("span", {}, vi.looks.model[model]));
-          node.type = "button";
-          node.addEventListener("click", () => {
-            saveLook({ ...loadLook(), model });
-            this.showModels();
-          });
-          return node;
-        }),
-      );
-    // The buttons stay, so that the one just pressed keeps the focus.
-    models.forEach((model, i) => {
-      const node = box.children[i] as HTMLElement;
-      const on = look.model === model;
-      node.classList.toggle("on", on);
-      node.setAttribute("aria-pressed", String(on));
-      const picture = node.querySelector("img");
-      if (picture) picture.src = tankPicture(PLAYERS.p1, false, 4, { ...look, model });
+  private setUpModels(): void {
+    for (const model of MODELS) {
+      const dot = el("button", { title: vi.looks.model[model] });
+      dot.type = "button";
+      dot.setAttribute("aria-label", vi.looks.model[model]);
+      dot.addEventListener("click", () => {
+        this.wear(model);
+      });
+      this.dots.set(model, dot);
+    }
+    byId("models").replaceChildren(...this.dots.values());
+    byId("bPrevModel").addEventListener("click", () => {
+      this.turn(-1);
+    });
+    byId("bNextModel").addEventListener("click", () => {
+      this.turn(1);
+    });
+    const picker = byId("picker");
+    let from: number | null = null;
+    picker.addEventListener("pointerdown", (e) => {
+      from = e.clientX;
+    });
+    // On the window: the finger may leave the picture on its way.
+    addEventListener("pointerup", (e) => {
+      const way = from === null ? 0 : e.clientX - from;
+      from = null;
+      if (Math.abs(way) >= SWIPE) this.turn(way < 0 ? 1 : -1);
+    });
+    addEventListener("pointercancel", () => {
+      from = null;
     });
   }
+
+  private turn(by: number): void {
+    const next = (MODELS.indexOf(loadLook().model) + by + MODELS.length) % MODELS.length;
+    this.wear(MODELS[next] ?? "plain");
+  }
+
+  private wear(model: Look["model"]): void {
+    saveLook({ ...loadLook(), model });
+    this.showModel();
+  }
+
+  private showModel(): void {
+    const look = loadLook();
+    byId("heroPic").replaceChildren(img(heroPicture(PLAYERS.p1, look)));
+    byId("modelName").textContent = vi.looks.model[look.model];
+    this.dots.forEach((node, model) => {
+      press(node, model === look.model);
+    });
+  }
+}
+
+function press(node: HTMLElement, on: boolean): void {
+  node.classList.toggle("on", on);
+  node.setAttribute("aria-pressed", String(on));
 }

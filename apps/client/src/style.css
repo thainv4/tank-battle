@@ -132,29 +132,133 @@ button:focus-visible {
 
 /* ---------- Menu ---------- */
 #menu {
+  position: relative;
   display: grid;
-  gap: 16px;
-  max-width: 1120px;
+  gap: 12px;
+  max-width: 560px;
   margin: 0 auto;
+}
+.corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
 }
 .hero .logo {
-  width: min(280px, 72%);
+  width: min(230px, 60%);
+}
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  touch-action: pan-y;
+}
+.picker .ib {
+  font-size: 26px;
+  line-height: 1;
 }
 .hero .big {
-  width: min(300px, 70%);
+  width: min(210px, 24vh);
   aspect-ratio: 1;
-  display: none;
 }
 .hero .big img {
   width: 100%;
   display: block;
+  pointer-events: none;
   animation: spin 9s linear infinite;
+}
+.model {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.dots {
+  display: flex;
+}
+.dots button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.dots button::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+}
+.dots .on::before {
+  background: var(--sun);
+  transform: scale(1.3);
+}
+.formats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.formats button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 72px;
+  padding: 6px 4px 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: inset 0 -4px 0 var(--edge);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.formats .on {
+  background: var(--sun);
+  box-shadow: inset 0 -4px 0 var(--sun2);
+}
+.formats span {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.formats img {
+  height: 30px;
+}
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+}
+.summary p {
+  flex: 1;
+  margin: 0;
+  color: var(--mut);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.summary .btn {
+  flex: none;
+  margin: 0;
+}
+/* The button to play stays in sight, however long the page is. */
+.start {
+  position: sticky;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 1;
 }
 @keyframes spin {
   to {
@@ -262,28 +366,12 @@ button:focus-visible {
   width: 28px;
 }
 
-#helpMob {
-  order: 3;
-}
-@media (min-width: 900px) and (min-height: 501px) {
-  #helpMob {
-    display: none;
-  }
-}
-@media (max-width: 899px), (max-height: 500px) {
-  #helpDesk {
-    display: none;
-  }
-}
 .version {
   margin: 0;
   text-align: center;
   font-size: 14px;
   font-weight: 700;
   line-height: 1.3;
-}
-#menu .version {
-  order: 4;
 }
 .ov .version {
   margin: 0;
@@ -542,14 +630,6 @@ button:focus-visible {
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 7px;
   margin-bottom: 10px;
-}
-#models {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-#models img {
-  width: 100%;
-  max-width: 63px;
-  height: auto;
 }
 .wear button {
   display: flex;
@@ -919,6 +999,17 @@ html[data-screen="game"] {
   border-radius: 12px;
   touch-action: none;
 }
+#hurt {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 9px var(--red),
+    inset 0 0 70px 10px var(--red);
+  opacity: 0;
+  pointer-events: none;
+}
 .ov {
   position: absolute;
   inset: 8px 8px 13px;
@@ -967,6 +1058,66 @@ html[data-screen="game"] {
 .ov .pic img {
   height: 100%;
   display: block;
+}
+.verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.result {
+  width: 100%;
+  max-height: 100%;
+}
+.result:has(.rows:not([hidden])) .pic {
+  height: clamp(44px, 9vh, 70px);
+}
+/* Everybody in the round, the best first. */
+.rows {
+  width: 100%;
+  min-height: 0;
+  margin: 0 0 6px;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px 0 4px;
+  border-radius: 9px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.rows .me {
+  background: var(--me);
+}
+.rows .av {
+  width: 38px;
+  margin: -2px 0;
+}
+.rows .tm {
+  width: 17px;
+}
+.rows .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rows .tag {
+  background: var(--sun);
+}
+.rows .st {
+  width: 17px;
+}
+.rows b {
+  min-width: 16px;
+  font-weight: 800;
 }
 .btns {
   display: flex;
@@ -1025,11 +1176,44 @@ html[data-screen="game"] {
     transform: translateY(640px) rotate(540deg);
   }
 }
-#note {
+#lesson {
   position: absolute;
-  bottom: 18px;
+  top: 18px;
   left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 3px 14px 3px 6px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--champ);
+  font-size: 15px;
+  line-height: 1.25;
   transform: translateX(-50%);
+  pointer-events: none;
+}
+#lesson img {
+  flex: none;
+  width: 28px;
+}
+.notes {
+  position: absolute;
+  inset: auto 0 18px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.notes .btn {
+  margin: 0;
+  pointer-events: auto;
+}
+#note {
   background: var(--card);
   border: 2.5px solid var(--ink);
   font-size: 14px;
@@ -1187,6 +1371,64 @@ html[data-screen="game"] {
   width: 100%;
   font-size: 16px;
 }
+/* Lives and effects of the player's own tank. */
+.vitals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 42px;
+}
+.hearts {
+  display: flex;
+  gap: 3px;
+}
+.hearts span {
+  color: var(--red);
+  font-size: 34px;
+  line-height: 1;
+  -webkit-text-stroke: 5px var(--ink);
+  paint-order: stroke fill;
+}
+.hearts .gone {
+  color: var(--edge);
+  opacity: 0.6;
+}
+.hearts .lost {
+  animation: lose 0.6s ease-out;
+}
+@keyframes lose {
+  0% {
+    color: var(--red);
+    opacity: 1;
+    transform: scale(1.6) rotate(-14deg);
+  }
+  40% {
+    color: var(--white);
+    transform: scale(1.3) rotate(12deg);
+  }
+}
+.effects {
+  display: flex;
+  gap: 6px;
+}
+/* The ring is a clock that runs out. */
+.effects span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: conic-gradient(var(--org) calc(var(--left) * 1turn), var(--card) 0);
+}
+.effects img {
+  width: 25px;
+  display: block;
+}
+#feedTall {
+  display: none;
+}
 #hint {
   margin: 0;
   text-align: center;
@@ -1211,6 +1453,35 @@ html[data-screen="game"] {
   background: none;
   font-weight: 800;
   font-size: 17px;
+}
+/* The arena of a phone is too small for these panels: they get the whole screen. */
+@media (max-width: 599px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) {
+  #game .ov {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    border-radius: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .result:has(.rows:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    grid-template-rows: 1fr auto;
+    gap: 4px 16px;
+    max-width: 640px;
+  }
+  .verdict {
+    align-self: center;
+  }
+  .rows {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    max-height: 100%;
+  }
 }
 html[data-hand="right"] .ctrl {
   flex-direction: row-reverse;
@@ -1256,6 +1527,37 @@ html[data-hand="right"] .ctrl {
   }
   .foot {
     font-size: 14px;
+  }
+}
+@media (max-width: 599px) and (max-height: 759px) and (orientation: portrait) {
+  #hint {
+    display: none;
+  }
+  .vitals {
+    min-height: 36px;
+  }
+  .hearts span {
+    font-size: 29px;
+  }
+  .effects span {
+    width: 34px;
+    height: 34px;
+  }
+  .effects img {
+    width: 21px;
+  }
+}
+@media (max-width: 599px) and (min-height: 760px) and (orientation: portrait) {
+  #feedTall {
+    display: block;
+    height: 32px;
+    margin-bottom: 4px;
+  }
+  #feedTall #feed {
+    position: static;
+  }
+  #feed div {
+    font-size: 13px;
   }
 }
 @media (max-width: 599px) and (max-height: 620px) and (orientation: portrait) {
@@ -1316,22 +1618,53 @@ html[data-hand="right"] .ctrl {
   }
 }
 
-/* ---------- Desktop ---------- */
-@media (min-width: 900px) and (min-height: 501px) {
-  #opts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+#menu .pair .btn {
+  font-size: clamp(14px, 4vw, 18px);
+}
+@media (max-width: 599px) and (orientation: portrait) and (max-height: 760px) {
+  #menu {
+    gap: 6px;
   }
-  #opts .grp:not(.short) {
-    grid-column: 1 / -1;
+  .hero .logo {
+    width: 170px;
   }
-  .wrap {
-    padding: 16px 24px;
+  .hero .big {
+    width: 17vh;
   }
+  .model {
+    font-size: 19px;
+  }
+  .dots button {
+    height: 34px;
+  }
+  .formats button {
+    min-height: 62px;
+    padding-block: 3px 6px;
+  }
+  .setup {
+    padding: 10px 12px 12px;
+  }
+  .setup .summary,
+  .setup .pair,
+  .setup .go {
+    margin-top: 7px;
+  }
+}
+@media (min-width: 600px) and (orientation: portrait) {
+  #menu {
+    align-content: center;
+    gap: 20px;
+    min-height: calc(100dvh - 32px);
+  }
+}
+/* ---------- Menu hai cột: màn hình rộng, và điện thoại cầm ngang ---------- */
+@media (min-width: 900px) and (min-height: 501px),
+  (orientation: landscape) and (max-height: 500px) {
   #menu {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
     gap: 28px;
     align-items: center;
+    max-width: 1060px;
     min-height: calc(100dvh - 32px);
   }
   /* The version goes below the picture: a row of its own would make the page scroll. */
@@ -1345,12 +1678,85 @@ html[data-hand="right"] .ctrl {
   #menu .version {
     align-self: end;
   }
-  .hero .big {
-    display: block;
-    width: min(270px, 34vh);
+}
+@media (min-width: 900px) and (min-height: 501px) {
+  .corner {
+    flex-direction: row;
+  }
+  .corner .ib {
+    width: 48px;
+    height: 48px;
+    font-size: 24px;
   }
   .hero .logo {
     width: 330px;
+  }
+  .hero .big {
+    width: min(270px, 34vh);
+  }
+  .setup {
+    padding: 22px 24px 20px;
+  }
+  .formats button {
+    min-height: 112px;
+    font-size: 18px;
+  }
+  .formats img {
+    height: 46px;
+  }
+  .summary {
+    margin: 16px 0 4px;
+  }
+  .summary p {
+    font-size: 16px;
+  }
+  .model {
+    font-size: 28px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .wrap:has(#menu:not([hidden])) {
+    padding-block: 6px;
+  }
+  #menu {
+    gap: 14px;
+    min-height: calc(100dvh - 12px);
+  }
+  .corner {
+    left: 0;
+    right: auto;
+  }
+  .hero .logo {
+    width: 150px;
+  }
+  .hero .big {
+    width: 36vh;
+  }
+  .setup {
+    padding: 8px 12px 10px;
+  }
+  .formats button {
+    min-height: 58px;
+    padding: 3px 4px 6px;
+  }
+  .formats img {
+    height: 24px;
+  }
+  .summary {
+    margin-top: 6px;
+  }
+  .setup .go {
+    margin: 6px 0;
+    padding: 2px;
+  }
+  .setup .pair {
+    margin-top: 6px;
+  }
+}
+/* ---------- Desktop ---------- */
+@media (min-width: 900px) and (min-height: 501px) {
+  .wrap {
+    padding: 16px 24px;
   }
   .ov p {
     margin-bottom: 8px;
@@ -1531,8 +1937,17 @@ html[data-hand="right"] .ctrl {
   #hint {
     display: none;
   }
+  .foot {
+    gap: 18px;
+  }
+  .vitals {
+    flex: none;
+  }
   #deskKeys {
     display: flex;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    padding-bottom: 4px;
   }
   #held {
     display: flex;
@@ -1558,6 +1973,10 @@ html[data-hand="right"] .ctrl {
 }
 /* ---------- Ngón tay cần ít nhất 44px ---------- */
 @media (pointer: coarse) {
+  .dots button {
+    width: 44px;
+    height: 44px;
+  }
   .seg button {
     min-width: 44px;
     min-height: 44px;
@@ -1611,33 +2030,46 @@ html[data-hand="right"] .ctrl {
   .ov {
     inset: 4px 4px 7px;
   }
-  .side,
-  .foot {
+  .side {
     display: none;
   }
   /* No room for the list of tanks, but the lives left have to be seen. */
-  .survival .side {
-    display: block;
-    grid-area: 3 / 1;
-    max-width: 132px;
-  }
-  .survival .chip:not(.lives) {
+  .foot > :not(.vitals) {
     display: none;
   }
-  .survival .chip.lives {
-    padding: 0;
+  .vitals {
+    grid-area: 3 / 1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-content: flex-start;
+    gap: 2px 6px;
+    min-height: 0;
+    max-width: 132px;
+  }
+  .hearts span {
+    font-size: 25px;
+  }
+  .effects {
+    gap: 3px;
+  }
+  .effects span {
+    width: 28px;
+    height: 28px;
+  }
+  .effects img {
+    width: 17px;
   }
   #feed {
     top: auto;
     bottom: -3px;
   }
   .hud,
+  .foot,
   .ctrl {
     display: contents;
   }
   .hud .rd,
-  .hud .time,
-  .hud .ping {
+  .hud .time {
     grid-column: 1;
     justify-self: start;
     width: 100%;
@@ -1653,9 +2085,19 @@ html[data-hand="right"] .ctrl {
     grid-row: 2;
     font-size: 20px;
   }
+  /* In the corner that the three buttons of an online match leave free. */
   .hud .ping {
-    grid-row: 3;
-    height: 30px;
+    grid-area: 1 / 3 / 4 / 4;
+    align-self: start;
+    justify-self: end;
+    width: 44px;
+    height: 44px;
+    margin: 51px 0 0;
+    padding: 0;
+    font-size: 11px;
+    line-height: 1.1;
+    white-space: normal;
+    text-align: center;
   }
   .hud .tools {
     grid-area: 1 / 3 / 4 / 4;
@@ -1731,20 +2173,35 @@ html[data-hand="right"] .ctrl {
     --w: calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));
   }
   .side,
-  .foot,
-  .survival .side {
+  .foot {
     display: block;
     grid-area: 1 / 2 / -1 / 3;
     max-width: none;
   }
-  .survival .chip:not(.lives) {
-    display: flex;
-  }
-  .survival .chip.lives {
-    padding-left: 8px;
-  }
   .foot {
     align-self: end;
+  }
+  .foot > #hint {
+    display: block;
+  }
+  .vitals {
+    justify-content: center;
+    max-width: none;
+  }
+  .hearts span {
+    font-size: 32px;
+  }
+  .effects span {
+    width: 38px;
+    height: 38px;
+  }
+  .effects img {
+    width: 24px;
+  }
+  .hud .ping {
+    width: 54px;
+    height: 54px;
+    margin-top: 64px;
   }
   #feed {
     top: -8px;
@@ -1793,12 +2250,6 @@ html[data-hand="right"] .ctrl {
   }
   .chip {
     min-height: 40px;
-  }
-  #menu {
-    align-items: start;
-  }
-  .hero .big {
-    display: none;
   }
 }
 #roundLabel {

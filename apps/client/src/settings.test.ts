@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   choose,
   DEFAULTS,
+  describeMatch,
   effective,
   hiddenDeviceOptions,
   shown,
@@ -32,6 +33,15 @@ test("settings stored before there were any for the device keep what they had", 
   );
   const own = { ...DEFAULTS, motion: "less", buttons: 2, hand: "right", vibration: false } as const;
   expect(parseSettings(JSON.stringify(own))).toEqual(own);
+});
+
+test("the summary names what matters, and only that", () => {
+  expect(describeMatch(DEFAULTS)).toBe("Xoay liên tục · Cân bằng · 6 xe AI · AI vừa");
+  expect(describeMatch({ ...DEFAULTS, bots: 0, mode: "duo", items: false, target: 3 })).toBe(
+    "Xoay liên tục · 2 người · Cân bằng · Không có xe AI · Không vật phẩm · Thắng trước 3 ván",
+  );
+  expect(describeMatch({ ...DEFAULTS, format: "teams" })).toBe("Xoay liên tục · Cân bằng · AI vừa");
+  expect(describeMatch({ ...DEFAULTS, format: "survival", target: 5 })).toBe("Xoay liên tục");
 });
 
 test("settings for touch buttons are only offered where there are some", () => {

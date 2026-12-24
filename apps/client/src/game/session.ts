@@ -48,6 +48,8 @@ export class Session implements GameView {
   /** Real seconds of slow motion left. */
   private slow = 0;
   private readonly recorder: MatchRecorder;
+  /** Happened outside `advance`, which has yet to report it. */
+  private pending: SessionEvent[] = [];
   /** Rounds to play, whoever wins them; null = as the settings say. */
   readonly roundLimit: number | null;
 
@@ -105,10 +107,32 @@ export class Session implements GameView {
     return this.state.tanks.some((t) => t.ghost);
   }
 
+  get canSkip(): boolean {
+    return this.phase === "play" && this.humansDown && !this.stillIn;
+  }
+
+  /**
+   * Play the rest of the round at once, just as the bots would have. `advance` then reports the
+   * result, without the noise of everything on the way there.
+   */
+  skip(): void {
+    if (!this.canSkip) return;
+    while (!this.roundOver())
+      this.pending = this.recorder
+        .step({})
+        .filter((e) => e.type === "roundOver" || e.type === "matchOver");
+    this.settle();
+  }
+
   /** Move on to the next round, or to a new match once this one is decided. */
   nextRound(): void {
     if (this.finished) return;
     nextRound(this.match);
+    this.settle();
+  }
+
+  /** Drop what is left of the movement and time before a jump. */
+  private settle(): void {
     this.paused = false;
     this.lag = 0;
     this.slow = 0;
@@ -122,7 +146,7 @@ export class Session implements GameView {
 
   /** Advance by `seconds` of real time. `readInputs` is sampled once per simulation step. */
   advance(seconds: number, readInputs: () => Record<string, TankInput>): SessionEvent[] {
-    const events: SessionEvent[] = [];
+    const events = this.pending.splice(0);
     if (this.paused || this.phase === "over") return events;
     // The countdown keeps its real-time pace; only the play itself is sped up.
     const rate =

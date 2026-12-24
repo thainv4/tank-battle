@@ -61,27 +61,38 @@
     </div>
     <div class="wrap">
       <section id="menu">
+        <div class="corner">
+          <button class="ib" id="bHelp" title="Cách chơi" aria-label="Cách chơi">?</button>
+          <button class="ib" id="bSettings" title="Cài đặt" aria-label="Cài đặt"></button>
+        </div>
         <div class="hero">
           <h1 class="title">
             <svg class="logo" viewBox="0 0 234 104" role="img" aria-label="Đại chiến xe tăng">
               <use href="#logo" />
             </svg>
           </h1>
-          <div class="big" id="heroPic" aria-hidden="true"></div>
-          <div class="panel help" id="helpDesk"></div>
+          <div class="picker" id="picker">
+            <button class="ib" id="bPrevModel" aria-label="Mẫu xe trước">‹</button>
+            <div class="big" id="heroPic" aria-hidden="true"></div>
+            <button class="ib" id="bNextModel" aria-label="Mẫu xe sau">›</button>
+          </div>
+          <div class="model ol" id="modelName" role="status"></div>
+          <div class="dots" id="models" role="group" aria-label="Mẫu xe"></div>
         </div>
         <div class="panel setup">
-          <div class="grp">
-            <div class="lb" id="modelsLabel">Mẫu xe</div>
-            <div class="wear" id="models" role="group" aria-labelledby="modelsLabel"></div>
+          <div class="formats" id="formats" role="group" aria-label="Thể thức"></div>
+          <div class="summary">
+            <p id="summary"></p>
+            <button class="btn alt" id="bCustom">Tuỳ chỉnh</button>
           </div>
-          <div id="opts"></div>
-          <button class="go" id="bStart"><span class="ol">Bắt đầu</span></button>
-          <button class="go alt" id="bOnline"><span class="ol">Chơi online</span></button>
-          <button class="btn wide" id="bDaily">Thử thách hôm nay</button>
-          <button class="btn alt wide" id="bSettings">Cài đặt</button>
+          <div class="start">
+            <button class="go" id="bStart"><span class="ol">Bắt đầu</span></button>
+          </div>
+          <div class="pair">
+            <button class="btn" id="bOnline">Chơi online</button>
+            <button class="btn alt" id="bDaily">Thử thách hôm nay</button>
+          </div>
         </div>
-        <div class="panel help" id="helpMob"></div>
         <p class="version"></p>
       </section>
 
@@ -147,6 +158,10 @@
         <div class="panel card">
           <p class="sub" id="roomInfo"></p>
           <ul class="players" id="players"></ul>
+        </div>
+        <div class="panel card" id="progressCard" hidden>
+          <h3>Thành tích của bạn</h3>
+          <ul class="goals" id="progress"></ul>
         </div>
         <p class="say" id="roomStatus" role="status"></p>
         <button class="go" id="bStartRoom" hidden><span class="ol">Bắt đầu</span></button>
@@ -232,14 +247,22 @@
         </div>
         <div class="stage" id="stage">
           <canvas id="cv"></canvas>
+          <div id="hurt" aria-hidden="true"></div>
           <div id="feed"></div>
-          <div id="note" hidden></div>
+          <div id="lesson" role="status" hidden></div>
+          <div class="notes">
+            <div id="note" hidden></div>
+            <button class="btn" id="bSkip" hidden>Bỏ qua</button>
+          </div>
           <div class="ov" id="over" hidden>
             <div class="conf" id="conf" hidden></div>
-            <div class="box">
-              <div class="pic" id="overPic"></div>
-              <h2 id="overTitle"></h2>
-              <p id="overSub"></p>
+            <div class="box result">
+              <div class="verdict">
+                <div class="pic" id="overPic"></div>
+                <h2 id="overTitle"></h2>
+                <p id="overSub"></p>
+              </div>
+              <ol class="rows" id="overRows"></ol>
               <div class="btns">
                 <button class="btn" id="bNext">Ván tiếp theo</button
                 ><button class="btn alt" id="bMenu">Về menu</button>
@@ -266,6 +289,8 @@
           <button class="rb fire" id="fire"><span class="ol">BẮN</span></button>
         </div>
         <div class="foot">
+          <div class="vitals" id="vitals" hidden></div>
+          <div id="feedTall"></div>
           <p id="hint"></p>
           <div class="turn" id="turn" hidden>
             <span id="turnText"></span>
@@ -276,6 +301,24 @@
         </div>
       </section>
     </div>
+    <dialog class="dlg" id="custom" aria-labelledby="customTitle">
+      <div class="panel">
+        <div class="head">
+          <h2 id="customTitle">Tuỳ chỉnh trận</h2>
+          <button class="btn" data-close>Xong</button>
+        </div>
+        <div id="opts"></div>
+      </div>
+    </dialog>
+    <dialog class="dlg" id="help" aria-labelledby="helpTitle">
+      <div class="panel help">
+        <div class="head">
+          <h2 id="helpTitle">Cách chơi</h2>
+          <button class="btn" data-close>Xong</button>
+        </div>
+        <div id="helpBody"></div>
+      </div>
+    </dialog>
     <dialog class="dlg" id="settings" aria-labelledby="settingsTitle">
       <div class="panel">
         <div class="head">

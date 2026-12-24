@@ -4,13 +4,14 @@ import manifest from "../package.json" with { type: "json" };
 interface DebugTank {
   id: string;
   moving: boolean;
+  cooldown: number;
   x: number;
   y: number;
 }
 interface DebugSession {
   phase: string;
   paused: boolean;
-  state: { time: number; tanks: DebugTank[]; bullets: unknown[] };
+  state: { time: number; tanks: DebugTank[] };
 }
 declare global {
   interface Window {
@@ -19,8 +20,17 @@ declare global {
   }
 }
 
-const pick = (page: Page, name: string) =>
-  page.locator("#opts").getByRole("button", { name, exact: true }).click();
+/** Choose something for the match: a format is on the page, all the rest behind a button. */
+const pick = async (page: Page, name: string) => {
+  const format = page.locator("#formats").getByRole("button", { name, exact: true });
+  if (await format.count()) {
+    await format.click();
+    return;
+  }
+  await page.locator("#bCustom").click();
+  await page.locator("#opts").getByRole("button", { name, exact: true }).click();
+  await page.locator("#custom").getByRole("button", { name: "Xong" }).click();
+};
 const waitForPlay = (page: Page) =>
   page.waitForFunction(() => window.tankDebug()?.phase === "play");
 const position = (page: Page) =>
@@ -56,11 +66,37 @@ test("a round finishes even if nobody drives, and the button starts the next", a
   await expect(page.locator("#round")).toHaveText("2");
 });
 
+test("once the player is out, the rest can be skipped, and the result shows everybody", async ({
+  page,
+}) => {
+  await page.goto("/?debug&seed=8"); // idle hands do not last long in this one
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  const skip = page.getByRole("button", { name: "Bỏ qua" });
+  await expect(skip).toBeHidden();
+  await page.locator("#bSpeed").click();
+  await page.locator("#bSpeed").click();
+  await skip.click({ timeout: 40_000 });
+  await expect(page.locator("#over")).toBeVisible();
+  await expect(skip).toBeHidden();
+  await expect(page.locator("#overRows li")).toHaveCount(7);
+  await expect(page.locator("#overRows .me")).toContainText("Bạn");
+  // The verdict and the way on are in sight, however small the screen.
+  for (const id of ["overTitle", "bNext", "bMenu"])
+    await expect(page.locator(`#${id}`), id).toBeInViewport({ ratio: 1 });
+  const d = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+  expect(d).toBe(0);
+  await page.locator("#bNext").click();
+  await expect(page.locator("#round")).toHaveText("2");
+});
+
 test("driving: holding the move control for a second moves the tank", async ({
   page,
   isMobile,
 }) => {
-  await pick(page, "Tự lái");
+  await pick(page, "1 người");
   await pick(page, "1");
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await waitForPlay(page);
@@ -82,7 +118,7 @@ test("driving: holding the move control for a second moves the tank", async ({
 });
 
 test("pause stops the clock and resume continues it", async ({ page }) => {
-  await pick(page, "Tự lái");
+  await pick(page, "1 người");
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await waitForPlay(page);
   await page.keyboard.press("KeyP");
@@ -148,10 +184,10 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
   await pick(page, "0");
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await waitForPlay(page);
-  // Looks at every frame: next to a wall, a bullet is gone within a few of them.
+  // Not the bullet: next to a wall it can come and go within a single frame of a slow machine.
   await page.evaluate(() => {
     const look = () => {
-      if (window.tankDebug()?.state.bullets.length) window.shotSeen = true;
+      if ((window.tankDebug()?.state.tanks[0]?.cooldown ?? 0) > 0) window.shotSeen = true;
       else requestAnimationFrame(look);
     };
     look();
@@ -164,7 +200,7 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
 test("phones held upright suggest turning them, until told not to", async ({ page }) => {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const start = async () => {
-    await pick(page, "Tự lái");
+    await pick(page, "1 người");
     await page.getByRole("button", { name: "Bắt đầu" }).click();
   };
   const tip = page.getByText("Xoay ngang máy");
@@ -177,6 +213,32 @@ test("phones held upright suggest turning them, until told not to", async ({ pag
   await start();
   await expect(page.locator("#cv")).toBeVisible();
   await expect(tip).toBeHidden();
+});
+
+test("everything to start a match with is in sight without scrolling", async ({ page }) => {
+  for (const id of ["bStart", "bOnline", "bDaily", "bCustom", "bSettings", "bHelp"])
+    await expect(page.locator(`#${id}`), id).toBeInViewport({ ratio: 1 });
+  const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+  expect(scrollWidth).toBe(clientWidth);
+  await page.locator("#bHelp").click();
+  await expect(page.locator("#help")).toContainText("Tường gạch");
+});
+
+test("the arrows and a swipe change the model", async ({ page }) => {
+  const name = page.locator("#modelName");
+  await page.locator("#bNextModel").click();
+  await expect(name).toHaveText("Cua Nhỏ");
+  await page.locator("#bPrevModel").click();
+  await page.locator("#bPrevModel").click();
+  await expect(name).toHaveText("Voi Chiến");
+  const box = await page.locator("#heroPic").boundingBox();
+  if (!box) throw new Error("no picture");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(name).toHaveText("Thép vàng");
 });
 
 test("the menu says which version this is", async ({ page }) => {
@@ -211,11 +273,13 @@ test("settings survive a reload and nothing scrolls sideways", async ({ page }) 
   await pick(page, "Lái tự do");
   await pick(page, "Khó");
   await page.reload();
+  await page.locator("#bCustom").click();
   for (const name of ["Lái tự do", "Khó"])
     await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+  await page.locator("#custom").getByRole("button", { name: "Xong" }).click();
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   const overflow = await page.evaluate(() => {
     const d = document.documentElement;
@@ -232,7 +296,7 @@ test("survival: lives on screen, and the record is still there after a reload", 
     await waitForPlay(page);
   };
   await pick(page, "Sinh tồn");
-  await expect(page.locator("#opts").getByText("Số xe AI")).toBeHidden();
+  await expect(page.locator("#summary")).not.toContainText("AI");
   await start();
   await expect(page.locator(".chip.best")).toHaveText("Chưa có kỷ lục");
   await expect(page.locator(".chip.lives")).toHaveText("♥♥♥");
@@ -247,7 +311,10 @@ test("survival: lives on screen, and the record is still there after a reload", 
 test("capture the flag: the score is on screen, and the round ends with it", async ({ page }) => {
   test.setTimeout(150_000);
   await pick(page, "Cướp cờ 2v2");
+  await page.locator("#bCustom").click();
+  await expect(page.locator("#opts").getByText("Bản đồ", { exact: true })).toBeVisible();
   await expect(page.locator("#opts").getByText("Thắng trước")).toBeHidden();
+  await page.locator("#custom").getByRole("button", { name: "Xong" }).click();
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await expect(page.locator("#round")).toHaveText("0–0");
   await expect(page.locator(".chip")).toHaveCount(4);
@@ -263,11 +330,12 @@ test("capture the flag: the score is on screen, and the round ends with it", asy
 test("a whole round can be played with the thumbs", async ({ page, isMobile }) => {
   test.skip(!isMobile, "needs touch buttons");
   test.setTimeout(150_000);
-  await pick(page, "Tự lái");
+  await pick(page, "1 người");
   await pick(page, "1");
   await pick(page, "Khó");
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await waitForPlay(page);
+  await expect(page.locator("#vitals .hearts span:not(.gone)")).toHaveCount(3);
   // Every control is on screen, big enough and not covered by anything.
   const problems = await page.evaluate(() =>
     ["moveBtn", "fire", "bPause", "bBack"].flatMap((id) => {

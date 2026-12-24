@@ -51,7 +51,6 @@ export function helpContent(s: Settings): HTMLElement[] {
     el("span", {}, img(powerupPicture(p.id)), vi.powerupHelp[p.id]),
   );
   return [
-    el("h2", {}, vi.howTo),
     el("p", {}, `${vi.how[s.control]} ${rulesOf(s)}`),
     ...keys,
     el("div", { class: "pus" }, ...powerups),

@@ -14,10 +14,13 @@ import {
   type Tank,
 } from "@tank/core";
 import type { SessionEvent } from "../game/session.ts";
+import type { Highlight } from "../game/highlights.ts";
+import { Feats, standingsOf } from "../game/standings.ts";
 import type { GameView } from "../game/view.ts";
 import { formatTime, summarize } from "../game/summary.ts";
 import { isBetter, loadBest, noteRun, runOf, type Run } from "../game/survival-record.ts";
 import { vi } from "../i18n/vi.ts";
+import { isCalm } from "../motion.ts";
 import { CONFETTI } from "../theme.ts";
 import {
   boomPicture,
@@ -30,24 +33,36 @@ import {
 } from "../render/art.ts";
 import { byId, el, img, key } from "./dom.ts";
 import type { Handing } from "./daily.ts";
+import type { Lesson } from "./first-time.ts";
 import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
 import { ICONS } from "./icons.ts";
+import { Vitals } from "./vitals.ts";
 import { hideTurnTip, turnTipHidden } from "./turn-tip.ts";
 
 const FEED_LIMIT = 4;
 const FEED_TIME = 4500;
+/** Milliseconds. */
+const HURT_TIME = 500;
+const LESSON_TIME = 3500;
 const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
 /** Same condition as the desktop layout in style.css. */
 const DESKTOP = "(min-width:900px) and (min-height:501px) and (pointer:fine)";
+
+/** Phones held upright with room to spare, also as in style.css. */
+const TALL = "(max-width:599px) and (min-height:760px) and (orientation:portrait)";
 
 /** Everything around the canvas during a match: clock, team list, feed, overlays. */
 export class Hud {
   private readonly chips = new Map<string, { node: HTMLElement; signature: string }>();
   private readonly wide = matchMedia(DESKTOP);
+  private readonly tall = matchMedia(TALL);
+  private readonly vitals = new Vitals();
+  private readonly feats = new Feats();
   private heldSignature = "";
   /** Captures on display. */
   private score = "";
   private online = false;
+  private lessonTimer: ReturnType<typeof setTimeout> | undefined;
   private session: GameView | null = null;
   /** The record in survival before this run. */
   private best: Run | null = null;
@@ -73,9 +88,10 @@ export class Hud {
       byId("turn").hidden = true;
     });
     this.placeFeed();
-    this.wide.addEventListener("change", () => {
-      this.placeFeed();
-    });
+    for (const query of [this.wide, this.tall])
+      query.addEventListener("change", () => {
+        this.placeFeed();
+      });
   }
 
   /** `online`: the match runs on a server, which does not pause, speed up or wait. */
@@ -114,6 +130,8 @@ export class Hud {
     const { session } = this;
     if (!session) return;
     for (const e of events) {
+      if ((e.type === "tankHit" || e.type === "tankKilled") && session.localIds.includes(e.tank))
+        flashHurt();
       if (e.type === "roundStarted") this.resetRound(session);
       else if (e.type === "waveStarted") {
         byId("round").textContent = String(e.wave);
@@ -123,9 +141,10 @@ export class Hud {
         const { ctf, tanks } = session.state;
         if (!ctf && session.humansDown && tanks.some((t) => t.alive)) this.showNote(session);
       } else if (e.type === "tankArrived" && !session.humansDown) byId("note").hidden = true;
-      else if (e.type === "roundOver") this.showResult(session, e.outcome);
+      else if (e.type === "roundOver") this.showResult(session, e.outcome, e.winner);
       // Decided without a round result, because nobody was left to play against.
-      else if (e.type === "matchOver" && byId("over").hidden) this.showResult(session, "win");
+      else if (e.type === "matchOver" && byId("over").hidden)
+        this.showResult(session, "win", e.winner);
     }
   }
 
@@ -145,6 +164,8 @@ export class Hud {
       button.innerHTML = ICONS[icon];
     }
     for (const t of session.state.tanks) this.updateChip(session, t);
+    this.vitals.update(session);
+    byId("bSkip").hidden = !session.canSkip;
     const { survival } = session.state;
     if (survival) {
       const hearts = "♥".repeat(Math.max(0, survival.lives));
@@ -154,6 +175,21 @@ export class Hud {
     const own = session.state.tanks.find((t) => t.id === first);
     if (own?.ghost && second === undefined) this.updateGhost(own.cooldown);
     else this.updateHeld(own?.alive && second === undefined ? own.item : null);
+  }
+
+  /** Say what a power-up does. Nothing stops for it: the round goes on. */
+  explain(lesson: Lesson): void {
+    const id = lesson === "reversed" ? "reverse" : lesson;
+    const def = powerup(id);
+    const help = [
+      lesson === "reversed" ? vi.reversed : vi.powerupHelp[id],
+      ...(def.kind === "item" ? [vi.lessonItem] : []),
+    ].join(", ");
+    const box = byId("lesson");
+    box.replaceChildren(img(powerupPicture(id)), vi.lesson(def.label, help));
+    box.hidden = false;
+    clearTimeout(this.lessonTimer);
+    this.lessonTimer = setTimeout(() => (box.hidden = true), LESSON_TIME);
   }
 
   private updateScore(session: GameView, { score, respawns }: CtfState): void {
@@ -188,6 +224,11 @@ export class Hud {
         ? `${session.match.round}/${session.roundLimit}`
         : String(session.match.round);
     byId("feed").replaceChildren();
+    byId("lesson").hidden = true;
+    this.vitals.reset();
+    this.feats.clear();
+    // By then everybody knows.
+    byId("hint").hidden = session.match.round > 1;
     byId("note").hidden = true;
     byId("over").hidden = true;
     this.chips.clear();
@@ -372,7 +413,38 @@ export class Hud {
     }, FEED_TIME);
   }
 
-  private showResult(session: GameView, outcome: Parameters<typeof summarize>[2]): void {
+  /** Somebody did something that may earn them a word at the end of the round. */
+  addFeat(feat: Highlight): void {
+    this.feats.add(feat);
+  }
+
+  /** Everybody in the round; `survival` has just the one player, and the title says it all. */
+  private showStandings(session: GameView, winner: string | null): void {
+    const { state, match, looks, localIds } = session;
+    const rows = state.survival ? [] : standingsOf(state, match.wins, winner, this.feats);
+    byId("overRows").hidden = !rows.length;
+    byId("overRows").replaceChildren(
+      ...rows.map((r) =>
+        el(
+          "li",
+          { class: localIds.includes(r.id) ? "me" : "" },
+          img(tankPicture(r.color, !r.alive, 4, looks[r.id]), "av"),
+          ...(isTeamId(r.side) ? [img(teamPicture(r.side), "tm", vi.teams[r.side])] : []),
+          el("span", { class: "nm" }, r.name),
+          ...(r.award ? [el("span", { class: "tag" }, vi.awards[r.award])] : []),
+          // One long round decides with flags: there are no others to have won.
+          ...(state.ctf ? [] : count(starPicture(), vi.roundWins, r.wins)),
+          ...count(boomPicture(), vi.kills, r.kills),
+        ),
+      ),
+    );
+  }
+
+  private showResult(
+    session: GameView,
+    outcome: Parameters<typeof summarize>[2],
+    winningSide: string | null,
+  ): void {
     const { title, detail, color } = summarize(
       session.state,
       session.match,
@@ -385,6 +457,7 @@ export class Hud {
     byId("overPic").replaceChildren(
       img(color ? tankPicture(color, false, 8, session.looks[winner?.id ?? ""]) : boomPicture()),
     );
+    this.showStandings(session, winningSide);
     byId("overTitle").textContent = title;
     // Online nobody has to press anything; say so instead of showing buttons.
     const next = champion ? vi.online.toLobby : vi.online.nextRound;
@@ -404,11 +477,22 @@ export class Hud {
     byId("over").hidden = false;
   }
 
-  /** The feed sits in the side column on desktop and on the picture frame elsewhere. */
+  /** The feed sits in the side column on desktop, below a tall phone's arena, or on its frame. */
   private placeFeed(): void {
     if (this.wide.matches) byId("feedDesk").append(byId("feed"));
-    else byId("stage").insertBefore(byId("feed"), byId("note"));
+    else if (this.tall.matches) byId("feedTall").append(byId("feed"));
+    else byId("cv").after(byId("feed"));
   }
+}
+
+const count = (picture: string, title: string, n: number) => [
+  img(picture, "st", title),
+  el("b", { title }, String(n)),
+];
+
+/** The rim of the arena lights up red: the player was hit. */
+function flashHurt(): void {
+  if (!isCalm()) byId("hurt").animate([{ opacity: 1 }, { opacity: 0 }], HURT_TIME);
 }
 
 function tagOf(t: Tank): string {

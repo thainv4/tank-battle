@@ -65,7 +65,7 @@ const onOff: Option["choices"] = [
   [false, vi.off],
 ];
 
-/** What a match is played with. Drives both the menu and the validation of stored settings. */
+/** What a match is played with. Drives the menu and the validation of stored settings. */
 export const MATCH_OPTIONS: Option<MatchKey>[] = [
   { key: "format", label: vi.settings.format, choices: Object.entries(vi.format) },
   { key: "control", label: vi.settings.control, choices: Object.entries(vi.control) },
@@ -114,6 +114,26 @@ export function hiddenOptions({ format }: Settings): MatchKey[] {
   if (format === "survival") return ["mode", "map", "bots", "difficulty", "items", "target"];
   if (format === "ctf") return ["bots", "target"];
   return format === "teams" ? ["bots"] : [];
+}
+
+/** The settings in a few words, leaving out what is usual or has no meaning. */
+export function describeMatch(s: Settings): string {
+  const hidden = new Set(hiddenOptions(s));
+  const part = (key: MatchKey, text: string, shown = true) =>
+    shown && !hidden.has(key) ? [text] : [];
+  return [
+    ...part("control", vi.control[s.control]),
+    ...part("mode", vi.mode.duo, s.mode === "duo"),
+    ...part("map", vi.map[s.map]),
+    ...part("bots", vi.summary.bots(s.bots)),
+    ...part(
+      "difficulty",
+      vi.summary.difficulty(vi.difficulty[s.difficulty]),
+      s.bots > 0 || hidden.has("bots"),
+    ),
+    ...part("items", vi.summary.noItems, !s.items),
+    ...part("target", vi.summary.target(s.target), s.target > 0),
+  ].join(" · ");
 }
 
 /** Options that make no difference on this device. */

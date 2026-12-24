@@ -21,6 +21,8 @@ export interface GameView {
   readonly localIds: readonly string[];
   /** Every tank in `localIds` is destroyed. */
   readonly humansDown: boolean;
+  /** The rest of the round is only bots, and can be left out. */
+  readonly canSkip?: boolean;
   /** Looks by tank id; who is missing looks plain. */
   readonly looks: Readonly<Record<string, Look>>;
   /** Rounds of a challenge, whoever wins them. */

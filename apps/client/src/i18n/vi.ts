@@ -1,4 +1,5 @@
 import type { AchievementId, Look, LookSlot } from "@tank/protocol";
+import type { Award } from "../game/standings.ts";
 import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
 
 /** Every piece of player-facing text. */
@@ -35,7 +36,7 @@ export const vi = {
   settings: {
     format: "Thể thức",
     control: "Kiểu điều khiển",
-    mode: "Chế độ",
+    mode: "Số người chơi",
     map: "Bản đồ",
     bots: "Số xe AI",
     difficulty: "Độ khó AI",
@@ -63,15 +64,20 @@ export const vi = {
     spinrev: "Xoay, đổi chiều mỗi lần đi",
     free: "Lái tự do",
   },
-  mode: { solo: "Tự lái", duo: "2 người" },
+  mode: { solo: "1 người", duo: "2 người" },
+  /** The line in the menu that sums up the settings. */
+  summary: {
+    bots: (n: number) => (n ? `${n} xe AI` : "Không có xe AI"),
+    difficulty: (name: string) => `AI ${name.toLowerCase()}`,
+    noItems: "Không vật phẩm",
+    target: (n: number) => `Thắng trước ${n} ván`,
+  },
   map: { maze: "Mê cung", mixed: "Cân bằng", open: "Thoáng" },
   difficulty: { easy: "Dễ", normal: "Vừa", hard: "Khó" },
   on: "Bật",
   off: "Tắt",
   endless: "Vô hạn",
   rounds: (n: number) => `${n} ván`,
-
-  howTo: "Cách chơi",
   how: {
     spin: "Xe luôn tự xoay tròn. Giữ nút Đi để chạy thẳng, thả ra xe lại xoay. Canh lúc nòng chỉ vào địch rồi bắn!",
     spinrev:
@@ -96,6 +102,10 @@ export const vi = {
     lock: "Ngừng xoay để ngắm",
     heart: "+1 mạng",
   } satisfies Record<PowerupId, string>,
+  /** The first time the player meets a power-up. */
+  lesson: (label: string, help: string) => `${label}: ${help.toLowerCase()}`,
+  lessonItem: "bấm nút vật phẩm để dùng",
+  reversed: "xe bạn bị xoay ngược một lúc!",
   held: { mine: "Mìn", missile: "Tên lửa tự dẫn", lock: "Khoá nòng" } satisfies Record<
     ItemId,
     string
@@ -136,6 +146,14 @@ export const vi = {
     longShot: "Bắn xa!",
     nearMiss: "Suýt trúng!",
   },
+  /** For something special in a round. */
+  awards: {
+    ace: "Xạ thủ",
+    double: "Hạ đôi",
+    revenge: "Trả thù",
+    longShot: "Bắn xa",
+    tough: "Lì đòn",
+  } satisfies Record<Award, string>,
   over: {
     win: (name: string) => `${name} thắng!`,
     champion: (name: string) => `${name} vô địch!`,

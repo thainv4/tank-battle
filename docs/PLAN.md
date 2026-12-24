@@ -274,13 +274,13 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Không là
 - [x] **9.1 Màn Cài đặt riêng.** Âm lượng, rung, chuyển động, cỡ và bên của nút bấm nằm trong một hộp thoại, mở từ menu,
   màn tạm dừng, và trong trận online. `settings.ts` tách `MATCH_OPTIONS` (luật chơi) và `DEVICE_OPTIONS` (thiết bị).
   `motion.ts` là nơi duy nhất quyết định có giảm chuyển động hay không.
-- [ ] **9.2 Menu gọn.** Xe lớn đổi mẫu bằng ‹ ›, bốn thẻ thể thức, phần còn lại trong “Tuỳ chỉnh”, “Cách chơi” mở bằng nút.
+- [x] **9.2 Menu gọn.** Xe lớn đổi mẫu bằng ‹ ›, bốn thẻ thể thức, phần còn lại trong “Tuỳ chỉnh”, “Cách chơi” mở bằng nút.
   *Xong khi:* nút “Bắt đầu” thấy ngay, không cần cuộn, trên mọi cấu hình E2E.
-- [ ] **9.3 Dễ đọc trong trận.** Bảng tên tự tránh nhau; tim và hiệu ứng của mình hiện lớn, có vòng đếm ngược.
-- [ ] **9.4 Phản hồi khi trúng đạn.** Viền sân chớp đỏ, điện thoại rung.
-- [ ] **9.5 Giải thích vật phẩm** ở lần gặp đầu tiên.
-- [ ] **9.6 Bỏ qua** phần còn lại của ván khi đã bị hạ (chơi offline).
-- [ ] **9.7 Màn kết thúc ván.** Bảng xếp hạng ván, danh hiệu, tiến độ thành tích sau trận online.
+- [x] **9.3 Dễ đọc trong trận.** Bảng tên tự tránh nhau; tim và hiệu ứng của mình hiện lớn, có vòng đếm ngược.
+- [x] **9.4 Phản hồi khi trúng đạn.** Viền sân chớp đỏ, điện thoại rung.
+- [x] **9.5 Giải thích vật phẩm** ở lần gặp đầu tiên.
+- [x] **9.6 Bỏ qua** phần còn lại của ván khi đã bị hạ (chơi offline).
+- [x] **9.7 Màn kết thúc ván.** Bảng xếp hạng ván, danh hiệu, tiến độ thành tích sau trận online.
 
 ---
 

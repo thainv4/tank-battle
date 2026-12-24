@@ -208,7 +208,7 @@ export class Ranking {
 }
 
 /** An achievement with how far along it is. */
-function goalRow({ id, stat, goal }: (typeof ACHIEVEMENTS)[number], totals: PlayerTotals) {
+export function goalRow({ id, stat, goal }: (typeof ACHIEVEMENTS)[number], totals: PlayerTotals) {
   const now = Math.min(totals[stat], goal);
   const bar = el("progress");
   bar.max = goal;

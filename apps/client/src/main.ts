@@ -9,6 +9,7 @@ import { Sound } from "./audio/sound.ts";
 import { Highlights } from "./game/highlights.ts";
 import { Session } from "./game/session.ts";
 import { DAILY, parseRoomCode } from "@tank/protocol";
+import { vibrate } from "./haptics.ts";
 import { bindKeyboard, bindTouch } from "./input/bind.ts";
 import { Controls } from "./input/controls.ts";
 import { loadLook } from "./look-store.ts";
@@ -18,12 +19,14 @@ import { OnlineSession } from "./net/online-session.ts";
 import { Renderer } from "./render/renderer.ts";
 import { DEFAULTS, effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
 import { isCalm, setMotion } from "./motion.ts";
-import { isDialogOpen } from "./ui/dialog.ts";
+import { isDialogOpen, setUpDialog } from "./ui/dialog.ts";
 import { byId } from "./ui/dom.ts";
+import { FirstTimes } from "./ui/first-time.ts";
 import { Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
 import { Online } from "./ui/online.ts";
 import { DailyPage } from "./ui/daily.ts";
+import { Progress } from "./ui/progress.ts";
 import { Ranking } from "./ui/ranking.ts";
 import { showScreen } from "./ui/screens.ts";
 import { SettingsDialog } from "./ui/settings-dialog.ts";
@@ -42,15 +45,18 @@ let highlights = new Highlights();
 const BUTTON_SIZES = [0.85, 1, 1.15];
 
 const controls = new Controls();
+const firstTimes = new FirstTimes(localStorage);
 const sound = new Sound(settings);
 const renderer = new Renderer(byId("cv") as HTMLCanvasElement);
 const hud = new Hud();
 const menu = new Menu(settings, changeSettings, startMatch);
+const helpDialog = setUpDialog("help");
 const settingsDialog = new SettingsDialog(settings, changeSettings);
 showSettings();
 for (const node of document.querySelectorAll(".version"))
   node.textContent = vi.version(__APP_VERSION__);
 const accounts = new AccountClient(API_URL, localStorage);
+const progress = new Progress(accounts);
 const online = new Online({
   identify: (name) => accounts.identify(name, loadLook().model),
   onSession: startOnline,
@@ -142,7 +148,11 @@ function startOnline(next: OnlineSession | null): void {
   session = next;
   highlights = new Highlights();
   renderer.attach(next);
-  if (!next) return;
+  if (!next) {
+    void progress.end();
+    return;
+  }
+  progress.begin();
   hud.attach(next, { mode: "solo", control: next.state.config.control }, true);
   showScreen("game");
 }
@@ -191,6 +201,9 @@ click("bResume", () => {
 click("bPause", () => {
   setPaused(!session?.paused);
 });
+click("bSkip", () => {
+  local()?.skip();
+});
 click("bSpeed", () => {
   speed = (speed % MAX_SPEED) + 1;
   const own = local();
@@ -199,6 +212,9 @@ click("bSpeed", () => {
 });
 click("bSnd", () => {
   changeSettings({ ...settings, sound: !settings.sound });
+});
+click("bHelp", () => {
+  helpDialog.showModal();
 });
 for (const id of ["bSettings", "bSettings2", "bGear"]) click(id, openSettings);
 // A focused toolbar button would swallow Space and Enter, which are fire keys.
@@ -265,9 +281,13 @@ function frame(now: number): void {
     if (events.some((e) => e.type === "roundOver") && local()?.finished)
       daily.finish(local() as Session);
     sound.update(events, session);
+    const lesson = firstTimes.watch(events, session);
+    if (lesson) hud.explain(lesson);
+    if (settings.vibration) vibrate(events, session.localIds);
     for (const h of highlights.watch(events, session.state, session.localIds)) {
       renderer.highlight(h);
       sound.highlight(h.kind);
+      hud.addFeat(h);
     }
     renderer.update(Math.min(dt, 0.1));
     renderer.draw();

@@ -32,6 +32,7 @@ import { byId, el, img, key } from "./dom.ts";
 import type { Handing } from "./daily.ts";
 import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
 import { ICONS } from "./icons.ts";
+import { Vitals } from "./vitals.ts";
 import { hideTurnTip, turnTipHidden } from "./turn-tip.ts";
 
 const FEED_LIMIT = 4;
@@ -40,10 +41,15 @@ const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
 /** Same condition as the desktop layout in style.css. */
 const DESKTOP = "(min-width:900px) and (min-height:501px) and (pointer:fine)";
 
+/** Phones held upright with room to spare, also as in style.css. */
+const TALL = "(max-width:599px) and (min-height:760px) and (orientation:portrait)";
+
 /** Everything around the canvas during a match: clock, team list, feed, overlays. */
 export class Hud {
   private readonly chips = new Map<string, { node: HTMLElement; signature: string }>();
   private readonly wide = matchMedia(DESKTOP);
+  private readonly tall = matchMedia(TALL);
+  private readonly vitals = new Vitals();
   private heldSignature = "";
   /** Captures on display. */
   private score = "";
@@ -73,9 +79,10 @@ export class Hud {
       byId("turn").hidden = true;
     });
     this.placeFeed();
-    this.wide.addEventListener("change", () => {
-      this.placeFeed();
-    });
+    for (const query of [this.wide, this.tall])
+      query.addEventListener("change", () => {
+        this.placeFeed();
+      });
   }
 
   /** `online`: the match runs on a server, which does not pause, speed up or wait. */
@@ -145,6 +152,7 @@ export class Hud {
       button.innerHTML = ICONS[icon];
     }
     for (const t of session.state.tanks) this.updateChip(session, t);
+    this.vitals.update(session);
     const { survival } = session.state;
     if (survival) {
       const hearts = "♥".repeat(Math.max(0, survival.lives));
@@ -188,6 +196,9 @@ export class Hud {
         ? `${session.match.round}/${session.roundLimit}`
         : String(session.match.round);
     byId("feed").replaceChildren();
+    this.vitals.reset();
+    // By then everybody knows.
+    byId("hint").hidden = session.match.round > 1;
     byId("note").hidden = true;
     byId("over").hidden = true;
     this.chips.clear();
@@ -404,9 +415,10 @@ export class Hud {
     byId("over").hidden = false;
   }
 
-  /** The feed sits in the side column on desktop and on the picture frame elsewhere. */
+  /** The feed sits in the side column on desktop, below a tall phone's arena, or on its frame. */
   private placeFeed(): void {
     if (this.wide.matches) byId("feedDesk").append(byId("feed"));
+    else if (this.tall.matches) byId("feedTall").append(byId("feed"));
     else byId("stage").insertBefore(byId("feed"), byId("note"));
   }
 }

@@ -40,7 +40,10 @@ export class Effects {
     this.shake = 0;
   }
 
-  handle(e: SessionEvent, state: GameState, looks: GameView["looks"] = {}): void {
+  handle(
+    e: SessionEvent,
+    { state, looks, localIds }: Pick<GameView, "state" | "looks" | "localIds">,
+  ): void {
     switch (e.type) {
       case "bulletImpact":
         this.spark(e.x, e.y, e.nx * 40, e.ny * 40, 0.2, ART.white);
@@ -133,8 +136,13 @@ export class Effects {
         const taker = state.tanks.find((t) => t.id === e.tank);
         if (taker && def.kind === "buff" && def.on === "foes")
           for (const t of state.tanks)
-            if (t.alive && areFoes(t, taker)) this.ring(t.x, t.y, 34, 0.5, color);
-        this.label(e.x, e.y - 24, text, color, 17);
+            if (t.alive && areFoes(t, taker)) {
+              this.ring(t.x, t.y, 34, 0.5, color);
+              if (localIds.includes(t.id)) this.label(t.x, t.y - 24, text, color, 17);
+            }
+        // Words about everybody else would only hide what matters.
+        if (localIds.includes(e.tank)) this.label(e.x, e.y - 24, text, color, 17);
+        else this.ring(e.x, e.y, 30, 0.35, color);
         break;
       }
       default:

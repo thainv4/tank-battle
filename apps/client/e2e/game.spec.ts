@@ -308,6 +308,7 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
   await pick(page, "Khó");
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await waitForPlay(page);
+  await expect(page.locator("#vitals .hearts span:not(.gone)")).toHaveCount(3);
   // Every control is on screen, big enough and not covered by anything.
   const problems = await page.evaluate(() =>
     ["moveBtn", "fire", "bPause", "bBack"].flatMap((id) => {

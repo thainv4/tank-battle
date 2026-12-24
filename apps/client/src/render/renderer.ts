@@ -32,6 +32,7 @@ import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { Decals, Layer, paintFloor, paintWalls } from "./layers.ts";
 import { spotlight } from "./spotlight.ts";
+import { placeNames, type NameSide, type NameTag, type PlacedName } from "./names.ts";
 import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
 import { drawText, fontOf } from "./text.ts";
 
@@ -49,6 +50,8 @@ const SHIELD_WARNING = 1.5;
 const PICKUP_WARNING = 5;
 /** Hearts next to a tank: size, distance from each other and from the tank. */
 const HEART = { r: 4.6, step: 12, gap: 30 };
+/** Names of others step back behind the game, further where they cover something. */
+const NAME_ALPHA = { bot: 0.85, crowded: 0.3 };
 /** The deciding shot pulls the view in by this much, for this many seconds. */
 const ZOOM = { by: 0.16, time: 1.1 };
 /** Radius of the plate under the player's own tank and of the light on it, before a round begins. */
@@ -103,6 +106,8 @@ export class Renderer {
   private scale = 1;
   private cssScale = 1;
   private clock = 0;
+  /** Where the names were in the last frame. */
+  private readonly nameSides = new Map<string, NameSide>();
   /** Where the view is being pulled to, and for how much longer. */
   private focus = { x: 0, y: 0, left: 0 };
   /** Seconds since the player's tank last landed in the middle of a round. */
@@ -132,7 +137,7 @@ export class Renderer {
         if (v) v.flash = FLASH_TIME;
       } else if (e.type === "tankArrived" && session.localIds.includes(e.tank))
         this.sinceArrival = 0;
-      this.effects.handle(e, session.state, session.looks);
+      this.effects.handle(e, session);
     }
   }
 
@@ -206,11 +211,7 @@ export class Renderer {
     for (const { t, pose } of poses) if (t.ghost) this.drawGhost(t, pose);
     this.drawFlags(living);
     effects.draw(g);
-    for (const { t, pose } of living) {
-      g.globalAlpha = this.isOwn(t) ? 1 - cue : 1; // the cue says it louder
-      this.drawName(t, pose);
-    }
-    g.globalAlpha = 1;
+    this.drawNames(living, 1 - cue); // the cue says it louder
     effects.drawLabels(g);
     if (own.length && dim > 0)
       this.drawDimmed(
@@ -258,6 +259,7 @@ export class Renderer {
     this.effects.clear();
     this.decals.clear();
     this.visuals.clear();
+    this.nameSides.clear();
     this.focus.left = 0;
     this.sinceArrival = Infinity;
     for (const t of this.session?.state.tanks ?? []) this.visuals.set(t.id, freshVisual(t));
@@ -573,7 +575,9 @@ export class Renderer {
     g.rotate(pose.a);
     paintTank(g, t.color, { dead: true, ...this.lookOf(t) });
     g.restore();
-    this.drawName(t, { x: pose.x, y });
+    const at = { x: pose.x, y };
+    const place = placeNames([this.tagOf(t, at)], ARENA).get(t.id);
+    if (place) this.drawName(t, at, place);
     g.globalAlpha = 1;
   }
 
@@ -609,28 +613,65 @@ export class Renderer {
     }
   }
 
-  private drawName(t: Tank, pose: { x: number; y: number }): void {
+  /** Size and place of a name, before it is known on which side of the tank there is room. */
+  private tagOf(t: Tank, { x, y }: { x: number; y: number }): NameTag {
     const { g } = this;
-    const size = this.cssScale < SMALL ? 15 : 12; // stay legible on phones
-    const h = size + 7;
+    const size = this.nameSize;
     g.font = fontOf(size);
     const mark = isTeamId(t.side) ? size + 3 : 0;
-    const w = g.measureText(t.name).width + 15 + mark;
-    const gap = t.buffs.shield > 0 ? 35 : 33;
-    const above = pose.y - gap - h;
-    const y = above < 4 ? pose.y + gap : above;
-    const x = clamp(pose.x, w / 2 + 5, W - w / 2 - 5);
-    this.drawLives(t, pose, y > pose.y);
+    return {
+      ...{ id: t.id, x, y, own: this.isOwn(t) },
+      ...{ w: g.measureText(t.name).width + 15 + mark, h: size + 7 },
+      gap: t.buffs.shield > 0 ? 35 : 33,
+    };
+  }
+
+  /** Stays legible on phones. */
+  private get nameSize(): number {
+    return this.cssScale < SMALL ? 15 : 12;
+  }
+
+  /** Lives and names of all tanks in play. `ownStrength`: how clearly the player's own shows. */
+  private drawNames(
+    living: readonly { t: Tank; pose: { x: number; y: number } }[],
+    ownStrength: number,
+  ): void {
+    const { g } = this;
+    const placed = placeNames(
+      living.map(({ t, pose }) => this.tagOf(t, pose)),
+      ARENA,
+      this.nameSides,
+    );
+    this.nameSides.clear();
+    // The player's own last, on top of all others.
+    for (const { t, pose } of living.toSorted((a, b) => +this.isOwn(a.t) - +this.isOwn(b.t))) {
+      const place = placed.get(t.id);
+      if (!place) continue;
+      this.nameSides.set(t.id, place.side);
+      const own = this.isOwn(t);
+      g.globalAlpha = own ? ownStrength : 1;
+      this.drawLives(t, pose, place.side === "below");
+      if (!own) g.globalAlpha = place.crowded ? NAME_ALPHA.crowded : NAME_ALPHA.bot;
+      this.drawName(t, pose, place);
+    }
+    g.globalAlpha = 1;
+  }
+
+  private drawName(t: Tank, pose: { x: number; y: number }, { side, left, top }: PlacedName): void {
+    const { g } = this;
+    const size = this.nameSize;
+    const { w, h } = this.tagOf(t, pose);
+    const mark = isTeamId(t.side) ? size + 3 : 0;
     if (this.isOwn(t)) {
       // Points at the tank from behind the name, on whichever side that is.
-      const below = y > pose.y;
-      this.drawArrow(pose.x, below ? y - 6 : y + h + 6, below ? 10 : -10, t.color);
+      const below = side === "below";
+      this.drawArrow(pose.x, below ? top - 6 : top + h + 6, below ? 10 : -10, t.color);
     }
-    box(g, [x - w / 2, y, w, h, h / 2], t.color, this.isOwn(t) ? 3 : 2.2);
-    drawText(g, t.name, x + mark / 2, y + h / 2 + 1.2, size, readableOn(t.color));
+    box(g, [left, top, w, h, h / 2], t.color, this.isOwn(t) ? 3 : 2.2);
+    drawText(g, t.name, left + (w + mark) / 2, top + h / 2 + 1.2, size, readableOn(t.color));
     if (!isTeamId(t.side)) return;
     g.save();
-    g.translate(x - w / 2 + mark / 2 + 5, y + h / 2);
+    g.translate(left + mark / 2 + 5, top + h / 2);
     paintTeam(g, t.side, size * 0.42);
     g.restore();
   }

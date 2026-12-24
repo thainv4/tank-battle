@@ -1,2 +1,2 @@
-# Git for Windows cannot run a hook with CRLF line ends.
-.githooks/* text eol=lf
+# LF everywhere, also on Windows: Prettier insists on it, and Git cannot run a hook with CRLF.
+* text=auto eol=lf

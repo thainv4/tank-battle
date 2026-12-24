@@ -7,3 +7,4 @@ playwright-report
 test-results
 dist-e2e
 apps/api/src/generated
+.playwright-mcp

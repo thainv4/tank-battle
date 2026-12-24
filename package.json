@@ -13,7 +13,7 @@
     "build": "pnpm --filter @tank/client build",
     "preview": "pnpm --filter @tank/client preview",
     "typecheck": "tsc -b",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
     "e2e": "pnpm --filter @tank/client e2e",

@@ -27,13 +27,16 @@ Hướng phụ thuộc chỉ một chiều: `client`, `server`, `api` → `proto
 - `pnpm dev` — chạy client (Vite)
 - `pnpm dev:all` — client + server + api (cơ sở dữ liệu nằm trong bộ nhớ, tắt là mất; đặt `DATABASE_URL` trong `dev.local.env` — không commit — để api dùng Postgres thật)
 - `pnpm test` — Vitest toàn repo; `pnpm --filter @tank/core test` cho riêng core
-- `pnpm e2e` — Playwright trên bản build (lần đầu: `pnpm --filter @tank/client exec playwright install chromium webkit`)
+- `pnpm e2e` — Playwright trên bản build (lần đầu: `pnpm --filter @tank/client exec playwright install chromium webkit`); màn hình `desktop` và `mobile`
 - `pnpm typecheck` · `pnpm lint` · `pnpm build`
 - `pnpm sim -- --rounds 200` — mô phỏng headless nhiều ván, in thống kê
 - Đổi `apps/api/prisma/schema.prisma` ⇒ `pnpm --filter @tank/api exec prisma generate` và thêm migration
 - `./deploy/smoke.sh` — dựng cả hệ thống bằng Docker rồi thử từng dịch vụ
 
-Trước khi báo xong một task: chạy `pnpm typecheck && pnpm lint && pnpm test`, tất cả phải xanh.
+Trong lúc đang code: chỉ chạy test liên quan tới file vừa sửa, `pnpm exec vitest related --run <file>`, và e2e theo
+từng file, `pnpm e2e <tên spec>`.
+Trước khi báo xong một task: chạy `pnpm typecheck && pnpm lint && pnpm test` một lần, tất cả phải xanh; chỉ chạy lại
+phần bị lỗi sau khi sửa. `pnpm lint` có cache; nghi cache cũ thì xoá `node_modules/.cache/eslint`. CI luôn lint từ đầu.
 
 ## Quy tắc bất biến
 

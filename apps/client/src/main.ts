@@ -9,6 +9,7 @@ import { Sound } from "./audio/sound.ts";
 import { Highlights } from "./game/highlights.ts";
 import { Session } from "./game/session.ts";
 import { DAILY, parseRoomCode } from "@tank/protocol";
+import { vibrate } from "./haptics.ts";
 import { bindKeyboard, bindTouch } from "./input/bind.ts";
 import { Controls } from "./input/controls.ts";
 import { loadLook } from "./look-store.ts";
@@ -269,6 +270,7 @@ function frame(now: number): void {
     if (events.some((e) => e.type === "roundOver") && local()?.finished)
       daily.finish(local() as Session);
     sound.update(events, session);
+    if (settings.vibration) vibrate(events, session.localIds);
     for (const h of highlights.watch(events, session.state, session.localIds)) {
       renderer.highlight(h);
       sound.highlight(h.kind);

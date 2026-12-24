@@ -18,6 +18,7 @@ import type { GameView } from "../game/view.ts";
 import { formatTime, summarize } from "../game/summary.ts";
 import { isBetter, loadBest, noteRun, runOf, type Run } from "../game/survival-record.ts";
 import { vi } from "../i18n/vi.ts";
+import { isCalm } from "../motion.ts";
 import { CONFETTI } from "../theme.ts";
 import {
   boomPicture,
@@ -37,6 +38,8 @@ import { hideTurnTip, turnTipHidden } from "./turn-tip.ts";
 
 const FEED_LIMIT = 4;
 const FEED_TIME = 4500;
+/** Milliseconds. */
+const HURT_TIME = 500;
 const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
 /** Same condition as the desktop layout in style.css. */
 const DESKTOP = "(min-width:900px) and (min-height:501px) and (pointer:fine)";
@@ -121,6 +124,8 @@ export class Hud {
     const { session } = this;
     if (!session) return;
     for (const e of events) {
+      if ((e.type === "tankHit" || e.type === "tankKilled") && session.localIds.includes(e.tank))
+        flashHurt();
       if (e.type === "roundStarted") this.resetRound(session);
       else if (e.type === "waveStarted") {
         byId("round").textContent = String(e.wave);
@@ -421,6 +426,11 @@ export class Hud {
     else if (this.tall.matches) byId("feedTall").append(byId("feed"));
     else byId("stage").insertBefore(byId("feed"), byId("note"));
   }
+}
+
+/** The rim of the arena lights up red: the player was hit. */
+function flashHurt(): void {
+  if (!isCalm()) byId("hurt").animate([{ opacity: 1 }, { opacity: 0 }], HURT_TIME);
 }
 
 function tagOf(t: Tank): string {

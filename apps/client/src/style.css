@@ -800,6 +800,22 @@ html[data-screen="game"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Lives in this round; the lost ones are pale. */
+.chip .hp {
+  position: absolute;
+  inset: auto 0 -3px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  color: var(--red);
+}
+.chip .hp i {
+  font-style: normal;
+  opacity: 0.25;
+  color: var(--ink);
+}
 /* On the corner of the picture. */
 .chip .ef {
   display: flex;
@@ -1384,6 +1400,11 @@ html[data-screen="game"] {
   }
   .chip .nm {
     display: block;
+  }
+  .chip .hp {
+    position: static;
+    font-size: 13px;
+    letter-spacing: 0;
   }
   .chip .av {
     width: 40px;

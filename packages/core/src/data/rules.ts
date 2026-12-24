@@ -29,6 +29,10 @@ export interface ZoneRules {
 
 /** Everything that differs between two sets of rules. Constants shared by all live elsewhere. */
 export interface Ruleset {
+  /** Share of the inner walls that are brick and can be shot down; the others are steel. */
+  readonly bricks: number;
+  /** Hits a tank takes in one round until it blows up; in `survival` it is always one. */
+  readonly lives: number;
   /** What can be in a box. */
   readonly powerups: readonly PowerupId[];
   readonly pickups: PickupRules;
@@ -41,6 +45,8 @@ export interface Ruleset {
   readonly zone: ZoneRules | null;
   /** Factor on the distance each bot likes to keep: below 1 they fight at closer quarters. */
   readonly botKeep: number;
+  /** Bots that like another distance than in data/bots.ts while tanks have several lives, by id. */
+  readonly botKeepOf: Readonly<Record<string, number>>;
   /**
    * Least seconds between two shots of a bot. With the spin controls this is what makes bots weak
    * or strong: they get one chance per turn, and up close even a bad aim hits.
@@ -49,6 +55,8 @@ export interface Ruleset {
 }
 
 const CLASSIC: Ruleset = {
+  lives: 1,
+  bricks: 0,
   powerups: ["shield", "rapid", "speed", "mine", "missile"],
   pickups: {
     ...{ firstSpawn: 3, spawnMin: 5, spawnSpread: 4, maxOnField: 3 },
@@ -57,13 +65,16 @@ const CLASSIC: Ruleset = {
   startGap: 0,
   zone: null,
   botKeep: 1,
+  botKeepOf: {},
   botPause: { easy: 0, normal: 0, hard: 0 },
 };
 
 export const RULES: Record<RulesId, Ruleset> = {
   classic: CLASSIC,
   arcade: {
-    powerups: [...CLASSIC.powerups, "scatter", "reverse", "spinner", "lock"],
+    lives: 3,
+    bricks: 0.6,
+    powerups: [...CLASSIC.powerups, "scatter", "reverse", "spinner", "lock", "heart"],
     pickups: {
       ...{ firstSpawn: 1.5, spawnMin: 1.5, spawnSpread: 1.5, maxOnField: 6 },
       ...{ initial: 4, centerShare: 0.7, ownCell: true, botDetour: 120 },
@@ -71,6 +82,8 @@ export const RULES: Record<RulesId, Ruleset> = {
     startGap: 200,
     zone: { closes: [25, 35, 45], warning: 4 },
     botKeep: 0.5,
+    // With three lives, staying out of trouble pays off so much that the sniper won a third of all.
+    botKeepOf: { gpt: 220 },
     botPause: { easy: 3.5, normal: 0, hard: 0 },
   },
 };

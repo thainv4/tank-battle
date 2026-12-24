@@ -1,4 +1,11 @@
-import { predictTank, type ControlMode, type Tank, type TankInput, type Wall } from "@tank/core";
+import {
+  damageWall,
+  predictTank,
+  type ControlMode,
+  type Maze,
+  type Tank,
+  type TankInput,
+} from "@tank/core";
 import type { Snapshot, TimedInput } from "@tank/protocol";
 import type { Pose } from "../game/view.ts";
 
@@ -16,7 +23,8 @@ const SNAP = 60;
  */
 export class Predictor {
   private readonly control: ControlMode;
-  private readonly walls: readonly Wall[];
+  /** Of its own: here a wall falls with the newest snapshot, on the screen a moment later. */
+  readonly maze: Maze;
   /** Inputs the server had not confirmed yet, plus the last confirmed one. */
   private sent: TimedInput[] = [];
   private base: { tick: number; from: number; ack: number; tank: Tank } | null = null;
@@ -24,9 +32,9 @@ export class Predictor {
   private now = 0;
 
   /** `before`: the predictor of the previous round; buttons stay held from one to the next. */
-  constructor(control: ControlMode, walls: readonly Wall[], before?: Predictor) {
+  constructor(control: ControlMode, maze: Maze, before?: Predictor) {
     this.control = control;
-    this.walls = walls;
+    this.maze = maze;
     if (before) this.sent = [...before.sent];
   }
 
@@ -37,11 +45,14 @@ export class Predictor {
   /** Take over the server's view of the own tank, `index` in the snapshot. */
   correct(snapshot: Snapshot, index: number, own: Tank): void {
     const truth = snapshot.tanks[index];
+    // With the old walls, so that the way through a new gap is smoothed as well.
+    const before = this.base && this.run(this.now);
+    for (const { edge, left } of snapshot.walls)
+      if (this.maze.bricks[edge] !== left) damageWall(this.maze, edge, left);
     if (!truth || snapshot.phase === "over" || !(truth.alive || truth.ghost)) {
       this.base = null;
       return;
     }
-    const before = this.base && this.run(this.now);
     const ack = snapshot.acks[index] ?? 0;
     this.sent = this.sent.filter((s) => s.seq >= ack);
     const tank = { ...own, ...truth, buffs: { ...truth.buffs } };
@@ -83,7 +94,7 @@ export class Predictor {
       // The server applies one waiting input per tick as well.
       if ((waiting[0]?.tick ?? Infinity) <= i) held = waiting.shift()?.input ?? held;
       last = { x: t.x, y: t.y, a: t.a };
-      if (i > base.from) predictTank(t, held, this.control, this.walls);
+      if (i > base.from) predictTank(t, held, this.control, this.maze.walls);
     }
     if (end <= base.tick) return { x: t.x, y: t.y, a: t.a };
     const part = end - Math.floor(end) || 1;

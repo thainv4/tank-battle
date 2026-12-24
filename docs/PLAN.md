@@ -70,7 +70,7 @@ Port từ prototype, giữ nguyên thông số (CELL 80, lưới 11×7, TR 13, T
 - [x] **2.5 UI.** Menu cài đặt (kiểu điều khiển, chế độ, bản đồ, số bot, độ khó, vật phẩm, thắng trước N),
   HUD (tên vòng, đồng hồ, chip người chơi có ★ thắng · ✕ hạ · hiệu ứng), bảng tin “A 🎯 B”,
   màn tạm dừng, màn kết thúc ván/trận. Lưu cài đặt vào localStorage.
-- [x] **2.6 E2E.** Playwright test: mở menu → bắt đầu “Xem AI đấu” → chờ một ván kết thúc;
+- [x] **2.6 E2E.** Playwright test: mở menu → bắt đầu → chờ một ván kết thúc (chế độ “Xem AI đấu” đã bỏ);
   test “Tự lái” nhấn giữ W 1 giây thì xe đổi vị trí.
 - [ ] **2.7 Deploy tĩnh.** Cloudflare Pages (hoặc IIS nội bộ: `web.config` cho SPA + cache header).
   Đã có `public/_headers` (Cloudflare) và `public/web.config` (IIS); còn thiếu bước đẩy lên và lấy link.
@@ -202,6 +202,18 @@ Số đo trước khi làm (6 bot, kiểu `spin`, 500 ván mỗi bản đồ, se
   Hồn ma không bắn, không chặn đạn. Bật ở phòng mã mời và “2 người”; tắt ở ghép nhanh vì trận đó tính Elo.
   “Tự lái” giữ cách tua nhanh hiện tại.
   *Xong khi:* bản ghi trận có hồn ma chạy lại khớp; server từ chối thả hộp sai luật; chơi được ở 390px.
+- [x] **6.8 Ba mạng.** (vừa, cần 6.4) Trong `arcade`, mỗi xe có 3 mạng mỗi ván (`Ruleset.lives`); `classic` vẫn một phát là
+  nổ. Đạn, mìn, tên lửa trừ 1 mạng, sau đó xe bất tử 1 giây (buff `safe`); rơi khỏi sân hoặc rời trận thì nổ ngay.
+  Chỉ phát kết liễu tính là hạ xe. Hộp “Thêm mạng” (`heart`) cộng 1, tối đa 3; xe đủ mạng không nhặt được. Sinh tồn
+  giữ một phát là nổ, hộp tim cộng mạng của lượt chơi và chỉ người chơi nhặt được. Đại Bàng đứng xa quá thì thắng
+  36%, nên `arcade` cho nó lại gần hơn (`botKeepOf`). `RULES_VERSION` 12, `PROTOCOL_VERSION` 5.
+  Số đo (6 bot, `spin`, 500 ván, seed 1), trước → sau: ván trung bình maze 20,7 → 29,7 giây, mixed 17,9 → 26,8,
+  open 14,7 → 23,2; bot thắng nhiều nhất 26,4% → 27,2%; không ván nào hết giờ.
+- [x] **6.9 Tường phá được.** (vừa, cần 6.1) Trong `arcade`, khoảng 60% tường trong là gạch (`Ruleset.bricks`), vỡ sau 2
+  phát đạn hoặc tên lửa; còn lại là thép. Viền sân luôn là thép; `classic` không có gạch. Bot bắn xuyên gạch khi địch
+  ở gần và chỉ bị gạch che (`breachDist`). Snapshot gửi mọi tường đã trúng đạn, nên mất event vẫn không lệch bản đồ.
+  Số đo (6 bot, `spin`, 300 ván, seed 1): vỡ 3,2 tường/ván ở maze, 2,0 ở mixed, 0,9 ở open; ván trung bình
+  26,9 / 25,1 / 23,1 giây; bot thắng nhiều nhất 26%.
 
 **Mốc 3: ván đấu mới. Mời vài người chơi thử trước khi sang Phase 7.**
 

@@ -22,6 +22,7 @@ function teams(): { s: GameState; a: Tank; b: Tank; x: Tank; y: Tank } {
   Object.assign(b, { x: 300, y: 280, a: 0 });
   Object.assign(x, { x: 500, y: 280, a: 0 });
   Object.assign(y, { x: 700, y: 400, a: 0 });
+  for (const t of s.tanks) t.lives = 1;
   return { s, a, b, x, y };
 }
 function run(s: GameState, steps: number): GameEvent[] {

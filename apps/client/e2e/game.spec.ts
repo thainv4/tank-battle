@@ -15,6 +15,7 @@ interface DebugSession {
 declare global {
   interface Window {
     tankDebug: () => DebugSession | null;
+    shotSeen?: boolean;
   }
 }
 
@@ -43,14 +44,16 @@ test.afterEach(() => {
   expect(errors).toEqual([]);
 });
 
-test("watching bots: a round finishes and the next one starts by itself", async ({ page }) => {
-  await pick(page, "Xem AI đấu");
+test("a round finishes even if nobody drives, and the button starts the next", async ({ page }) => {
+  test.setTimeout(120_000);
+  await expect(page.locator("#opts").getByText("Xem AI đấu")).toHaveCount(0);
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await page.locator("#bSpeed").click();
   await page.locator("#bSpeed").click();
-  await expect(page.locator("#over")).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("#over")).toBeVisible({ timeout: 90_000 });
   await expect(page.locator("#overTitle")).toHaveText(/thắng!|hòa!|Hòa/);
-  await expect(page.locator("#round")).toHaveText("2", { timeout: 8000 });
+  await page.getByRole("button", { name: "Ván tiếp theo" }).click();
+  await expect(page.locator("#round")).toHaveText("2");
 });
 
 test("driving: holding the move control for a second moves the tank", async ({
@@ -84,7 +87,7 @@ test("pause stops the clock and resume continues it", async ({ page }) => {
   await waitForPlay(page);
   await page.keyboard.press("KeyP");
   await expect(page.locator("#pause")).toBeVisible();
-  await expect(page.locator("#pause .version")).toHaveText(`Phiên bản ${manifest.version}`);
+  await expect(page.locator("#pause .version")).toHaveText(`v${manifest.version}`);
   const time = await page.locator("#time").textContent();
   await page.waitForTimeout(400);
   await expect(page.locator("#time")).toHaveText(time ?? "");
@@ -98,10 +101,16 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
   await pick(page, "0");
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await waitForPlay(page);
+  // Looks at every frame: next to a wall, a bullet is gone within a few of them.
+  await page.evaluate(() => {
+    const look = () => {
+      if (window.tankDebug()?.state.bullets.length) window.shotSeen = true;
+      else requestAnimationFrame(look);
+    };
+    look();
+  });
   await page.keyboard.press("KeyF");
-  await expect
-    .poll(() => page.evaluate(() => window.tankDebug()?.state.bullets.length ?? 0))
-    .toBeGreaterThan(0);
+  await page.waitForFunction(() => window.shotSeen);
   await expect(page.locator("#ctrl")).toBeHidden();
 });
 
@@ -124,7 +133,7 @@ test("phones held upright suggest turning them, until told not to", async ({ pag
 });
 
 test("the menu says which version this is", async ({ page }) => {
-  await expect(page.locator("#menu .version")).toHaveText(`Phiên bản ${manifest.version}`);
+  await expect(page.locator("#menu .version")).toHaveText(`v${manifest.version}`);
 });
 
 test("settings survive a reload and nothing scrolls sideways", async ({ page }) => {
@@ -166,6 +175,7 @@ test("survival: lives on screen, and the record is still there after a reload", 
 
 test("a whole round can be played with the thumbs", async ({ page, isMobile }) => {
   test.skip(!isMobile, "needs touch buttons");
+  test.setTimeout(150_000);
   await pick(page, "Tự lái");
   await pick(page, "1");
   await pick(page, "Khó");
@@ -204,8 +214,13 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
   expect(layout.share).toBeGreaterThan(width > height ? 0.64 : 0.93);
   const over = page.locator("#over");
   while (!(await over.isVisible())) {
-    await page.locator("#fire").tap({ timeout: 2000 });
-    await page.locator("#moveBtn").tap({ timeout: 2000 });
+    try {
+      await page.locator("#fire").tap({ timeout: 10_000 });
+      await page.locator("#moveBtn").tap({ timeout: 10_000 });
+    } catch (error) {
+      // The result covers the buttons, maybe in the middle of a tap.
+      if (!(await over.isVisible())) throw error;
+    }
   }
   await expect(page.locator("#overTitle")).not.toBeEmpty();
   await page.getByRole("button", { name: "Ván tiếp theo" }).tap();

@@ -1,6 +1,7 @@
 import {
   BOTS,
   isTeamId,
+  maxLives,
   POWERUPS,
   TEAMS,
   powerup,
@@ -183,7 +184,8 @@ export class Hud {
     const effects = !t.alive
       ? []
       : POWERUPS.filter((p) => (p.kind === "buff" ? t.buffs[p.id] > 0 : t.item?.type === p.id));
-    const signature = [wins, t.kills, t.alive, ...effects.map((p) => p.id)].join("|");
+    const max = maxLives(session.state.config);
+    const signature = [wins, t.kills, t.alive, t.lives, ...effects.map((p) => p.id)].join("|");
     if (signature === chip.signature) return;
     chip.signature = signature;
     chip.node.classList.toggle("dead", !t.alive);
@@ -191,6 +193,16 @@ export class Hud {
       img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]?.pattern), "av"),
       ...(isTeamId(t.side) ? [img(teamPicture(t.side), "tm", vi.teams[t.side])] : []),
       el("span", { class: "nm" }, t.name),
+      ...(max > 1
+        ? [
+            el(
+              "span",
+              { class: "hp", title: vi.livesLeft(t.lives) },
+              "♥".repeat(t.lives),
+              el("i", {}, "♥".repeat(max - t.lives)),
+            ),
+          ]
+        : []),
       el("span", { class: "ef" }, ...effects.map((p) => img(powerupPicture(p.id), "", p.label))),
       // One long round: only the tanks destroyed count, on every screen size.
       ...(session.state.survival

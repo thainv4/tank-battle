@@ -3,4 +3,4 @@
  * inputs lead to (tuning, bots, power-ups, random draws): recorded matches only replay under the
  * version that made them.
  */
-export const RULES_VERSION = 11;
+export const RULES_VERSION = 12;

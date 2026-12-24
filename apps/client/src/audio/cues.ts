@@ -47,6 +47,18 @@ const EFFECTS = {
     tone("triangle", 1870, 930, 0.22, 0.09),
     hiss("highpass", 4000, 2500, 0.08, 0.06),
   ],
+  wallCracked: [hiss("bandpass", 1500, 500, 0.1, 0.3), tone("square", 190, 110, 0.07, 0.07)],
+  wallBroken: [
+    hiss("lowpass", 1800, 220, 0.3, 0.42),
+    tone("triangle", 150, 60, 0.18, 0.2),
+    hiss("bandpass", 900, 400, 0.14, 0.2, 0.09),
+  ],
+  /** A life lost, but not the last. */
+  tankHit: [hiss("lowpass", 1400, 250, 0.16, 0.3), tone("square", 320, 120, 0.16, 0.1)],
+  ownHit: [
+    hiss("lowpass", 1600, 200, 0.22, 0.4),
+    ...tune("sawtooth", [440, 294], 0.09, 0.14, 0.13),
+  ],
   pickupSpawned: [tone("sine", 480, 760, 0.09, 0.09)],
   /** Somebody else took a box. */
   taken: [tone("sine", 600, 850, 0.09, 0.14)],
@@ -83,6 +95,7 @@ const PICKUPS: Record<PowerupId, readonly Voice[]> = {
   reverse: tune("triangle", [988, 740, 988, 740], 0.06, 0.08, 0.12),
   spinner: tune("sine", [659, 784, 988, 784, 988, 1319], 0.045, 0.08, 0.12),
   lock: tune("square", [1047, 1047], 0.09, 0.05, 0.11),
+  heart: tune("sine", [659, 880, 1319], 0.08, 0.24, 0.14),
 };
 
 const HIGHLIGHTS: Record<HighlightKind, readonly Voice[]> = {
@@ -157,10 +170,15 @@ function idsOf(e: SessionEvent, { state, localIds }: Scene): CueId[] {
     }
     case "bulletImpact":
       return ["impact"];
+    case "wallHit":
+      return [e.left > 0 ? "wallCracked" : "wallBroken"];
     case "bulletClash":
       return ["clash"];
     case "mineExploded":
       return ["blast"];
+    case "tankHit":
+      if (localIds.includes(e.tank)) return ["ownHit"];
+      return localIds.includes(e.by) ? ["tankHit", "hit"] : ["tankHit"];
     case "tankKilled": {
       if (localIds.includes(e.tank)) return ["ownDeath"];
       return localIds.includes(e.by) ? ["explosion", "hit"] : ["explosion"];

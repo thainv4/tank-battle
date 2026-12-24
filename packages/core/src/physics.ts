@@ -58,13 +58,13 @@ export function separateTanks(tanks: readonly Tank[]): void {
     }
 }
 
-/** Move a bullet; it dies on the first wall it touches (no bounce). */
+/** Move a bullet; it dies on the first wall it touches (no bounce), which is returned. */
 export function moveBullet(
   b: Bullet,
   dt: number,
   walls: readonly Wall[],
   events: GameEvent[],
-): void {
+): Wall | null {
   b.age += dt;
   b.x += b.vx * dt;
   b.y += b.vy * dt;
@@ -81,8 +81,9 @@ export function moveBullet(
       nx: (inside ? -b.vx : gap.dx) / len,
       ny: (inside ? -b.vy : gap.dy) / len,
     });
-    return;
+    return w;
   }
+  return null;
 }
 
 /** Bullets that touch each other cancel out, unless they left the same gun in the same shot. */

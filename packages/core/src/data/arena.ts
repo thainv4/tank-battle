@@ -23,6 +23,10 @@ export const CENTER = { col: 3, row: 2, cols: 5, rows: 3 } as const;
 /** Chance to knock down each inner wall that the maze generator left standing. */
 export const WALL_REMOVAL: Record<MapStyle, number> = { maze: 0.38, mixed: 0.62, open: 0.86 };
 
+/** Hits that a brick wall takes; `STEEL` marks edges without one. */
+export const BRICK_HITS = 2;
+export const STEEL = -1;
+
 /** Round timing, in seconds. */
 export const ROUND = { timeLimit: 90, endDelay: 1.2 } as const;
 

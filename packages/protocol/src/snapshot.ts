@@ -1,10 +1,13 @@
 import {
   BUFF_IDS,
+  BRICK_HITS,
   buildWalls,
   BULLET,
+  damageWall,
   DT,
   noBuffs,
   POWERUPS,
+  STEEL,
   type Bullet,
   type GameState,
   type MatchEvent,
@@ -33,12 +36,17 @@ export type SnapshotWire = [
   mines: number[][],
   missiles: number[][],
   pickups: number[][],
+  /** Every brick wall that was hit so far: edge * `BRICK_HITS` + hits left. */
+  walls: number[],
   /** What happened since the previous snapshot, with the tick it happened at. */
   events: [tick: number, event: MatchEvent][],
 ];
 
-/** The two edge grids of a maze as strings of 0 and 1, row after row. */
-export type MazeWire = [hw: string, vw: string];
+/**
+ * The two edge grids of a maze as strings of 0 and 1, row after row, and the hits left per edge,
+ * where "-" is steel.
+ */
+export type MazeWire = [hw: string, vw: string, bricks: string];
 
 export interface Snapshot {
   tick: number;
@@ -52,6 +60,7 @@ export interface Snapshot {
     | "y"
     | "a"
     | "alive"
+    | "lives"
     | "ghost"
     | "spin"
     | "moving"
@@ -64,6 +73,7 @@ export interface Snapshot {
   mines: Mine[];
   missiles: Missile[];
   pickups: Pickup[];
+  walls: { edge: number; left: number }[];
   events: [tick: number, event: MatchEvent][];
 }
 
@@ -78,7 +88,7 @@ const GHOST = 8;
 /** Index that belongs to no power-up. */
 const NOTHING = -1;
 /** Numbers at the start of a tank's row, before its effects. */
-const TANK_FIELDS = 8;
+const TANK_FIELDS = 9;
 
 const pos = (v: number) => Math.round(v * POS);
 const ang = (v: number) => Math.round(v * ANGLE);
@@ -111,6 +121,7 @@ export function encodeSnapshot(
       time(t.cooldown),
       t.item ? typeIndex(t.item.type) : NOTHING,
       t.item?.count ?? 0,
+      t.lives,
       // Most tanks have no effect at all, so only the active ones travel: index, time, …
       ...BUFF_IDS.flatMap((id, i) => (time(t.buffs[id]) > 0 ? [i, time(t.buffs[id])] : [])),
     ]),
@@ -131,14 +142,17 @@ export function encodeSnapshot(
       typeIndex(p.type),
       Math.round(p.age * TIME),
     ]),
+    game.maze.bricks.flatMap((left, edge) =>
+      left >= 0 && left < BRICK_HITS ? [edge * BRICK_HITS + left] : [],
+    ),
     events.map(([at, e]) => [at, roundEvent(e)]),
   ];
 }
 
 /** `tankIds`: ids of the round's tanks in order, see `RoundInit`. */
 export function decodeSnapshot(wire: SnapshotWire, tankIds: readonly string[]): Snapshot {
-  const [tick, gameTick, phase, countdown, acks, tanks, bullets, mines, missiles, pickups, events] =
-    wire;
+  const [tick, gameTick, phase, countdown, acks, tanks, bullets, mines, missiles, ...rest] = wire;
+  const [pickups, walls, events] = rest;
   const owner = (i: number) => tankIds[i] ?? "";
   return {
     tick,
@@ -147,7 +161,7 @@ export function decodeSnapshot(wire: SnapshotWire, tankIds: readonly string[]): 
     countdown,
     acks,
     tanks: tanks.map((row) => {
-      const [x, y, a, flags, kills, cooldown, item, count] = numbers(row);
+      const [x, y, a, flags, kills, cooldown, item, count, lives] = numbers(row);
       const def = POWERUPS[item];
       const buffs = noBuffs();
       for (let i = TANK_FIELDS; i + 1 < row.length; i += 2) {
@@ -159,6 +173,7 @@ export function decodeSnapshot(wire: SnapshotWire, tankIds: readonly string[]): 
         y: y / POS,
         a: a / ANGLE,
         alive: (flags & ALIVE) !== 0,
+        lives,
         ghost: (flags & GHOST) !== 0,
         spin: flags & CLOCKWISE ? 1 : -1,
         moving: (flags & MOVING) !== 0,
@@ -195,27 +210,29 @@ export function decodeSnapshot(wire: SnapshotWire, tankIds: readonly string[]): 
       const def = POWERUPS[type];
       return def ? [{ id, x: x / POS, y: y / POS, type: def.id, age: age * DT, taken: false }] : [];
     }),
+    walls: walls.map((n) => ({ edge: Math.floor(n / BRICK_HITS), left: n % BRICK_HITS })),
     events,
   };
 }
 
-type Row = [number, number, number, number, number, number, number, number];
+type Row = [number, number, number, number, number, number, number, number, number];
 /** The row's length is fixed by `encodeSnapshot`; shorter rows are only read up to their end. */
 const numbers = (row: number[]) => row as Row;
 
-export function encodeMaze({ hw, vw }: Maze): MazeWire {
+export function encodeMaze({ hw, vw, bricks }: Maze): MazeWire {
   const bits = (grid: boolean[][]) => grid.map((row) => row.map(Number).join("")).join("");
-  return [bits(hw), bits(vw)];
+  return [bits(hw), bits(vw), bricks.map((n) => (n < 0 ? "-" : String(n))).join("")];
 }
 
-export function decodeMaze([hw, vw]: MazeWire, cols: number): Maze {
+export function decodeMaze([hw, vw, bricks]: MazeWire, cols: number): Maze {
   const grid = (bits: string, width: number) =>
     Array.from({ length: bits.length / width }, (_, r) =>
       Array.from({ length: width }, (_, c) => bits[r * width + c] === "1"),
     );
   const h = grid(hw, cols);
   const v = grid(vw, cols + 1);
-  return { hw: h, vw: v, walls: buildWalls(h, v) };
+  const hits = Array.from(bricks, (n) => (n === "-" ? STEEL : Number(n)));
+  return { hw: h, vw: v, bricks: hits, walls: buildWalls(h, v) };
 }
 
 /** Tenths of a pixel are plenty for sounds and sparks. */
@@ -235,4 +252,6 @@ export function applySnapshot(state: GameState, s: Snapshot): void {
   state.mines = s.mines;
   state.missiles = s.missiles;
   state.pickups = s.pickups;
+  for (const { edge, left } of s.walls)
+    if (state.maze.bricks[edge] !== left) damageWall(state.maze, edge, left);
 }

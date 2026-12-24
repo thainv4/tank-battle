@@ -276,10 +276,13 @@ describe("weapons", () => {
 
 describe("power-ups", () => {
   test.each(POWERUPS)("$id has its effect when picked up", (def) => {
-    const { s, a, b } = duel({ items: true });
+    const { s, a, b } = duel({ rules: "arcade", items: true });
+    s.pickups = [];
+    a.lives = 2;
     s.pickups.push({ id: 99, x: a.x, y: a.y, type: def.id, age: 0, taken: false });
     expect(step(s).some((e) => e.type === "pickupTaken")).toBe(true);
-    if (def.kind === "item") expect(a.item).toEqual({ type: def.id, count: def.count });
+    if (def.kind === "heal") expect(a.lives).toBe(3);
+    else if (def.kind === "item") expect(a.item).toEqual({ type: def.id, count: def.count });
     else {
       const [hit, spared] = def.on === "foes" ? [b, a] : [a, b];
       expect(hit.buffs[def.id]).toBe(def.duration);
@@ -334,7 +337,9 @@ describe("power-ups", () => {
     expect(seen({ rules: "arcade" })).toEqual(POWERUPS.map((p) => p.id).sort());
     const five = ["mine", "missile", "rapid", "shield", "speed"];
     expect(seen({ rules: "classic" })).toEqual(five);
-    expect(seen({ rules: "arcade", control: "free" })).toEqual([...five, "scatter"].sort());
+    expect(seen({ rules: "arcade", control: "free" })).toEqual(
+      [...five, "scatter", "heart"].sort(),
+    );
   });
 
   test("predicting a tank moves it exactly as the game does, whatever is active", () => {
@@ -369,7 +374,7 @@ describe("ghosts", () => {
     s.pickups = [];
     s.spawnTimer = 999;
     const [ghost, a, b] = s.tanks as [Tank, Tank, Tank];
-    Object.assign(ghost, { x: 200, y: 200, a: 0 });
+    Object.assign(ghost, { x: 200, y: 200, a: 0, lives: 1 });
     Object.assign(a, { x: 600, y: 440 });
     Object.assign(b, { x: 680, y: 440 });
     s.mines.push({ id: 900, x: 200, y: 200, owner: "p2", age: 2, dead: false });
@@ -422,8 +427,10 @@ describe("ghosts", () => {
     const dead = (over: Partial<GameConfig>, botsToo = false) => {
       const s = createGame(config({ rules: "arcade", items: true, bots: 1, ...over }), 1);
       for (const t of s.tanks)
-        if (botsToo || t.botId === null)
+        if (botsToo || t.botId === null) {
+          t.lives = 1;
           s.mines.push({ id: ++s.nextId, x: t.x, y: t.y, owner: "p2", age: 2, dead: false });
+        }
       run(s, 1);
       return s.tanks.map((t) => t.ghost);
     };

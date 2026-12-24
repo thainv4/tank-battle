@@ -1,4 +1,4 @@
-import { ARENA, WALL_REMOVAL } from "./data/arena.ts";
+import { ARENA, BRICK_HITS, STEEL, WALL_REMOVAL } from "./data/arena.ts";
 import { clamp, hypot } from "./math.ts";
 import { nextRandom, pickOne, randomInt, type RngHolder } from "./rng.ts";
 import type { MapStyle, Maze, Wall } from "./types.ts";
@@ -7,6 +7,10 @@ const { cols: COLS, rows: ROWS, cell: CELL, wall: WT } = ARENA;
 /** Sampling distance and wall padding for `lineOfSight`. */
 const SIGHT_STEP = 8;
 const SIGHT_PAD = 3;
+
+/** Edges of the grid: first all of `hw`, row after row, then all of `vw`. */
+const H_EDGES = (ROWS + 1) * COLS;
+const EDGES = H_EDGES + ROWS * (COLS + 1);
 
 type Side = "u" | "d" | "l" | "r";
 
@@ -53,7 +57,7 @@ export function generateMaze(rng: RngHolder, style: MapStyle): Maze {
     for (let c = 1; c < COLS; c++)
       if (vw[r]?.[c] && nextRandom(rng) < removal) set(vw, r, c, false);
 
-  return { hw, vw, walls: buildWalls(hw, vw) };
+  return { hw, vw, bricks: Array<number>(EDGES).fill(STEEL), walls: buildWalls(hw, vw) };
 }
 
 /** Wall rectangles of a maze given its two edge grids. */
@@ -68,6 +72,43 @@ export function buildWalls(hw: boolean[][], vw: boolean[][]): Wall[] {
     row.forEach((on, c) => on && at(c, r, WT, CELL + WT));
   });
   return walls;
+}
+
+/** Index in `Maze.bricks` of the edge on which a wall stands. */
+export function edgeOf(w: Wall): number {
+  const c = Math.round((w.x + WT / 2) / CELL);
+  const r = Math.round((w.y + WT / 2) / CELL);
+  return w.w > w.h ? r * COLS + c : H_EDGES + r * (COLS + 1) + c;
+}
+
+function isBorder(w: Wall): boolean {
+  const [c, r] = [Math.round((w.x + WT / 2) / CELL), Math.round((w.y + WT / 2) / CELL)];
+  return w.w > w.h ? r === 0 || r === ROWS : c === 0 || c === COLS;
+}
+
+/** The walls that no shot takes down. */
+export function steelWalls({ walls, bricks }: Maze): Wall[] {
+  return walls.filter((w) => bricks[edgeOf(w)] === STEEL);
+}
+
+/** Turn about `share` of the inner walls into brick. */
+export function layBricks(rng: RngHolder, maze: Maze, share: number): void {
+  if (share <= 0) return; // no draws: the prototype does not know bricks
+  for (const w of maze.walls)
+    if (!isBorder(w) && nextRandom(rng) < share) maze.bricks[edgeOf(w)] = BRICK_HITS;
+}
+
+/** Set the hits left of a brick wall; at 0 it is gone. */
+export function damageWall(maze: Maze, edge: number, left: number): void {
+  maze.bricks[edge] = left;
+  if (left > 0) return;
+  const flat = edge < H_EDGES;
+  const at = flat ? edge : edge - H_EDGES;
+  const width = flat ? COLS : COLS + 1;
+  const row = (flat ? maze.hw : maze.vw)[Math.floor(at / width)];
+  if (!row?.[at % width]) return;
+  row[at % width] = false;
+  maze.walls = buildWalls(maze.hw, maze.vw);
 }
 
 /** Take away the wall between two neighbouring cells. */

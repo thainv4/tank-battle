@@ -1,8 +1,8 @@
 import type { Look } from "@tank/protocol";
 import { paintTrack } from "./art.ts";
-import { ARENA, nextRandom, type Maze } from "@tank/core";
+import { ARENA, BRICK_HITS, edgeOf, nextRandom, STEEL, type Maze, type Wall } from "@tank/core";
 import { SCENERY } from "../theme.ts";
-import { dot, ellipse, lines, OUTLINE, spikes, type Ctx, type Segment } from "./shapes.ts";
+import { box, dot, ellipse, lines, OUTLINE, paint, spikes, type Ctx } from "./shapes.ts";
 
 const { cols, rows, cell, width: W, height: H, wall: WT } = ARENA;
 /** Decal resolution: independent of the screen so that a resize keeps the marks. */
@@ -54,47 +54,76 @@ export function paintFloor(g: Ctx, seed: number): void {
   }
 }
 
-/** Log fences for the inner walls; the border is the picture frame around the canvas. */
+/** Half the thickness of a wall as it is drawn, a little more than what stops a tank. */
+const THICK = 5.5;
+/** Bricks per wall and row. */
+const BRICKS = 5;
+
+/**
+ * Brick and steel for the inner walls; the border is the picture frame around the canvas. Bricks
+ * come first, so that steel posts cover their ends.
+ */
 export function paintWalls(g: Ctx, maze: Maze): void {
-  const logs = maze.walls
+  const inner = maze.walls
     .filter((w) => (w.w > w.h ? w.y > 0 && w.y < H - 10 : w.x > 0 && w.x < W - 10))
-    .map((w): Segment => {
-      const half = WT / 2;
-      return [w.x + half, w.y + half, w.x + w.w - half, w.y + w.h - half];
-    });
-  if (!logs.length) return;
-  lines(g, logs, SCENERY.shadow, 11, 3, 7);
-  lines(g, logs, OUTLINE, 13.5, 0, 1.8);
-  lines(g, logs, SCENERY.logDark, 9, 0, 1.8);
-  lines(g, logs, SCENERY.log, 9, 0, -0.4);
-  for (const [x, y, x2, y2] of logs) {
-    const flat = y === y2;
-    lines(
-      g,
-      [flat ? [x + 12, y - 2.6, x2 - 12, y - 2.6] : [x - 2.3, y + 11, x - 2.3, y2 - 11]],
-      SCENERY.logHi,
-      2.2,
-    );
-    const grain: Segment[] = flat
-      ? [
-          [x + 22, y + 1.4, x + 34, y + 1.4],
-          [x + 46, y + 1.8, x + 54, y + 1.8],
-        ]
-      : [
-          [x + 1.7, y + 22, x + 1.7, y + 34],
-          [x + 1.3, y + 46, x + 1.3, y + 54],
-        ];
-    lines(g, grain, SCENERY.grain, 1.5);
+    .map((w) => ({ w, left: maze.bricks[edgeOf(w)] ?? STEEL }));
+  const along = (w: Wall, paintOne: (length: number) => void) => {
+    g.save();
+    g.translate(w.x + WT / 2, w.y + WT / 2);
+    if (w.h > w.w) g.rotate(Math.PI / 2);
+    paintOne(Math.max(w.w, w.h) - WT);
+    g.restore();
+  };
+  for (const { w } of inner) {
+    const [x, y] = [w.x + WT / 2, w.y + WT / 2];
+    lines(g, [[x, y, x + w.w - WT, y + w.h - WT]], SCENERY.shadow, 11, 3, 7);
   }
-  for (const [x1, y1, x2, y2] of logs)
-    for (const [x, y] of [
-      [x1, y1],
-      [x2, y2],
-    ] as const) {
-      dot(g, x, y, 6.9, SCENERY.logEnd, 2.1);
-      dot(g, x, y, 3.4, null, 1.5, SCENERY.logRing);
-      dot(g, x, y, 1, SCENERY.logRing);
+  for (const { w, left } of inner)
+    if (left !== STEEL)
+      along(w, (length) => {
+        paintBricks(g, length, left < BRICK_HITS);
+      });
+  for (const { w, left } of inner)
+    if (left === STEEL)
+      along(w, (length) => {
+        paintSteel(g, length);
+      });
+}
+
+/** Two rows of bricks along the x axis; `cracked` once hit. */
+function paintBricks(g: Ctx, length: number, cracked: boolean): void {
+  box(g, [-THICK, -THICK, length + THICK * 2, THICK * 2, 2], SCENERY.mortar, 4.4);
+  const size = length / BRICKS;
+  for (const [row, y] of [-THICK + 0.6, 0.6].entries())
+    for (let i = 0; i <= BRICKS; i++) {
+      // Every other row is half a brick further on; a hit has knocked a few out.
+      const from = Math.max(-THICK + 0.6, (i - (row ? 0 : 0.5)) * size + 0.6);
+      const to = Math.min(length + THICK - 0.6, (i + (row ? 1 : 0.5)) * size - 0.6);
+      if (to - from < 2) continue;
+      const gone = cracked && (i * 2 + row) % 5 === 2;
+      const color = gone ? OUTLINE : (i + row) % 2 ? SCENERY.brick : SCENERY.brickDark;
+      box(g, [from, y, to - from, THICK - 1.2, 1], color);
+      if (!gone) lines(g, [[from + 1.5, y + 1, to - 1.5, y + 1]], SCENERY.brickHi, 1);
     }
+  if (!cracked) return;
+  const x = length / 2;
+  g.beginPath();
+  g.moveTo(x - 3, -THICK);
+  for (const [dx, y] of [
+    [3, -1.5],
+    [-2, 1.5],
+    [2, THICK],
+  ] as const)
+    g.lineTo(x + dx, y);
+  paint(g, null, 2.4);
+}
+
+/** A riveted steel beam along the x axis. */
+function paintSteel(g: Ctx, length: number): void {
+  box(g, [-THICK, -THICK, length + THICK * 2, THICK * 2, 3], SCENERY.steelDark, 4.4);
+  box(g, [-THICK, -THICK, length + THICK * 2, THICK * 1.5, 3], SCENERY.steel);
+  lines(g, [[0, -THICK + 2, length, -THICK + 2]], SCENERY.steelHi, 1.8);
+  for (let i = 0; i <= 4; i++) dot(g, (length * i) / 4, 0.8, 1.7, SCENERY.steelHi, 1.2);
 }
 
 /** Marks that stay on the ground for the whole round: tracks and scorches. */

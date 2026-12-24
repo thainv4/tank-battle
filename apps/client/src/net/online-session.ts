@@ -156,7 +156,11 @@ export class OnlineSession implements GameView {
       init,
       state,
       me: init.tanks.findIndex((t) => t.id === this.me),
-      predictor: new Predictor(init.control, maze.walls, this.rounds.at(-1)?.predictor),
+      predictor: new Predictor(
+        init.control,
+        decodeMaze(init.maze, ARENA.cols),
+        this.rounds.at(-1)?.predictor,
+      ),
       snapshots: [],
       events: [],
     };
@@ -293,7 +297,7 @@ export class OnlineSession implements GameView {
       if (o.owner !== this.me) return [];
       this.previous.delete(poseKey.bullet(o.id));
       const to = { ...o, x: o.x + o.vx * lead, y: o.y + o.vy * lead, age: o.age + lead };
-      return to.age < BULLET.maxAge && lineOfSight(round.state.maze.walls, o, to) ? [to] : [];
+      return to.age < BULLET.maxAge && lineOfSight(round.predictor.maze.walls, o, to) ? [to] : [];
     });
     round.state.bullets = [...round.state.bullets.filter((o) => o.owner !== this.me), ...mine];
   }
@@ -307,6 +311,7 @@ function blankTank(t: RoundInit["tanks"][number]): Tank {
       y: 0,
       a: 0,
       alive: false,
+      lives: 0,
       ghost: false,
       cooldown: 0,
       kills: 0,

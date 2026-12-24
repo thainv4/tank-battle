@@ -12,7 +12,7 @@ import { vi } from "./i18n/vi.ts";
 import { PLAYERS } from "./theme.ts";
 import type { Option, Value } from "./ui/options.ts";
 
-export type Mode = "watch" | "solo" | "duo";
+export type Mode = "solo" | "duo";
 export interface Settings {
   format: GameMode;
   control: ControlMode;
@@ -33,7 +33,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   format: "ffa",
   control: "spin",
-  mode: "watch",
+  mode: "solo",
   map: "mixed",
   bots: 6,
   difficulty: "normal",
@@ -150,15 +150,12 @@ export function saveSettings(s: Settings): void {
 }
 
 const HUMANS: Record<Mode, HumanSpec[]> = {
-  watch: [],
   solo: [{ id: "p1", name: vi.you, color: PLAYERS.p1 }],
   duo: [
     { id: "p1", name: vi.player(1), color: PLAYERS.p1 },
     { id: "p2", name: vi.player(2), color: PLAYERS.p2 },
   ],
 };
-/** Watching needs at least two bots to have a fight. */
-const MIN_WATCH_BOTS = 2;
 
 /** Translate menu settings into a core game config. */
 export function toGameConfig(chosen: Settings): GameConfig {
@@ -172,11 +169,7 @@ export function toGameConfig(chosen: Settings): GameConfig {
     map: s.map,
     difficulty: s.difficulty,
     items: s.items,
-    bots: teams
-      ? TEAMS.length * TEAM_SIZE - people.length
-      : s.mode === "watch"
-        ? Math.max(MIN_WATCH_BOTS, s.bots)
-        : s.bots,
+    bots: teams ? TEAMS.length * TEAM_SIZE - people.length : s.bots,
     // Two people at one device are on the same side.
     humans: teams ? people.map((h) => ({ ...h, side: TEAMS[0] })) : people,
     ghosts: s.mode === "duo",

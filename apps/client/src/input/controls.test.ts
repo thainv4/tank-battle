@@ -39,7 +39,3 @@ test("free: keys give a heading; a gentle stick push turns without driving", () 
   c.stick.x = 1;
   expect(c.read("solo", "free").p1).toMatchObject({ move: true, angle: 0 });
 });
-
-test("watch mode controls nobody", () => {
-  expect(new Controls().read("watch", "spin")).toEqual({});
-});

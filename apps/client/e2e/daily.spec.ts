@@ -4,7 +4,7 @@ import { DAILY } from "@tank/protocol";
 test("the daily challenge is played, checked by the service, and leads to the board", async ({
   page,
 }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   let sent = 0;
   let answer = () => {};
   const held = new Promise<void>((done) => (answer = done));
@@ -21,7 +21,7 @@ test("the daily challenge is played, checked by the service, and leads to the bo
   await page.locator("#bSpeed").click();
   for (let round = 1; round <= DAILY.rounds; round++) {
     await expect(page.locator("#round")).toHaveText(`${round}/${DAILY.rounds}`);
-    await expect(page.locator("#over")).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator("#over")).toBeVisible({ timeout: 90_000 });
     if (round < DAILY.rounds) await page.locator("#bNext").click();
   }
   // Nothing to press while the run is on its way: sending it twice would cost two attempts.

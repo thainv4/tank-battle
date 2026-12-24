@@ -89,6 +89,8 @@ export interface Tank {
   y: number;
   a: number;
   alive: boolean;
+  /** Hits left, this one included; 0 once destroyed. Not the lives of a run, see `SurvivalState`. */
+  lives: number;
   /** Destroyed, but still flying around; see `GameConfig.ghosts`. */
   ghost: boolean;
   /** Seconds until the next shot, or a ghost's next box, is allowed (keeps counting below 0). */
@@ -148,6 +150,11 @@ export interface Wall {
   h: number;
 }
 export interface Maze {
+  /**
+   * Hits left per edge, see `edgeOf`: 0 = this brick wall is gone, `STEEL` = no brick wall was ever
+   * here, so whatever stands holds for good.
+   */
+  bricks: number[];
   /** hw[r][c]: wall on the top edge of cell (c, r); r runs 0..rows. */
   hw: boolean[][];
   /** vw[r][c]: wall on the left edge of cell (c, r); c runs 0..cols. */
@@ -201,6 +208,8 @@ export type RoundOutcome = "win" | "draw" | "timeout" | "fallen";
 export type GameEvent =
   | { type: "shoot"; tank: string; x: number; y: number }
   | { type: "bulletImpact"; x: number; y: number; nx: number; ny: number }
+  /** A brick wall was hit; at 0 `left` it is gone. The point is its middle. */
+  | { type: "wallHit"; left: number; x: number; y: number }
   | { type: "bulletClash"; x: number; y: number }
   | { type: "minePlaced"; tank: string; x: number; y: number }
   | { type: "mineExploded"; x: number; y: number }
@@ -208,6 +217,16 @@ export type GameEvent =
   | { type: "gunLocked"; tank: string; x: number; y: number }
   | { type: "missileExploded"; x: number; y: number }
   | { type: "shieldBlocked"; tank: string; x: number; y: number }
+  /** A tank lost a life and goes on with `lives` more. */
+  | {
+      type: "tankHit";
+      tank: string;
+      by: string;
+      cause: KillCause;
+      lives: number;
+      x: number;
+      y: number;
+    }
   | {
       type: "tankKilled";
       tank: string;

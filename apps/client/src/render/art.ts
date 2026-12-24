@@ -238,6 +238,11 @@ const SYMBOLS: Record<PowerupId, (g: Ctx) => void> = {
     dot(g, 0, 0, 4.4, null, 1.8, ART.white);
     stroke(g, "M0 -7.2V-3.2M0 7.2V3.2M-7.2 0H-3.2M7.2 0H3.2");
   },
+  heart: (g) => {
+    traceHeart(g, 6.4);
+    g.fillStyle = ART.white;
+    g.fill();
+  },
 };
 
 /** The mark of a side: a triangle or a square, readable without its colour. */

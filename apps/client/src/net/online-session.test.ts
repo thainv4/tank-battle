@@ -1,4 +1,7 @@
 import {
+  buildWalls,
+  damageWall,
+  edgeOf,
   createMatch,
   nextRandom,
   nextRound,
@@ -202,6 +205,33 @@ test.each([
   },
 );
 
+test.each([0, 9])("driving on through a wall that falls is smooth (speed buff: %i s)", (speed) => {
+  const w = new World(50, { control: "free", items: false });
+  const { game } = w.match;
+  const { maze } = game;
+  for (const grid of [maze.hw, maze.vw]) for (const row of grid) row.fill(false);
+  (maze.vw[3] as boolean[])[3] = true;
+  maze.walls = buildWalls(maze.hw, maze.vw);
+  const [edge = 0] = maze.walls.map(edgeOf);
+  maze.bricks[edge] = 1;
+  const [me, other] = game.tanks;
+  if (!me || !other) throw new Error("two tanks expected");
+  Object.assign(me, { x: 200, y: 280, a: 0 });
+  Object.assign(other, { x: 700, y: 440 });
+  const go = () => ({ ...IDLE, move: true, angle: 0 });
+  w.run(4, go);
+  me.buffs.speed = speed;
+  w.run(0.5, go);
+  expect(me.x).toBeLessThan(240);
+  damageWall(maze, edge, 0);
+  w.shown.length = 0;
+  w.run(1, go);
+  expect(me.x).toBeGreaterThan(300);
+  const steps = w.shown.slice(1).map((s, i) => s.x - (w.shown[i]?.x ?? 0));
+  expect(Math.max(...steps)).toBeLessThan(8);
+  expect(Math.max(...w.shown.map((s) => Math.abs(s.y - 280)))).toBeLessThan(1);
+});
+
 test("after a reload the buttons work at once", () => {
   const w = new World(40);
   w.run(8, masher("spin"));
@@ -237,6 +267,7 @@ test("a ghost is shown where the server has it, and its box arrives", () => {
   w.run(4, () => IDLE);
   const real = w.match.game.tanks[0];
   if (!real) throw new Error("no tank");
+  real.lives = 1;
   w.match.game.mines.push({ id: 999, x: real.x, y: real.y, owner: "p2", age: 2, dead: false });
   for (const t of w.match.game.tanks) t.buffs.shield = t === real ? 0 : 99;
   w.run(0.5, () => IDLE);

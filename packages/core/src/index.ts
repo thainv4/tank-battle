@@ -1,5 +1,5 @@
 export * from "./types.ts";
-export { ARENA, COUNTDOWN, DT, ROUND } from "./data/arena.ts";
+export { ARENA, BRICK_HITS, COUNTDOWN, DT, ROUND, STEEL } from "./data/arena.ts";
 export { BOTS, type BotDef, type Personality } from "./data/bots.ts";
 export {
   BUFF_IDS,
@@ -15,11 +15,12 @@ export {
 } from "./data/powerups.ts";
 export { areFoes, isSpared, isTeamId, livingSides, TEAMS, type TeamId } from "./sides.ts";
 export { BULLET, GHOST, MINE, MISSILE, TANK } from "./data/tank.ts";
+export { maxLives } from "./lives.ts";
 export { angleDiff, clamp } from "./math.ts";
 export { PLAYER_COLORS } from "./data/players.ts";
 export { RULES, type RulesId, type Ruleset, type ZoneRules } from "./data/rules.ts";
 export { RULES_VERSION } from "./data/version.ts";
-export { buildWalls, lineOfSight } from "./maze.ts";
+export { buildWalls, damageWall, edgeOf, lineOfSight } from "./maze.ts";
 export {
   createMatch,
   dropPlayer,

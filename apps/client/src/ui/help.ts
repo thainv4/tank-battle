@@ -23,24 +23,20 @@ export function keyHints({ mode, control }: ModeAndControl, online = false): HTM
       hint(fire, k.fire),
       hint(item, k.item),
     ]);
-  if (mode === "solo")
-    return [
-      [
-        hint(free ? "WASD" : "W", free ? k.drive : k.goStraight),
-        hint("Space", k.fire),
-        hint("G", k.item),
-        ...(online ? [] : [hint("P", k.pause)]),
-      ],
-    ];
-  return [[hint("P", k.pause), el("span", {}, k.fastForward)]];
+  return [
+    [
+      hint(free ? "WASD" : "W", free ? k.drive : k.goStraight),
+      hint("Space", k.fire),
+      hint("G", k.item),
+      ...(online ? [] : [hint("P", k.pause)]),
+    ],
+  ];
 }
 
 /** One-line tip under the board on phones. */
 export function tipFor({ mode, control }: ModeAndControl): string {
-  const free = control === "free";
   if (mode === "duo") return vi.tip.duo;
-  if (mode === "solo") return free ? vi.tip.soloFree : vi.tip.soloSpin;
-  return free ? vi.tip.watchFree : vi.tip.watchSpin;
+  return control === "free" ? vi.tip.soloFree : vi.tip.soloSpin;
 }
 
 /** Contents of the "how to play" panel. */

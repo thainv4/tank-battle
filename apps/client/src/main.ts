@@ -18,7 +18,7 @@ import { OnlineSession } from "./net/online-session.ts";
 import { Renderer } from "./render/renderer.ts";
 import { DEFAULTS, effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
 import { isCalm, setMotion } from "./motion.ts";
-import { isDialogOpen } from "./ui/dialog.ts";
+import { isDialogOpen, setUpDialog } from "./ui/dialog.ts";
 import { byId } from "./ui/dom.ts";
 import { Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
@@ -46,6 +46,7 @@ const sound = new Sound(settings);
 const renderer = new Renderer(byId("cv") as HTMLCanvasElement);
 const hud = new Hud();
 const menu = new Menu(settings, changeSettings, startMatch);
+const helpDialog = setUpDialog("help");
 const settingsDialog = new SettingsDialog(settings, changeSettings);
 showSettings();
 for (const node of document.querySelectorAll(".version"))
@@ -199,6 +200,9 @@ click("bSpeed", () => {
 });
 click("bSnd", () => {
   changeSettings({ ...settings, sound: !settings.sound });
+});
+click("bHelp", () => {
+  helpDialog.showModal();
 });
 for (const id of ["bSettings", "bSettings2", "bGear"]) click(id, openSettings);
 // A focused toolbar button would swallow Space and Enter, which are fire keys.

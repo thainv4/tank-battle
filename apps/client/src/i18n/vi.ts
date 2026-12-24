@@ -35,7 +35,7 @@ export const vi = {
   settings: {
     format: "Thể thức",
     control: "Kiểu điều khiển",
-    mode: "Chế độ",
+    mode: "Số người chơi",
     map: "Bản đồ",
     bots: "Số xe AI",
     difficulty: "Độ khó AI",
@@ -63,15 +63,20 @@ export const vi = {
     spinrev: "Xoay, đổi chiều mỗi lần đi",
     free: "Lái tự do",
   },
-  mode: { solo: "Tự lái", duo: "2 người" },
+  mode: { solo: "1 người", duo: "2 người" },
+  /** The line in the menu that sums up the settings. */
+  summary: {
+    bots: (n: number) => (n ? `${n} xe AI` : "Không có xe AI"),
+    difficulty: (name: string) => `AI ${name.toLowerCase()}`,
+    noItems: "Không vật phẩm",
+    target: (n: number) => `Thắng trước ${n} ván`,
+  },
   map: { maze: "Mê cung", mixed: "Cân bằng", open: "Thoáng" },
   difficulty: { easy: "Dễ", normal: "Vừa", hard: "Khó" },
   on: "Bật",
   off: "Tắt",
   endless: "Vô hạn",
   rounds: (n: number) => `${n} ván`,
-
-  howTo: "Cách chơi",
   how: {
     spin: "Xe luôn tự xoay tròn. Giữ nút Đi để chạy thẳng, thả ra xe lại xoay. Canh lúc nòng chỉ vào địch rồi bắn!",
     spinrev:

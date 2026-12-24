@@ -95,6 +95,53 @@ test("pause stops the clock and resume continues it", async ({ page }) => {
   await expect(page.locator("#time")).not.toHaveText(time ?? "");
 });
 
+test("settings open from the pause screen, and Escape closes nothing but them", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  await page.keyboard.press("KeyP");
+  await page.locator("#bSettings2").click();
+  const dialog = page.locator("#settings");
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("group", { name: "Chuyển động" })
+    .getByRole("button", { name: "Ít" })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-calm");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#pause")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#pause")).toBeHidden();
+});
+
+test("large buttons on the other side do not cover the arena", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "needs touch buttons");
+  const set = (group: string, name: string) =>
+    page.getByRole("group", { name: group }).getByRole("button", { name }).click();
+  await page.locator("#bSettings").click();
+  await set("Cỡ nút bấm", "To");
+  await set("Nút Đi ở bên", "Phải");
+  await page.getByRole("button", { name: "Xong" }).click();
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  const layout = await page.evaluate(() => {
+    const rect = (id: string) =>
+      document.getElementById(id)?.getBoundingClientRect() ?? new DOMRect();
+    const [cv, move, fire] = [rect("cv"), rect("moveBtn"), rect("fire")];
+    const covers = (r: DOMRect) =>
+      r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top;
+    const d = document.documentElement;
+    return {
+      covered: covers(move) || covers(fire),
+      swapped: move.left > fire.right,
+      scroll: [d.scrollWidth - d.clientWidth, d.scrollHeight - d.clientHeight],
+    };
+  });
+  expect(layout).toEqual({ covered: false, swapped: true, scroll: [0, 0] });
+});
+
 test("two players drive independently from one keyboard", async ({ page, isMobile }) => {
   test.skip(isMobile, "needs a keyboard");
   await pick(page, "2 người");

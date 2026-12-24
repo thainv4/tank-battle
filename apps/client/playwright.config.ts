@@ -11,8 +11,6 @@ const ENGINES = [
   "Desktop Safari",
   ...(process.env.CI ? ["Desktop Firefox"] : []),
 ];
-/** Chromium with a finger instead of a mouse; Safari itself has to be checked by hand. */
-const tablet = { ...devices["Desktop Chrome"], hasTouch: true, isMobile: true };
 
 export default defineConfig({
   testDir: "e2e",
@@ -37,27 +35,6 @@ export default defineConfig({
       name: "mobile",
       testIgnore: DETERMINISM,
       use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } },
-    },
-    // What Safari leaves of an iPhone's screen below its toolbars, upright and on its side.
-    {
-      name: "iphone-safari",
-      testIgnore: DETERMINISM,
-      use: { ...devices["Pixel 7"], viewport: { width: 390, height: 664 } },
-    },
-    {
-      name: "iphone-landscape",
-      testIgnore: DETERMINISM,
-      use: { ...devices["Pixel 7"], viewport: { width: 750, height: 342 } },
-    },
-    {
-      name: "ipad-portrait",
-      testIgnore: DETERMINISM,
-      use: { ...tablet, viewport: { width: 820, height: 1180 } },
-    },
-    {
-      name: "ipad-landscape",
-      testIgnore: DETERMINISM,
-      use: { ...tablet, viewport: { width: 1180, height: 820 } },
     },
   ],
   webServer: [

@@ -267,6 +267,21 @@ Số đo trước khi làm (6 bot, kiểu `spin`, 500 ván mỗi bản đồ, se
 
 **Mốc 5: chơi xong có thứ để giữ và quay lại.**
 
+## Phase 9 — Giao diện dễ dùng hơn
+
+Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Không làm màn tập lái (đã cân nhắc và bỏ).
+
+- [x] **9.1 Màn Cài đặt riêng.** Âm lượng, rung, chuyển động, cỡ và bên của nút bấm nằm trong một hộp thoại, mở từ menu,
+  màn tạm dừng, và trong trận online. `settings.ts` tách `MATCH_OPTIONS` (luật chơi) và `DEVICE_OPTIONS` (thiết bị).
+  `motion.ts` là nơi duy nhất quyết định có giảm chuyển động hay không.
+- [ ] **9.2 Menu gọn.** Xe lớn đổi mẫu bằng ‹ ›, bốn thẻ thể thức, phần còn lại trong “Tuỳ chỉnh”, “Cách chơi” mở bằng nút.
+  *Xong khi:* nút “Bắt đầu” thấy ngay, không cần cuộn, trên mọi cấu hình E2E.
+- [ ] **9.3 Dễ đọc trong trận.** Bảng tên tự tránh nhau; tim và hiệu ứng của mình hiện lớn, có vòng đếm ngược.
+- [ ] **9.4 Phản hồi khi trúng đạn.** Viền sân chớp đỏ, điện thoại rung.
+- [ ] **9.5 Giải thích vật phẩm** ở lần gặp đầu tiên.
+- [ ] **9.6 Bỏ qua** phần còn lại của ván khi đã bị hạ (chơi offline).
+- [ ] **9.7 Màn kết thúc ván.** Bảng xếp hạng ván, danh hiệu, tiến độ thành tích sau trận online.
+
 ---
 
 ## Cách giao việc cho Claude Code

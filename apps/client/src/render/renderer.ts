@@ -23,6 +23,7 @@ import type { Highlight } from "../game/highlights.ts";
 import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
 import { poseKey, type GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
+import { isCalm } from "../motion.ts";
 import { ART, COUNTDOWN, SCENERY, TEAM_COLORS } from "../theme.ts";
 import type { Look } from "@tank/protocol";
 import { paintFlag, paintPowerup, paintTeam, traceHeart } from "./art.ts";
@@ -98,7 +99,6 @@ export class Renderer {
   private readonly decals = new Decals();
   private readonly effects = new Effects(this.decals);
   private readonly visuals = new Map<string, TankVisual>();
-  private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private session: GameView | null = null;
   private scale = 1;
   private cssScale = 1;
@@ -138,8 +138,7 @@ export class Renderer {
 
   highlight(h: Highlight): void {
     this.effects.highlight(h);
-    if (h.kind === "finalKill" && !this.reducedMotion.matches)
-      this.focus = { x: h.x, y: h.y, left: ZOOM.time };
+    if (h.kind === "finalKill" && !isCalm()) this.focus = { x: h.x, y: h.y, left: ZOOM.time };
   }
 
   /** Advance animations by real time; frozen while paused. */
@@ -174,7 +173,7 @@ export class Renderer {
     const { g, session, scale, effects } = this;
     if (!session) return;
     const { state } = session;
-    const shake = this.reducedMotion.matches ? 0 : effects.shake * scale;
+    const shake = isCalm() ? 0 : effects.shake * scale;
     const jitter = () => (Math.random() - 0.5) * shake;
 
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -354,7 +353,7 @@ export class Renderer {
       g.save();
       // Near the top the cloth would leave the picture.
       g.translate(clamp(x, 4, W - 30), Math.max(38, y));
-      paintFlag(g, side, this.reducedMotion.matches ? 0 : Math.sin(this.clock * 5) * 2);
+      paintFlag(g, side, isCalm() ? 0 : Math.sin(this.clock * 5) * 2);
       g.restore();
     }
   }
@@ -488,7 +487,7 @@ export class Renderer {
     const k = this.effects.labelScale;
     const several = (this.session?.localIds.length ?? 0) > 1;
     const text = several ? t.name : vi.youHere;
-    const hop = this.reducedMotion.matches ? 0 : Math.abs(Math.sin(this.clock * 6)) * 9;
+    const hop = isCalm() ? 0 : Math.abs(Math.sin(this.clock * 6)) * 9;
     const size = 30 * k;
     const tip = 31 + hop;
     const far = tip + 20 * k + size * 0.62;

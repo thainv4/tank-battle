@@ -95,7 +95,7 @@ test("two friends on one side play a whole match against two bots", async ({ pag
 });
 
 test("two friends on one side play capture the flag to the end", async ({ page, browser }) => {
-  test.setTimeout(300_000); // the longest round takes three minutes, and a tie another one
+  test.setTimeout(480_000); // a round takes up to three minutes, twice that on a busy machine
   await openOnline(page, "Thái");
   const form = page.locator("#roomOpts");
   await form.getByRole("button", { name: "Cướp cờ 2v2" }).click();
@@ -110,15 +110,25 @@ test("two friends on one side play capture the flag to the end", async ({ page, 
   await other.getByLabel("Tên của bạn").fill("Lan");
   await other.getByRole("button", { name: "Vào phòng" }).click();
   await other.getByRole("button", { name: "Sang đội này" }).click();
-  await expect(page.getByRole("button", { name: "Sang đội này" })).toHaveCount(1);
+  // The host sees one such button before and after the move: only the list tells when it is done.
+  await expect(page.locator("#players li")).toHaveText([
+    "Đội Tam Giác",
+    /Thái/,
+    /Lan/,
+    /Đội Vuông/,
+    "Máy",
+    "Máy",
+  ]);
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   for (const p of [page, other]) {
     await expect(p.locator(".chip")).toHaveCount(4);
     await expect(p.locator("#round")).toHaveText("0–0");
   }
-  // Nobody defends the flag of these two, so the bots get theirs.
+  // Nobody defends the flag of these two, so the bots nearly always win; a tie is a result, too.
   for (const p of [page, other]) {
-    await expect(p.locator("#overTitle")).toHaveText(/^Đội .+ thắng!$/, { timeout: 200_000 });
+    await expect(p.locator("#overTitle")).toHaveText(/^(Đội .+ thắng!|Hết giờ, hòa!)$/, {
+      timeout: 400_000,
+    });
     await expect(p.locator("#overSub")).toContainText("Tỉ số");
   }
   await other.context().close();

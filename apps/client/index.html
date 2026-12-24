@@ -79,6 +79,7 @@
           <button class="go" id="bStart"><span class="ol">Bắt đầu</span></button>
           <button class="go alt" id="bOnline"><span class="ol">Chơi online</span></button>
           <button class="btn wide" id="bDaily">Thử thách hôm nay</button>
+          <button class="btn alt wide" id="bSettings">Cài đặt</button>
         </div>
         <div class="panel help" id="helpMob"></div>
         <p class="version"></p>
@@ -218,6 +219,7 @@
               ×1
             </button>
             <button class="ib" id="bSnd" title="Âm thanh" aria-label="Âm thanh"></button>
+            <button class="ib" id="bGear" title="Cài đặt" aria-label="Cài đặt" hidden></button>
             <button class="ib" id="bBack" title="Về menu" aria-label="Về menu"></button>
           </div>
         </div>
@@ -250,6 +252,7 @@
               <p>Xe đang nghỉ, bạn cũng nghỉ chút nhé.</p>
               <div class="btns">
                 <button class="btn" id="bResume">Tiếp tục</button
+                ><button class="btn alt" id="bSettings2">Cài đặt</button
                 ><button class="btn alt" id="bMenu2">Về menu</button>
               </div>
               <p class="version"></p>
@@ -273,6 +276,15 @@
         </div>
       </section>
     </div>
+    <dialog class="dlg" id="settings" aria-labelledby="settingsTitle">
+      <div class="panel">
+        <div class="head">
+          <h2 id="settingsTitle">Cài đặt</h2>
+          <button class="btn" data-close>Xong</button>
+        </div>
+        <div id="deviceOpts"></div>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

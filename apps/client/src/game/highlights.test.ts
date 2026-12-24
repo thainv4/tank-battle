@@ -90,3 +90,11 @@ test("a bullet that passes close by is a near miss, once, and only for the peopl
   expect(pass(120, "a")).toEqual([]);
   expect(pass(120)).toEqual(["nearMiss"]);
 });
+
+test("a highlight belongs to whoever did it", () => {
+  kill("b", "c");
+  const [, , , d] = s.tanks;
+  const e = { type: "tankKilled", tank: "d", by: "b", cause: "bullet", x: 0, y: 0 } as const;
+  if (d) d.alive = false;
+  expect(h.watch([e], s, ["a"])).toMatchObject([{ kind: "double", by: "b" }]);
+});

@@ -14,6 +14,8 @@ import {
   type Tank,
 } from "@tank/core";
 import type { SessionEvent } from "../game/session.ts";
+import type { Highlight } from "../game/highlights.ts";
+import { Feats, standingsOf } from "../game/standings.ts";
 import type { GameView } from "../game/view.ts";
 import { formatTime, summarize } from "../game/summary.ts";
 import { isBetter, loadBest, noteRun, runOf, type Run } from "../game/survival-record.ts";
@@ -55,6 +57,7 @@ export class Hud {
   private readonly wide = matchMedia(DESKTOP);
   private readonly tall = matchMedia(TALL);
   private readonly vitals = new Vitals();
+  private readonly feats = new Feats();
   private heldSignature = "";
   /** Captures on display. */
   private score = "";
@@ -138,9 +141,10 @@ export class Hud {
         const { ctf, tanks } = session.state;
         if (!ctf && session.humansDown && tanks.some((t) => t.alive)) this.showNote(session);
       } else if (e.type === "tankArrived" && !session.humansDown) byId("note").hidden = true;
-      else if (e.type === "roundOver") this.showResult(session, e.outcome);
+      else if (e.type === "roundOver") this.showResult(session, e.outcome, e.winner);
       // Decided without a round result, because nobody was left to play against.
-      else if (e.type === "matchOver" && byId("over").hidden) this.showResult(session, "win");
+      else if (e.type === "matchOver" && byId("over").hidden)
+        this.showResult(session, "win", e.winner);
     }
   }
 
@@ -222,6 +226,7 @@ export class Hud {
     byId("feed").replaceChildren();
     byId("lesson").hidden = true;
     this.vitals.reset();
+    this.feats.clear();
     // By then everybody knows.
     byId("hint").hidden = session.match.round > 1;
     byId("note").hidden = true;
@@ -408,7 +413,38 @@ export class Hud {
     }, FEED_TIME);
   }
 
-  private showResult(session: GameView, outcome: Parameters<typeof summarize>[2]): void {
+  /** Somebody did something that may earn them a word at the end of the round. */
+  addFeat(feat: Highlight): void {
+    this.feats.add(feat);
+  }
+
+  /** Everybody in the round; `survival` has just the one player, and the title says it all. */
+  private showStandings(session: GameView, winner: string | null): void {
+    const { state, match, looks, localIds } = session;
+    const rows = state.survival ? [] : standingsOf(state, match.wins, winner, this.feats);
+    byId("overRows").hidden = !rows.length;
+    byId("overRows").replaceChildren(
+      ...rows.map((r) =>
+        el(
+          "li",
+          { class: localIds.includes(r.id) ? "me" : "" },
+          img(tankPicture(r.color, !r.alive, 4, looks[r.id]), "av"),
+          ...(isTeamId(r.side) ? [img(teamPicture(r.side), "tm", vi.teams[r.side])] : []),
+          el("span", { class: "nm" }, r.name),
+          ...(r.award ? [el("span", { class: "tag" }, vi.awards[r.award])] : []),
+          // One long round decides with flags: there are no others to have won.
+          ...(state.ctf ? [] : count(starPicture(), vi.roundWins, r.wins)),
+          ...count(boomPicture(), vi.kills, r.kills),
+        ),
+      ),
+    );
+  }
+
+  private showResult(
+    session: GameView,
+    outcome: Parameters<typeof summarize>[2],
+    winningSide: string | null,
+  ): void {
     const { title, detail, color } = summarize(
       session.state,
       session.match,
@@ -421,6 +457,7 @@ export class Hud {
     byId("overPic").replaceChildren(
       img(color ? tankPicture(color, false, 8, session.looks[winner?.id ?? ""]) : boomPicture()),
     );
+    this.showStandings(session, winningSide);
     byId("overTitle").textContent = title;
     // Online nobody has to press anything; say so instead of showing buttons.
     const next = champion ? vi.online.toLobby : vi.online.nextRound;
@@ -447,6 +484,11 @@ export class Hud {
     else byId("cv").after(byId("feed"));
   }
 }
+
+const count = (picture: string, title: string, n: number) => [
+  img(picture, "st", title),
+  el("b", { title }, String(n)),
+];
 
 /** The rim of the arena lights up red: the player was hit. */
 function flashHurt(): void {

@@ -1,4 +1,5 @@
 import type { AchievementId, Look, LookSlot } from "@tank/protocol";
+import type { Award } from "../game/standings.ts";
 import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
 
 /** Every piece of player-facing text. */
@@ -145,6 +146,14 @@ export const vi = {
     longShot: "Bắn xa!",
     nearMiss: "Suýt trúng!",
   },
+  /** For something special in a round. */
+  awards: {
+    ace: "Xạ thủ",
+    double: "Hạ đôi",
+    revenge: "Trả thù",
+    longShot: "Bắn xa",
+    tough: "Lì đòn",
+  } satisfies Record<Award, string>,
   over: {
     win: (name: string) => `${name} thắng!`,
     champion: (name: string) => `${name} vô địch!`,

@@ -1059,6 +1059,66 @@ html[data-screen="game"] {
   height: 100%;
   display: block;
 }
+.verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.result {
+  width: 100%;
+  max-height: 100%;
+}
+.result:has(.rows:not([hidden])) .pic {
+  height: clamp(44px, 9vh, 70px);
+}
+/* Everybody in the round, the best first. */
+.rows {
+  width: 100%;
+  min-height: 0;
+  margin: 0 0 6px;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px 0 4px;
+  border-radius: 9px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.rows .me {
+  background: var(--me);
+}
+.rows .av {
+  width: 38px;
+  margin: -2px 0;
+}
+.rows .tm {
+  width: 17px;
+}
+.rows .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rows .tag {
+  background: var(--sun);
+}
+.rows .st {
+  width: 17px;
+}
+.rows b {
+  min-width: 16px;
+  font-weight: 800;
+}
 .btns {
   display: flex;
   gap: 10px;
@@ -1393,6 +1453,35 @@ html[data-screen="game"] {
   background: none;
   font-weight: 800;
   font-size: 17px;
+}
+/* The arena of a phone is too small for these panels: they get the whole screen. */
+@media (max-width: 599px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) {
+  #game .ov {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    border-radius: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .result:has(.rows:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    grid-template-rows: 1fr auto;
+    gap: 4px 16px;
+    max-width: 640px;
+  }
+  .verdict {
+    align-self: center;
+  }
+  .rows {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    max-height: 100%;
+  }
 }
 html[data-hand="right"] .ctrl {
   flex-direction: row-reverse;

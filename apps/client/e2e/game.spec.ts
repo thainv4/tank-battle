@@ -65,6 +65,32 @@ test("a round finishes even if nobody drives, and the button starts the next", a
   await expect(page.locator("#round")).toHaveText("2");
 });
 
+test("once the player is out, the rest can be skipped, and the result shows everybody", async ({
+  page,
+}) => {
+  await page.goto("/?debug&seed=8"); // idle hands do not last long in this one
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  const skip = page.getByRole("button", { name: "Bỏ qua" });
+  await expect(skip).toBeHidden();
+  await page.locator("#bSpeed").click();
+  await page.locator("#bSpeed").click();
+  await skip.click({ timeout: 40_000 });
+  await expect(page.locator("#over")).toBeVisible();
+  await expect(skip).toBeHidden();
+  await expect(page.locator("#overRows li")).toHaveCount(7);
+  await expect(page.locator("#overRows .me")).toContainText("Bạn");
+  // The verdict and the way on are in sight, however small the screen.
+  for (const id of ["overTitle", "bNext", "bMenu"])
+    await expect(page.locator(`#${id}`), id).toBeInViewport({ ratio: 1 });
+  const d = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+  expect(d).toBe(0);
+  await page.locator("#bNext").click();
+  await expect(page.locator("#round")).toHaveText("2");
+});
+
 test("driving: holding the move control for a second moves the tank", async ({
   page,
   isMobile,

@@ -26,6 +26,7 @@ import { Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
 import { Online } from "./ui/online.ts";
 import { DailyPage } from "./ui/daily.ts";
+import { Progress } from "./ui/progress.ts";
 import { Ranking } from "./ui/ranking.ts";
 import { showScreen } from "./ui/screens.ts";
 import { SettingsDialog } from "./ui/settings-dialog.ts";
@@ -55,6 +56,7 @@ showSettings();
 for (const node of document.querySelectorAll(".version"))
   node.textContent = vi.version(__APP_VERSION__);
 const accounts = new AccountClient(API_URL, localStorage);
+const progress = new Progress(accounts);
 const online = new Online({
   identify: (name) => accounts.identify(name, loadLook().model),
   onSession: startOnline,
@@ -146,7 +148,11 @@ function startOnline(next: OnlineSession | null): void {
   session = next;
   highlights = new Highlights();
   renderer.attach(next);
-  if (!next) return;
+  if (!next) {
+    void progress.end();
+    return;
+  }
+  progress.begin();
   hud.attach(next, { mode: "solo", control: next.state.config.control }, true);
   showScreen("game");
 }
@@ -281,6 +287,7 @@ function frame(now: number): void {
     for (const h of highlights.watch(events, session.state, session.localIds)) {
       renderer.highlight(h);
       sound.highlight(h.kind);
+      hud.addFeat(h);
     }
     renderer.update(Math.min(dt, 0.1));
     renderer.draw();

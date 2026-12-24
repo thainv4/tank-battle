@@ -159,6 +159,10 @@
           <p class="sub" id="roomInfo"></p>
           <ul class="players" id="players"></ul>
         </div>
+        <div class="panel card" id="progressCard" hidden>
+          <h3>Thành tích của bạn</h3>
+          <ul class="goals" id="progress"></ul>
+        </div>
         <p class="say" id="roomStatus" role="status"></p>
         <button class="go" id="bStartRoom" hidden><span class="ol">Bắt đầu</span></button>
       </section>
@@ -252,10 +256,13 @@
           </div>
           <div class="ov" id="over" hidden>
             <div class="conf" id="conf" hidden></div>
-            <div class="box">
-              <div class="pic" id="overPic"></div>
-              <h2 id="overTitle"></h2>
-              <p id="overSub"></p>
+            <div class="box result">
+              <div class="verdict">
+                <div class="pic" id="overPic"></div>
+                <h2 id="overTitle"></h2>
+                <p id="overSub"></p>
+              </div>
+              <ol class="rows" id="overRows"></ol>
               <div class="btns">
                 <button class="btn" id="bNext">Ván tiếp theo</button
                 ><button class="btn alt" id="bMenu">Về menu</button>

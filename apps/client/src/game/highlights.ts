@@ -5,6 +5,8 @@ export type HighlightKind = "double" | "revenge" | "longShot" | "nearMiss" | "fi
 /** A moment worth a word on the screen and a sound of its own. */
 export interface Highlight {
   kind: HighlightKind;
+  /** Tank that did it. */
+  by: string;
   x: number;
   y: number;
 }
@@ -42,10 +44,10 @@ export class Highlights {
       if (e.type === "roundStarted") this.startRound();
       if (e.type !== "tankKilled") continue;
       const kind = this.judge(e, state, localIds);
-      if (kind) out.push({ kind, x: e.x, y: e.y });
+      if (kind) out.push({ kind, by: e.by, x: e.x, y: e.y });
       if (!this.decided && e.cause !== "forfeit" && isDecided(state)) {
         this.decided = true;
-        out.push({ kind: "finalKill", x: e.x, y: e.y });
+        out.push({ kind: "finalKill", by: e.by, x: e.x, y: e.y });
       }
     }
     out.push(...this.nearMisses(state, localIds));
@@ -91,7 +93,7 @@ export class Highlights {
         if (Math.hypot(dx, dy) < NEAR && !leaving) near.add(b.id);
         else if (this.near.has(b.id) && leaving && state.time - this.lastNear > NEAR_PAUSE) {
           this.lastNear = state.time;
-          out.push({ kind: "nearMiss", x: t.x, y: t.y });
+          out.push({ kind: "nearMiss", by: t.id, x: t.x, y: t.y });
         }
       }
     }

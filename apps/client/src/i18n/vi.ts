@@ -43,9 +43,16 @@ export const vi = {
     target: "Thắng trước",
     effects: "Tiếng động",
     music: "Nhạc nền",
+    vibration: "Rung",
+    motion: "Chuyển động",
+    buttons: "Cỡ nút bấm",
+    hand: "Nút Đi ở bên",
   },
   /** From silent to loud. */
   volume: ["Không", "Nhỏ", "To"],
+  motion: { auto: "Theo máy", full: "Đủ", less: "Ít" },
+  buttonSizes: ["Nhỏ", "Vừa", "To"],
+  hand: { left: "Trái", right: "Phải" },
   format: {
     ...{ ffa: "Đấu tự do", teams: "Đồng đội 2v2", ctf: "Cướp cờ 2v2", survival: "Sinh tồn" },
   } satisfies Record<GameMode, string>,

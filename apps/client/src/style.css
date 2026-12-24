@@ -18,6 +18,8 @@
   --grass: #cdf27c;
   --me: #fff0b0;
   --champ: #fff7d1;
+  /* Size of the touch buttons, set by main.ts. */
+  --k: 1;
   --f: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
 }
 * {
@@ -656,6 +658,44 @@ button:focus-visible {
 .crew img {
   width: 27px;
 }
+/* ---------- Hộp thoại ---------- */
+.dlg {
+  width: min(520px, 100vw - 20px);
+  max-height: min(100dvh - 20px, 760px);
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.dlg::backdrop {
+  background: rgba(37, 50, 77, 0.55);
+}
+.dlg .panel {
+  padding: 0 16px 14px;
+}
+.dlg .head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 10px 0 6px;
+  background: var(--card);
+}
+.dlg h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.dlg .head .btn {
+  margin: 0;
+}
 /* ---------- Trong ván ---------- */
 /* No pull to refresh, no zoom on a double tap, no menu on a long press. */
 html[data-screen="game"] {
@@ -1084,22 +1124,22 @@ html[data-screen="game"] {
   -webkit-text-stroke-width: 8px;
 }
 .mv {
-  width: 144px;
-  height: 144px;
+  width: calc(144px * var(--k));
+  height: calc(144px * var(--k));
   background: var(--sun);
-  font-size: 46px;
+  font-size: calc(46px * var(--k));
 }
 .fire {
-  width: 124px;
-  height: 124px;
+  width: calc(124px * var(--k));
+  height: calc(124px * var(--k));
   background: var(--red);
   --e: var(--red2);
-  font-size: 32px;
+  font-size: calc(32px * var(--k));
 }
 .itm {
   align-self: flex-start;
-  width: 64px;
-  height: 64px;
+  width: calc(64px * var(--k));
+  height: calc(64px * var(--k));
   background: var(--card);
   --e: var(--edge);
   display: grid;
@@ -1123,8 +1163,8 @@ html[data-screen="game"] {
 }
 .joy {
   position: relative;
-  width: 144px;
-  height: 144px;
+  width: calc(144px * var(--k));
+  height: calc(144px * var(--k));
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.55);
   border: 3.5px solid var(--ink);
@@ -1171,6 +1211,9 @@ html[data-screen="game"] {
   background: none;
   font-weight: 800;
   font-size: 17px;
+}
+html[data-hand="right"] .ctrl {
+  flex-direction: row-reverse;
 }
 /* Phones: the arena goes from edge to edge. */
 @media (max-width: 599px) and (orientation: portrait) {
@@ -1224,14 +1267,14 @@ html[data-screen="game"] {
   }
   .mv,
   .joy {
-    width: 116px;
-    height: 116px;
-    font-size: 38px;
+    width: calc(116px * var(--k));
+    height: calc(116px * var(--k));
+    font-size: calc(38px * var(--k));
   }
   .fire {
-    width: 108px;
-    height: 108px;
-    font-size: 28px;
+    width: calc(108px * var(--k));
+    height: calc(108px * var(--k));
+    font-size: calc(28px * var(--k));
   }
 }
 /* Tablets held upright */
@@ -1245,18 +1288,18 @@ html[data-screen="game"] {
   }
   .mv,
   .joy {
-    width: 176px;
-    height: 176px;
-    font-size: 54px;
+    width: calc(176px * var(--k));
+    height: calc(176px * var(--k));
+    font-size: calc(54px * var(--k));
   }
   .fire {
-    width: 160px;
-    height: 160px;
-    font-size: 40px;
+    width: calc(160px * var(--k));
+    height: calc(160px * var(--k));
+    font-size: calc(40px * var(--k));
   }
   .itm {
-    width: 84px;
-    height: 84px;
+    width: calc(84px * var(--k));
+    height: calc(84px * var(--k));
   }
   .itm img {
     width: 56px;
@@ -1632,7 +1675,7 @@ html[data-screen="game"] {
   .mv,
   .joy,
   .fire {
-    width: min(100%, 150px);
+    width: min(100%, 150px * var(--k));
     height: auto;
     aspect-ratio: 1;
     align-self: end;
@@ -1642,18 +1685,34 @@ html[data-screen="game"] {
   .joy {
     grid-area: 4 / 1 / 6 / 2;
     justify-self: start;
-    font-size: 36px;
+    font-size: calc(36px * var(--k));
   }
   .fire {
     grid-area: 5 / 3;
     justify-self: end;
-    font-size: 27px;
+    font-size: calc(27px * var(--k));
   }
   .itm {
     grid-area: 4 / 3;
     align-self: end;
     justify-self: end;
     margin-right: 20px;
+  }
+}
+@media (orientation: landscape) and (pointer: coarse),
+  (orientation: landscape) and (max-height: 500px) {
+  html[data-hand="right"] :is(.mv, .joy) {
+    grid-column: 3;
+    justify-self: end;
+  }
+  html[data-hand="right"] .fire {
+    grid-column: 1;
+    justify-self: start;
+  }
+  html[data-hand="right"] .itm {
+    grid-column: 1;
+    justify-self: start;
+    margin-inline: 20px 0;
   }
 }
 /* Tablets have room above and below the arena. */
@@ -1714,14 +1773,14 @@ html[data-screen="game"] {
     margin-bottom: 7vh;
   }
   .mv {
-    font-size: 44px;
+    font-size: calc(44px * var(--k));
   }
   .fire {
-    font-size: 34px;
+    font-size: calc(34px * var(--k));
   }
   .itm {
-    width: 80px;
-    height: 80px;
+    width: calc(80px * var(--k));
+    height: calc(80px * var(--k));
     margin-right: 26px;
   }
   .itm img {
@@ -1780,14 +1839,14 @@ html[data-screen="game"] {
   }
   .mv,
   .joy {
-    width: 114px;
-    height: 114px;
-    font-size: 40px;
+    width: calc(114px * var(--k));
+    height: calc(114px * var(--k));
+    font-size: calc(40px * var(--k));
   }
   .fire {
-    width: 108px;
-    height: 108px;
-    font-size: 28px;
+    width: calc(108px * var(--k));
+    height: calc(108px * var(--k));
+    font-size: calc(28px * var(--k));
   }
   .hud .rd {
     font-size: 15px;
@@ -1809,11 +1868,9 @@ html[data-screen="game"] {
     font-size: 13px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+html[data-calm] *,
+html[data-calm] *::before,
+html[data-calm] *::after {
+  animation: none !important;
+  transition: none !important;
 }

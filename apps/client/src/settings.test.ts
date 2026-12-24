@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { choose, DEFAULTS, effective, shown, parseSettings, toGameConfig } from "./settings.ts";
+import {
+  choose,
+  DEFAULTS,
+  effective,
+  hiddenDeviceOptions,
+  shown,
+  parseSettings,
+  toGameConfig,
+} from "./settings.ts";
 
 test("stored settings survive a round trip", () => {
   const s = { ...DEFAULTS, mode: "duo" as const, bots: 0, items: false, sound: false };
@@ -12,6 +20,27 @@ test.each([null, "", "{", "[]", "7", '{"bots":99,"control":"fly","sound":"yes","
     expect(parseSettings(raw)).toEqual(DEFAULTS);
   },
 );
+
+test("settings stored before there were any for the device keep what they had", () => {
+  const old = '{"format":"teams","control":"free","bots":3,"effects":0,"music":2,"sound":true}';
+  expect(parseSettings(old)).toEqual({
+    ...DEFAULTS,
+    ...{ format: "teams", control: "free", bots: 3, effects: 0, music: 2 },
+  });
+  expect(parseSettings('{"motion":"wild","buttons":9,"hand":"foot","vibration":1}')).toEqual(
+    DEFAULTS,
+  );
+  const own = { ...DEFAULTS, motion: "less", buttons: 2, hand: "right", vibration: false } as const;
+  expect(parseSettings(JSON.stringify(own))).toEqual(own);
+});
+
+test("settings for touch buttons are only offered where there are some", () => {
+  expect(hiddenDeviceOptions({ vibrates: true, touch: true })).toEqual([]);
+  expect(hiddenDeviceOptions({ vibrates: false, touch: true })).toEqual(["vibration"]);
+  expect(hiddenDeviceOptions({ vibrates: true, touch: false })).toEqual([
+    ...["vibration", "buttons", "hand"],
+  ]);
+});
 
 test("the menu shows when the sound is off, and turning up either volume brings it back", () => {
   const muted = { ...DEFAULTS, sound: false };

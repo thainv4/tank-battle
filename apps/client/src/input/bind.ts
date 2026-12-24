@@ -1,13 +1,18 @@
 import type { Controls } from "./controls.ts";
 import { CAPTURED_KEYS, PAUSE_KEYS, TOUCH } from "./keymap.ts";
 
-/** Wire keyboard events. `isPlaying` tells whether game keys should be taken from the page. */
+/**
+ * Wire keyboard events. `isPlaying` tells whether game keys should be taken from the page, and
+ * `isTaken` whether something else on it needs all of them.
+ */
 export function bindKeyboard(
   controls: Controls,
   isPlaying: () => boolean,
+  isTaken: () => boolean,
   onPause: () => void,
 ): void {
   addEventListener("keydown", (e) => {
+    if (isTaken()) return;
     if (e.repeat) {
       if (isPlaying() && CAPTURED_KEYS.includes(e.code)) e.preventDefault();
       return;

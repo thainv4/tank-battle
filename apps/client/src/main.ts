@@ -17,6 +17,8 @@ import { API_URL } from "./net/endpoints.ts";
 import { OnlineSession } from "./net/online-session.ts";
 import { Renderer } from "./render/renderer.ts";
 import { DEFAULTS, effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
+import { isCalm, setMotion } from "./motion.ts";
+import { isDialogOpen } from "./ui/dialog.ts";
 import { byId } from "./ui/dom.ts";
 import { Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
@@ -24,6 +26,7 @@ import { Online } from "./ui/online.ts";
 import { DailyPage } from "./ui/daily.ts";
 import { Ranking } from "./ui/ranking.ts";
 import { showScreen } from "./ui/screens.ts";
+import { SettingsDialog } from "./ui/settings-dialog.ts";
 import { vi } from "./i18n/vi.ts";
 
 const MAX_SPEED = 3;
@@ -35,22 +38,16 @@ let playing = settings;
 let session: Session | OnlineSession | null = null;
 let speed = 1;
 let highlights = new Highlights();
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+/** Size of the touch buttons per level of the settings. */
+const BUTTON_SIZES = [0.85, 1, 1.15];
 
 const controls = new Controls();
 const sound = new Sound(settings);
 const renderer = new Renderer(byId("cv") as HTMLCanvasElement);
 const hud = new Hud();
-const menu = new Menu(
-  settings,
-  (next) => {
-    applySettings(next);
-    sound.unlock();
-    hud.setSound(settings.sound);
-  },
-  startMatch,
-);
-hud.setSound(settings.sound);
+const menu = new Menu(settings, changeSettings, startMatch);
+const settingsDialog = new SettingsDialog(settings, changeSettings);
+showSettings();
 for (const node of document.querySelectorAll(".version"))
   node.textContent = vi.version(__APP_VERSION__);
 const accounts = new AccountClient(API_URL, localStorage);
@@ -88,6 +85,31 @@ function applySettings(next: Settings): void {
   settings = next;
   saveSettings(next);
   sound.configure(next);
+  showSettings();
+}
+
+/** Somebody pressed something, which is also a chance to start the sound. */
+function changeSettings(next: Settings): void {
+  applySettings(next);
+  sound.unlock();
+}
+
+/** Bring everything that depends on the settings up to date. */
+function showSettings(): void {
+  menu.update(settings);
+  settingsDialog.update(settings);
+  hud.setSound(settings.sound);
+  setMotion(settings.motion);
+  const own = local();
+  if (own) own.slowMotion = !isCalm();
+  const root = document.documentElement;
+  root.dataset.hand = settings.hand;
+  root.style.setProperty("--k", String(BUTTON_SIZES[settings.buttons] ?? 1));
+}
+
+function openSettings(): void {
+  controls.reset();
+  settingsDialog.open();
 }
 
 /** `?seed=5` replays the same match (all rounds); otherwise every match gets a fresh seed. */
@@ -107,7 +129,7 @@ function begin(next: Session): void {
   // The first person at this device is the one with the account.
   session.looks = { p1: loadLook() };
   session.speed = speed;
-  session.slowMotion = !reducedMotion.matches;
+  session.slowMotion = !isCalm();
   highlights = new Highlights();
   renderer.attach(session);
   hud.attach(session, playing);
@@ -176,11 +198,9 @@ click("bSpeed", () => {
   hud.setSpeed(speed);
 });
 click("bSnd", () => {
-  applySettings({ ...settings, sound: !settings.sound });
-  menu.update(settings);
-  sound.unlock();
-  hud.setSound(settings.sound);
+  changeSettings({ ...settings, sound: !settings.sound });
 });
+for (const id of ["bSettings", "bSettings2", "bGear"]) click(id, openSettings);
 // A focused toolbar button would swallow Space and Enter, which are fire keys.
 for (const button of document.querySelectorAll<HTMLElement>(".tools button"))
   button.addEventListener("click", () => {
@@ -201,6 +221,7 @@ document.addEventListener("click", (e) => {
 bindKeyboard(
   controls,
   () => session !== null && !session.paused && session.phase !== "over",
+  isDialogOpen,
   () => {
     setPaused(!session?.paused);
   },

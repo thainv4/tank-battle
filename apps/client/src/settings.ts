@@ -13,6 +13,10 @@ import { PLAYERS } from "./theme.ts";
 import type { Option, Value } from "./ui/options.ts";
 
 export type Mode = "solo" | "duo";
+/** `auto`: as the system says. */
+export type Motion = "auto" | "full" | "less";
+/** Where the button to drive is. */
+export type Hand = "left" | "right";
 export interface Settings {
   format: GameMode;
   control: ControlMode;
@@ -28,6 +32,11 @@ export interface Settings {
   /** Volume: 0 = silent, 1 = low, 2 = high. */
   effects: number;
   music: number;
+  vibration: boolean;
+  motion: Motion;
+  /** Size of the touch buttons: 0 = small, 1 = medium, 2 = large. */
+  buttons: number;
+  hand: Hand;
 }
 
 export const DEFAULTS: Settings = {
@@ -42,12 +51,22 @@ export const DEFAULTS: Settings = {
   sound: true,
   effects: 2,
   music: 1,
+  vibration: true,
+  motion: "auto",
+  buttons: 1,
+  hand: "left",
 };
 
-type OptionKey = Exclude<keyof Settings, "sound">;
+type DeviceKey = "effects" | "music" | "vibration" | "motion" | "buttons" | "hand";
+type MatchKey = Exclude<keyof Settings, DeviceKey | "sound">;
 
-/** Drives both the menu and the validation of stored settings. */
-export const OPTIONS: Option<OptionKey>[] = [
+const onOff: Option["choices"] = [
+  [true, vi.on],
+  [false, vi.off],
+];
+
+/** What a match is played with. Drives both the menu and the validation of stored settings. */
+export const MATCH_OPTIONS: Option<MatchKey>[] = [
   { key: "format", label: vi.settings.format, choices: Object.entries(vi.format) },
   { key: "control", label: vi.settings.control, choices: Object.entries(vi.control) },
   { key: "mode", label: vi.settings.mode, choices: Object.entries(vi.mode) },
@@ -66,10 +85,7 @@ export const OPTIONS: Option<OptionKey>[] = [
   {
     key: "items",
     label: vi.settings.items,
-    choices: [
-      [true, vi.on],
-      [false, vi.off],
-    ],
+    choices: onOff,
     short: true,
   },
   {
@@ -77,19 +93,35 @@ export const OPTIONS: Option<OptionKey>[] = [
     label: vi.settings.target,
     choices: [[0, vi.endless], ...[3, 5, 10].map((n): [number, string] => [n, vi.rounds(n)])],
   },
-  { key: "effects", label: vi.settings.effects, choices: volumes(), short: true },
-  { key: "music", label: vi.settings.music, choices: volumes(), short: true },
 ];
 
-function volumes(): Option["choices"] {
-  return vi.volume.map((name, level) => [level, name]);
+/** What belongs to this device; can be changed at any time, also during a match. */
+export const DEVICE_OPTIONS: Option<DeviceKey>[] = [
+  { key: "effects", label: vi.settings.effects, choices: levels(vi.volume) },
+  { key: "music", label: vi.settings.music, choices: levels(vi.volume) },
+  { key: "vibration", label: vi.settings.vibration, choices: onOff },
+  { key: "motion", label: vi.settings.motion, choices: Object.entries(vi.motion) },
+  { key: "buttons", label: vi.settings.buttons, choices: levels(vi.buttonSizes) },
+  { key: "hand", label: vi.settings.hand, choices: Object.entries(vi.hand) },
+];
+
+function levels(names: readonly string[]): Option["choices"] {
+  return names.map((name, level) => [level, name]);
 }
 
 /** Options that the others leave without a meaning. */
-export function hiddenOptions({ format }: Settings): OptionKey[] {
+export function hiddenOptions({ format }: Settings): MatchKey[] {
   if (format === "survival") return ["mode", "map", "bots", "difficulty", "items", "target"];
   if (format === "ctf") return ["bots", "target"];
   return format === "teams" ? ["bots"] : [];
+}
+
+/** Options that make no difference on this device. */
+export function hiddenDeviceOptions(device: { vibrates: boolean; touch: boolean }): DeviceKey[] {
+  return [
+    ...(device.vibrates && device.touch ? [] : (["vibration"] as const)),
+    ...(device.touch ? [] : (["buttons", "hand"] as const)),
+  ];
 }
 
 /**
@@ -109,9 +141,9 @@ export function shown(s: Settings): Settings {
 }
 
 /** Choose something in the menu. Whoever turns up a volume wants to hear it, muted or not. */
-export function choose(s: Settings, key: OptionKey, value: Value): Settings {
+export function choose(s: Settings, key: MatchKey | DeviceKey, value: Value): Settings {
   const louder = (key === "effects" || key === "music") && value !== 0;
-  // `OPTIONS` pairs each key with values of its own type.
+  // The options pair each key with values of its own type.
   return { ...s, [key]: value, sound: s.sound || louder };
 }
 
@@ -127,10 +159,9 @@ export function parseSettings(raw: string | null): Settings {
   }
   if (typeof data !== "object" || data === null) return { ...DEFAULTS };
   const source = data as Record<string, unknown>;
-  const valid = OPTIONS.filter((o) => o.choices.some(([v]) => v === source[o.key])).map((o) => [
-    o.key,
-    source[o.key],
-  ]);
+  const valid = [...MATCH_OPTIONS, ...DEVICE_OPTIONS]
+    .filter((o) => o.choices.some(([v]) => v === source[o.key]))
+    .map((o) => [o.key, source[o.key]]);
   return {
     ...DEFAULTS,
     ...(Object.fromEntries(valid) as Partial<Settings>),

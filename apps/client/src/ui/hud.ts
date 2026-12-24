@@ -57,6 +57,7 @@ export class Hud {
     byId("hStar").replaceWith(img(starPicture(), "", vi.roundWins));
     byId("hBoom").replaceWith(img(boomPicture(), "", vi.kills));
     byId("bBack").innerHTML = ICONS.menu;
+    byId("bGear").innerHTML = ICONS.gear;
     byId("conf").replaceChildren(
       ...Array.from({ length: 26 }, (_, i) => {
         const piece = el("i");
@@ -82,7 +83,8 @@ export class Hud {
     this.session = session;
     this.online = online;
     for (const id of ["bPause", "bSpeed", "bNext", "bMenu"]) byId(id).hidden = online;
-    byId("ping").hidden = !online;
+    // Elsewhere the pause screen leads there.
+    byId("ping").hidden = byId("bGear").hidden = !online;
     byId("over").hidden = true;
     const solo = settings.mode === "solo";
     const free = settings.control === "free";

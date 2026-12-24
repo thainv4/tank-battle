@@ -34,7 +34,7 @@ function playMatch(control: ControlMode, mode: GameMode): { record: MatchRecord;
   const run = new MatchRecorder(
     {
       ...{ rules: "arcade", control, map: "mixed", difficulty: "hard", items: true },
-      ...{ mode, ghosts: true, bots: { ffa: 4, teams: 2, survival: 0 }[mode], humans },
+      ...{ mode, ghosts: true, bots: { ffa: 4, teams: 2, ctf: 2, survival: 0 }[mode], humans },
     },
     0,
     7,
@@ -67,6 +67,7 @@ test("a match recorded in Node replays bit by bit in this browser", async ({ pag
     ["spin", "ffa"],
     ["free", "ffa"],
     ["spin", "teams"],
+    ["spin", "ctf"],
     ["spin", "survival"],
   ] as const) {
     const { record, hash } = playMatch(control, mode);

@@ -258,6 +258,24 @@ export function paintTeam(g: Ctx, side: TeamId, r: number, line: string = ART.wh
   paint(g, TEAM_COLORS[side], r * 0.55, line);
 }
 
+/** A flag on its pole; the origin is the foot of the pole. */
+export function paintFlag(g: Ctx, side: TeamId, wave = 0): void {
+  g.lineCap = g.lineJoin = "round";
+  lines(g, [[0, 0, 0, -30]], ART.outline, 6);
+  lines(g, [[0, 0, 0, -30]], ART.white, 2.6);
+  g.beginPath();
+  g.moveTo(1, -30);
+  g.quadraticCurveTo(12, -34 + wave, 25, -28 + wave);
+  g.lineTo(25, -13 + wave);
+  g.quadraticCurveTo(12, -19 + wave, 1, -14);
+  g.closePath();
+  paint(g, TEAM_COLORS[side], 2.4);
+  g.save();
+  g.translate(12.5, -23 + wave * 0.6);
+  paintTeam(g, side, 4.6);
+  g.restore();
+}
+
 /** Draw a power-up box centred on the origin. */
 export function paintPowerup(g: Ctx, id: PowerupId): void {
   const { color } = powerup(id);
@@ -340,6 +358,11 @@ export const starPicture = (): string =>
 export const teamPicture = (side: TeamId): string =>
   picture(`team ${side}`, 24, 24, 3, (g) => {
     paintTeam(g, side, 8, ART.outline);
+  });
+export const flagPicture = (side: TeamId): string =>
+  picture(`flag ${side}`, 34, 40, 3, (g) => {
+    g.translate(-12, 17);
+    paintFlag(g, side);
   });
 export const boomPicture = (style: Look["boom"] = "plain"): string =>
   picture(`boom ${style}`, 28, 28, 3, (g) => {

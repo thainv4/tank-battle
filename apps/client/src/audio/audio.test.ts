@@ -27,6 +27,22 @@ test("every sound can be played: positive pitches, volumes and lengths", () => {
   }
 });
 
+test("a stolen flag sounds different to its owners and to the thieves", () => {
+  const s = scene({ mode: "ctf" });
+  const [own, other] = s.me.side === "A" ? (["A", "B"] as const) : (["B", "A"] as const);
+  const event = (type: "flagTaken" | "flagCaptured", side: "A" | "B"): SessionEvent => ({
+    ...{ type, side, tank: s.foe.id },
+    ...at,
+  });
+  expect(ids([event("flagTaken", own)], s)).toEqual(["flagStolen"]);
+  expect(ids([event("flagTaken", other)], s)).toEqual(["flagTaken"]);
+  expect(ids([event("flagCaptured", own)], s)).toEqual(["flagLost"]);
+  expect(ids([event("flagCaptured", other)], s)).toEqual(["flagCaptured"]);
+  expect(ids([{ type: "flagReturned", side: own, tank: null, ...at }], s)).toEqual([
+    "flagReturned",
+  ]);
+});
+
 test("one's own end, one's own hits and the fights of others sound different", () => {
   const s = scene();
   const kill = (tank: string, by: string): SessionEvent => ({
@@ -117,6 +133,12 @@ test("tension rises when the arena shrinks, when two are left, and with the wave
   const run = scene({ mode: "survival", bots: 0 });
   if (run.state.survival) run.state.survival.wave = 8;
   expect(tensionOf(run)).toBe(3);
+  const flags = scene({ mode: "ctf" });
+  expect(tensionOf(flags)).toBe(1);
+  if (flags.state.ctf) flags.state.ctf.flags.A.carrier = flags.foe.id;
+  expect(tensionOf(flags)).toBe(2);
+  flags.state.time = 170;
+  expect(tensionOf(flags)).toBe(3);
 });
 
 test("the engine is louder on the move, higher with a boost, and dies with the tank", () => {

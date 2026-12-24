@@ -31,6 +31,7 @@ import {
   parseRoomSettings,
   quantizeInput,
   vietnamDay,
+  type SnapshotWire,
 } from "./index.ts";
 
 const CONFIG: GameConfig = {
@@ -42,6 +43,28 @@ const CONFIG: GameConfig = {
   humans: [],
   bots: 6,
 };
+
+test("flags, captures and those who come back survive the trip to another browser", () => {
+  const { game: far } = createMatch({ ...CONFIG, mode: "ctf", bots: 4 }, 1, 1);
+  const match = createMatch({ ...CONFIG, mode: "ctf", bots: 4 }, 1, 1);
+  const { ctf, tanks } = match.game;
+  const [a, b] = tanks;
+  if (!ctf || !a || !b) throw new Error("no flags");
+  ctf.score = { A: 2, B: 1 };
+  ctf.flags.A = { x: 300, y: 200, carrier: b.id, left: 0 };
+  ctf.flags.B = { x: 400.5, y: 100, carrier: null, left: 5 };
+  ctf.respawns = [{ id: a.id, left: 2.5 }];
+  const wire = JSON.parse(JSON.stringify(encodeSnapshot(match, 9, [], []))) as SnapshotWire;
+  const back = decodeSnapshot(
+    wire,
+    tanks.map((t) => t.id),
+  );
+  expect(back.ctf).toEqual(ctf);
+  applySnapshot(far, back);
+  expect(far.ctf).toEqual(ctf);
+  const plain = createMatch(CONFIG, 1, 1);
+  expect(decodeSnapshot(encodeSnapshot(plain, 1, [], []), []).ctf).toBeNull();
+});
 
 describe("input", () => {
   test("survives the round trip", () => {
@@ -171,6 +194,9 @@ describe("room options", () => {
       ...DEFAULT_ROOM,
       control: "free",
       seats: 4,
+    });
+    expect(parseRoomSettings({ mode: "ctf", seats: 6, bots: false, target: 5 })).toMatchObject({
+      ...{ mode: "ctf", seats: 4, bots: true, target: 1 },
     });
     expect(parseRoomSettings({ mode: "teams", seats: 6, bots: false })).toEqual({
       ...DEFAULT_ROOM,

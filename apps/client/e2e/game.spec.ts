@@ -173,6 +173,22 @@ test("survival: lives on screen, and the record is still there after a reload", 
   await expect(page.locator(".chip.best")).toHaveText("Kỷ lục: đợt 1");
 });
 
+test("capture the flag: the score is on screen, and the round ends with it", async ({ page }) => {
+  test.setTimeout(150_000);
+  await pick(page, "Cướp cờ 2v2");
+  await expect(page.locator("#opts").getByText("Thắng trước")).toBeHidden();
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.locator("#round")).toHaveText("0–0");
+  await expect(page.locator(".chip")).toHaveCount(4);
+  const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+  expect(scrollWidth).toBe(clientWidth);
+  await expect(page.locator("#bBack")).toBeInViewport({ ratio: 1 });
+  await page.locator("#bSpeed").click();
+  await page.locator("#bSpeed").click();
+  await expect(page.locator("#over")).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator("#overSub")).toContainText("Tỉ số");
+});
+
 test("a whole round can be played with the thumbs", async ({ page, isMobile }) => {
   test.skip(!isMobile, "needs touch buttons");
   test.setTimeout(150_000);

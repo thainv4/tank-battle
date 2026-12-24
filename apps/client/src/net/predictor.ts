@@ -51,6 +51,8 @@ export class Predictor {
       if (this.maze.bricks[edge] !== left) damageWall(this.maze, edge, left);
     if (!truth || snapshot.phase === "over" || !(truth.alive || truth.ghost)) {
       this.base = null;
+      // Whoever comes back does so somewhere else: nothing to smooth.
+      this.error = { x: 0, y: 0, a: 0 };
       return;
     }
     const ack = snapshot.acks[index] ?? 0;

@@ -129,6 +129,18 @@ test("survival: losing a life is neither fast-forwarded nor the end, losing the 
   expect(s.phase).toBe("over");
 });
 
+test("with flags, being destroyed is neither fast-forwarded nor the end", () => {
+  const s = make({ format: "ctf" });
+  play(s, 2);
+  for (const t of s.state.tanks) if (t.botId === null) t.alive = false;
+  const from = s.state.time;
+  play(s, 1);
+  expect(s.state.time - from).toBeCloseTo(1, 1);
+  expect(isDecided(s.state)).toBe(false);
+  play(s, 4);
+  expect(s.humansDown).toBe(false);
+});
+
 test("a challenge ends after its last round, and its record gives the same score", () => {
   const challenge = { config: dailyConfig("2026-12-24"), rounds: 2 };
   const s = new Session({ ...DEFAULTS, mode: "solo" }, 7, challenge);

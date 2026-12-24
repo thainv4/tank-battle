@@ -13,7 +13,9 @@ export {
   type PowerupDef,
   type PowerupId,
 } from "./data/powerups.ts";
-export { areFoes, isSpared, isTeamId, livingSides, TEAMS, type TeamId } from "./sides.ts";
+export { baseOf, isHome, leader, otherTeam, timeLimitOf } from "./ctf.ts";
+export { CTF } from "./data/ctf.ts";
+export { areFoes, hasTeams, isSpared, isTeamId, livingSides, TEAMS, type TeamId } from "./sides.ts";
 export { BULLET, GHOST, MINE, MISSILE, TANK } from "./data/tank.ts";
 export { maxLives } from "./lives.ts";
 export { angleDiff, clamp } from "./math.ts";

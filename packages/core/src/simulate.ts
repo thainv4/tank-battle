@@ -1,5 +1,7 @@
 import { ARENA, CENTER, DT, ROUND } from "./data/arena.ts";
+import { isWon, leader, startCellOf, startCtf, stepCtf, timeLimitOf } from "./ctf.ts";
 import { BOTS, personalityOf } from "./data/bots.ts";
+import { BASES } from "./data/ctf.ts";
 import {
   BUFF_IDS,
   HIT_GRACE,
@@ -17,10 +19,19 @@ import { RULES } from "./data/rules.ts";
 import { BULLET, GHOST, MINE, MISSILE, TANK } from "./data/tank.ts";
 import { canTake, heal, maxLives } from "./lives.ts";
 import { angleDiff, atan2, clamp, cos, distance, sin } from "./math.ts";
-import { cellCenter, cellIndex, damageWall, edgeOf, generateMaze, layBricks } from "./maze.ts";
+import {
+  cellCenter,
+  cellIndex,
+  damageWall,
+  edgeOf,
+  generateMaze,
+  layBricks,
+  mirrorBricks,
+  mirrorMaze,
+} from "./maze.ts";
 import { clashBullets, moveBullet, pushOutOfWalls, separateTanks, wallDistSq } from "./physics.ts";
 import { nextRandom, randomInt, shuffle } from "./rng.ts";
-import { areFoes, isSpared, livingSides, sidePicker } from "./sides.ts";
+import { areFoes, isSpared, isTeamId, livingSides, sidePicker, TEAMS } from "./sides.ts";
 import { createTank, startCells } from "./spawn.ts";
 import { pauseOf, startSurvival, stepSurvival } from "./survival.ts";
 import type {
@@ -70,8 +81,11 @@ export function createGame(config: GameConfig, seed: number): GameState {
   const rng = { rng: seed | 0 };
   const maze = generateMaze(rng, config.map);
   const zone = zoneOf(config);
+  const ctf = config.mode === "ctf";
   if (zone) connectRings(rng, maze, zone);
+  if (ctf) mirrorMaze(rng, maze);
   layBricks(rng, maze, RULES[config.rules].bricks);
+  if (ctf) mirrorBricks(maze);
   const cells = startCells(
     shuffle(
       rng,
@@ -82,19 +96,21 @@ export function createGame(config: GameConfig, seed: number): GameState {
     RULES[config.rules].startGap,
   );
   const pickSide = sidePicker(config);
+  const sizes = { A: 0, B: 0 };
   const spawn = (spec: HumanSpec, botId: string | null): Tank => {
-    const cell = cells.shift();
-    if (cell === undefined) throw new Error("createGame: more tanks than cells");
+    const free = cells.shift();
+    if (free === undefined) throw new Error("createGame: more tanks than cells");
     const side = pickSide(spec.id, spec.side);
+    const cell = ctf && isTeamId(side) ? startCellOf(side, sizes[side]++) : free;
     return createTank(rng, spec, side, botId, cellCenter(cell), maxLives(config));
   };
   const tanks = config.humans.map((h) => spawn(h, null));
   const roster = shuffle(
     rng,
     BOTS.map((_, i) => i),
-  )
-    .slice(0, config.bots)
-    .sort((a, b) => a - b);
+  ).slice(0, config.bots);
+  // Sides are dealt in this order: sorted, one side would always get the stronger bots.
+  if (!ctf) roster.sort((a, b) => a - b);
   for (const i of roster) {
     const bot = BOTS[i];
     if (bot) tanks.push(spawn(bot, bot.id));
@@ -117,6 +133,7 @@ export function createGame(config: GameConfig, seed: number): GameState {
     missiles: [],
     pickups: [],
     ...(config.mode === "survival" ? { survival: startSurvival() } : {}),
+    ...(ctf ? { ctf: startCtf() } : {}),
   };
   if (config.items)
     for (let i = 0; i < RULES[config.rules].pickups.initial; i++) spawnPickup(state);
@@ -148,6 +165,7 @@ export function step(state: GameState, inputs: Inputs = {}): GameEvent[] {
   stepBullets(state, events);
   state.mines = state.mines.filter((m) => !m.dead);
   stepSurvival(state, events);
+  stepCtf(state, events);
   checkRoundEnd(state, events);
   return events;
 }
@@ -345,6 +363,7 @@ function spawnPickup(state: GameState): Pickup | null {
     const r = area.row + randomInt(state, area.rows);
     const cell = r * ARENA.cols + c;
     if (ownCell && isTaken(state, cell)) continue;
+    if (state.ctf && TEAMS.some((side) => BASES[side].home === cell)) continue;
     if (isOutside(cellCenter(cell), unsafe)) continue;
     const type = rollPowerup(state);
     const pickup = { id: state.nextId++, ...cellCenter(cell), type, age: 0, taken: false };
@@ -430,7 +449,8 @@ function destroy(
   t.alive = false;
   t.lives = 0;
   const { ghosts, items } = state.config;
-  if (ghosts && items && t.botId === null && cause !== "forfeit") {
+  // With flags around, everybody comes back.
+  if (ghosts && items && !state.ctf && t.botId === null && cause !== "forfeit") {
     t.ghost = true;
     t.cooldown = GHOST.firstDrop;
     t.item = null;
@@ -584,8 +604,9 @@ function isDead(o: { dead: boolean }): boolean {
 
 function checkRoundEnd(state: GameState, events: GameEvent[]): void {
   const sides = livingSides(state);
-  const { survival } = state;
-  const decided = survival ? survival.lives <= 0 : sides.size <= 1 || state.time >= ROUND.timeLimit;
+  const { survival, ctf } = state;
+  const late = state.time >= timeLimitOf(state.config);
+  const decided = survival ? survival.lives <= 0 : late || (ctf ? isWon(ctf) : sides.size <= 1);
   if (state.endAt === null && decided) state.endAt = state.time + ROUND.endDelay;
   if (state.endAt === null || state.time < state.endAt) return;
   state.phase = "over";
@@ -593,9 +614,24 @@ function checkRoundEnd(state: GameState, events: GameEvent[]): void {
     events.push({ type: "roundOver", outcome: "fallen", winner: null });
     return;
   }
+  if (ctf) {
+    const winner = leader(ctf);
+    events.push({ type: "roundOver", outcome: winner ? "win" : "timeout", winner });
+    return;
+  }
   const [winner = null] = sides.size === 1 ? sides : [];
   const outcome = winner !== null ? "win" : sides.size === 0 ? "draw" : "timeout";
   events.push({ type: "roundOver", outcome, winner });
+}
+
+/**
+ * Let a bot drive on with the tank of somebody who left, as in `ctf` a round is most of a match.
+ * The tank keeps its id and its name.
+ */
+export function handToBot(state: GameState, tankId: string): void {
+  const t = state.tanks.find((o) => o.id === tankId);
+  const spare = BOTS.find((b) => !state.tanks.some((o) => o.botId === b.id));
+  if (t && spare) t.botId = spare.id;
 }
 
 /** Short fingerprint (FNV-1a) of the whole state, for determinism checks. */

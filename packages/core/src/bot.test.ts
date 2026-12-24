@@ -8,6 +8,7 @@ test("six bots play 200 rounds; at least 90% finish before the time limit", () =
   const r = runBatch({
     rules: "arcade",
     rounds: 200,
+    mode: "ffa",
     control: "spin",
     map: "mixed",
     difficulty: "normal",

@@ -13,6 +13,19 @@ test("formatTime never shows 60 seconds", () => {
   ]);
 });
 
+test("with flags the score decides, whoever is alive", () => {
+  const { game: state } = createMatch(toGameConfig({ ...DEFAULTS, format: "ctf" }), 1, 1);
+  const { ctf } = state;
+  if (!ctf) throw new Error("no flags");
+  const match = { wins: { B: 1 }, target: 1 };
+  expect(summarize(state, match, "timeout", null).title).toBe("Hết giờ, hòa!");
+  ctf.score = { A: 1, B: 3 };
+  for (const t of state.tanks) t.alive = t.side === "A";
+  const { title, detail } = summarize(state, match, "win", "B");
+  expect(title).toBe("Đội Vuông thắng!");
+  expect(detail).toMatch(/^Tỉ số 1 – 3 · .+ và .+$/);
+});
+
 test("result texts for win, champion, draw and timeout", () => {
   const match = createMatch(toGameConfig({ ...DEFAULTS, mode: "solo", bots: 1 }), 1, 1);
   const state = match.game;

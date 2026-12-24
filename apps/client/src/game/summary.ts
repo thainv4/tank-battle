@@ -1,4 +1,4 @@
-import { isTeamId } from "@tank/core";
+import { isTeamId, leader } from "@tank/core";
 import type { GameState, MatchState, RoundOutcome, Tank } from "@tank/core";
 import { vi } from "../i18n/vi.ts";
 
@@ -34,6 +34,17 @@ export function summarize(
       detail: vi.over.winDetail(me.kills, formatTime(state.time)),
       color: me.color,
     };
+  const { ctf } = state;
+  if (ctf) {
+    const side = leader(ctf);
+    const crew = state.tanks.filter((t) => t.side === side);
+    const names = side ? [crew.map((t) => t.name).join(" và ")] : [];
+    return {
+      title: side ? vi.over.win(vi.teams[side]) : vi.over.timeout,
+      detail: [vi.ctf.detail(ctf.score.A, ctf.score.B), ...names].join(" · "),
+      color: crew[0]?.color ?? null,
+    };
+  }
   const alive = state.tanks.filter((t) => t.alive);
   // The champion need not have survived this round: the last opponent may have left the match.
   const winner =

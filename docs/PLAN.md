@@ -144,7 +144,7 @@ server gửi snapshot nén 20 Hz bằng message riêng (không dùng `@colyseus/
 - PWA (cài lên màn hình chính), Capacitor cho iOS/Android.
 - Xem lại trận trong client (dùng bản ghi từ 3.6b, cần 7.1): thanh tua, tạm dừng, tốc độ, mở từ lịch sử trận;
   gắn `version` luật chơi, bản ghi khác phiên bản thì báo không xem được.
-- Cướp cờ, bản đồ thiết kế sẵn + trình tạo bản đồ.
+- Bản đồ thiết kế sẵn + trình tạo bản đồ. (Cướp cờ: xem 7.6.)
 - “Chỉ huy LLM”: service server gọi LLM mỗi 1–2 giây chọn mục tiêu cấp cao cho bot; bot vẫn tự canh bắn.
 - Giám sát: Sentry (client + server), log có cấu trúc, số liệu phòng/người chơi.
 
@@ -243,7 +243,13 @@ Số đo trước khi làm (6 bot, kiểu `spin`, 500 ván mỗi bản đồ, se
   chạy lại bằng cấu hình của mình rồi tính điểm, giới hạn độ dài bản ghi và số lần nộp. Mỗi người giữ điểm cao nhất.
   *Xong khi:* bản ghi bị sửa hoặc sai ngày bị từ chối; bảng xếp hạng ngày dùng được ở 390px.
 
-**Mốc 4: có ba cách chơi mới.**
+- [x] **7.6 Cướp cờ 2v2.** (lớn, cần 7.3) Luật trong `core/ctf.ts`, thông số trong `data/ctf.ts`: 3 điểm hoặc
+  hơn điểm sau 3 phút, cờ rơi tự về sau 10 giây, xe nổ quay lại sau 4 giây. Mê cung đối xứng trái phải. Người
+  rời trận thì bot lái tiếp xe đó ngay. Bot chia việc trong `core/errand.ts`. Có cả offline và phòng mã mời; chưa
+  tính Elo. Tăng `RULES_VERSION` lên 13, `PROTOCOL_VERSION` lên 6. Đo bằng `pnpm sim -- --format ctf`.
+  *Xong khi:* mỗi phe thắng 45–55% khi toàn bot; ít nhất 2 lần ghi điểm mỗi ván; E2E 2 client cùng phe chơi hết trận.
+
+**Mốc 4: có bốn cách chơi mới.**
 
 ## Phase 8 — Lý do quay lại (đề xuất 7)
 

@@ -80,6 +80,14 @@ export const DIFFICULTY: Record<Difficulty, { err: number; dodge: number; think:
   hard: { err: 0.55, dodge: 1.2, think: 0.08 },
 };
 
+/** How bots go about the flags, distances in px. */
+export const CTF_BOT = {
+  /** The defender stays this close to its base. */
+  guard: 130,
+  /** Shoot in passing at what is this close to the way ahead, rad. */
+  passing: 0.2,
+} as const;
+
 /** Behaviour thresholds shared by every bot. */
 export const BOT_TUNING = {
   mineIgnoreAge: 0.4,

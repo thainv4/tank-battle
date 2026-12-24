@@ -1,13 +1,17 @@
 import {
   ARENA,
+  baseOf,
+  CTF,
   clamp,
   closedRings,
   GHOST,
+  isHome,
   isTeamId,
   maxLives,
   MINE,
   PICKUP,
   SURVIVAL,
+  TEAMS,
   powerup,
   unsafeRings,
   zoneOf,
@@ -21,7 +25,7 @@ import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
 import { poseKey, type GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
 import { ART, COUNTDOWN, SCENERY, TEAM_COLORS } from "../theme.ts";
-import { paintPowerup, paintTank, paintTeam, traceHeart } from "./art.ts";
+import { paintFlag, paintPowerup, paintTank, paintTeam, traceHeart } from "./art.ts";
 import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { Decals, Layer, paintFloor, paintWalls } from "./layers.ts";
@@ -183,6 +187,7 @@ export class Renderer {
     g.setTransform(size, 0, 0, size, pull(focus.x) + jitter(), pull(focus.y) + jitter());
     g.drawImage(this.floor.canvas, 0, 0, W, H);
     g.drawImage(this.decals.canvas, 0, 0, W, H);
+    this.drawBases();
     this.drawPickups();
     this.drawMines();
     if (bricksLeft(state.maze) !== this.paintedBricks) this.paintWallLayer();
@@ -199,6 +204,7 @@ export class Renderer {
     if (dim > 0) for (const { pose } of own) this.drawPlate(pose, dim);
     for (const { t, pose } of living) this.drawTank(t, pose);
     for (const { t, pose } of poses) if (t.ghost) this.drawGhost(t, pose);
+    this.drawFlags(living);
     effects.draw(g);
     for (const { t, pose } of living) {
       g.globalAlpha = this.isOwn(t) ? 1 - cue : 1; // the cue says it louder
@@ -304,6 +310,51 @@ export class Renderer {
       dot(g, x, y, 24 + Math.min(1, left / SURVIVAL.warning) * 26, null, 6, ART.white);
       dot(g, x, y, 24 + Math.min(1, left / SURVIVAL.warning) * 26, null, 3, color);
       drawText(g, danger ? "!" : "★", x, y + 2, 28, ART.white, 7);
+    }
+  }
+
+  /** Where the flags belong and are brought to: a disc with the symbol of the side. */
+  private drawBases(): void {
+    const { g } = this;
+    if (!this.session?.state.ctf) return;
+    for (const side of TEAMS) {
+      const { x, y } = baseOf(side);
+      g.globalAlpha = 0.35;
+      dot(g, x, y, CTF.reach, TEAM_COLORS[side]);
+      g.globalAlpha = 1;
+      g.setLineDash(side === "A" ? [] : [9, 7]);
+      dot(g, x, y, CTF.reach, null, 6, ART.white);
+      dot(g, x, y, CTF.reach, null, 3.5, TEAM_COLORS[side]);
+      g.setLineDash([]);
+      g.save();
+      g.translate(x, y + 13);
+      paintTeam(g, side, 8);
+      g.restore();
+    }
+  }
+
+  /** At home, on the back of the thief, or lying around with a ring that shows how much longer. */
+  private drawFlags(living: readonly { t: Tank; pose: { x: number; y: number } }[]): void {
+    const { g } = this;
+    const { ctf } = this.session?.state ?? {};
+    if (!ctf) return;
+    for (const side of TEAMS) {
+      const flag = ctf.flags[side];
+      const thief = living.find(({ t }) => t.id === flag.carrier)?.pose;
+      const { x, y } = thief ?? flag;
+      if (!thief && !isHome(flag)) {
+        dot(g, x, y, 17, SHADOW);
+        g.lineCap = "round";
+        g.beginPath();
+        g.arc(x, y, 17, -Math.PI / 2, (flag.left / CTF.lies) * Math.PI * 2 - Math.PI / 2);
+        paint(g, null, 6, ART.white);
+        paint(g, null, 3, TEAM_COLORS[side]);
+      }
+      g.save();
+      // Near the top the cloth would leave the picture.
+      g.translate(clamp(x, 4, W - 30), Math.max(38, y));
+      paintFlag(g, side, this.reducedMotion.matches ? 0 : Math.sin(this.clock * 5) * 2);
+      g.restore();
     }
   }
 

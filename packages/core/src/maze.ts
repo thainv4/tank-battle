@@ -120,6 +120,70 @@ export function openWall(maze: Maze, a: number, b: number): void {
   maze.walls = buildWalls(maze.hw, maze.vw);
 }
 
+/**
+ * Knock down walls until every one of `cells` can be reached from the others without leaving them.
+ * `open` takes away the wall between two cells.
+ */
+export function connectCells(
+  rng: RngHolder,
+  maze: Maze,
+  cells: readonly number[],
+  open: (a: number, b: number) => void = (a, b) => {
+    openWall(maze, a, b);
+  },
+): void {
+  for (;;) {
+    const reached = flood(maze, cells);
+    if (reached.size === cells.length) return;
+    const gaps = cells.flatMap((from) =>
+      !reached.has(from)
+        ? []
+        : [from + 1, from + COLS, from - 1, from - COLS]
+            .filter((to) => cells.includes(to) && !reached.has(to) && isNeighbour(from, to))
+            .map((to) => [from, to] as const),
+    );
+    open(...pickOne(rng, gaps));
+  }
+}
+
+/** Cells among `cells` that can be reached from the first one without leaving them. */
+function flood(maze: Maze, cells: readonly number[]): Set<number> {
+  const seen = new Set(cells.slice(0, 1));
+  for (const cell of seen)
+    for (const next of openNeighbours(maze, cell)) if (cells.includes(next)) seen.add(next);
+  return seen;
+}
+
+function isNeighbour(a: number, b: number): boolean {
+  return Math.abs(a - b) === COLS || Math.floor(a / COLS) === Math.floor(b / COLS);
+}
+
+/** Make the right half the mirror image of the left one, so that neither side has it easier. */
+export function mirrorMaze(rng: RngHolder, maze: Maze): void {
+  const mirrored = (row: boolean[]) =>
+    row.map((on, c) => (c < row.length / 2 ? on : (row[row.length - 1 - c] ?? on)));
+  maze.hw = maze.hw.map(mirrored);
+  maze.vw = maze.vw.map(mirrored);
+  // Halves of two different mazes: some cells may be cut off now.
+  const mirrorCell = (cell: number) => cell + COLS - 1 - 2 * (cell % COLS);
+  const all = Array.from({ length: COLS * ROWS }, (_, i) => i);
+  connectCells(rng, maze, all, (a, b) => {
+    openWall(maze, a, b);
+    openWall(maze, mirrorCell(a), mirrorCell(b));
+  });
+  maze.walls = buildWalls(maze.hw, maze.vw);
+}
+
+/** Like `mirrorMaze`, for what the walls are made of. */
+export function mirrorBricks(maze: Maze): void {
+  maze.bricks = maze.bricks.map((left, edge) => {
+    const flat = edge < H_EDGES;
+    const width = flat ? COLS : COLS + 1;
+    const c = (flat ? edge : edge - H_EDGES) % width;
+    return c < width / 2 ? left : (maze.bricks[edge + width - 1 - 2 * c] ?? left);
+  });
+}
+
 /** Index (row * cols + col) of the cell containing a point. */
 export function cellIndex(p: { x: number; y: number }): number {
   const c = clamp(Math.floor(p.x / CELL), 0, COLS - 1);

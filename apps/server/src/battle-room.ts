@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { Room, ServerError, type Client } from "@colyseus/core";
-import { isTeamId, PLAYER_COLORS, TEAMS, type TeamId } from "@tank/core";
+import { hasTeams, isTeamId, PLAYER_COLORS, TEAMS, type TeamId } from "@tank/core";
 import {
   C2S,
   CODE_LENGTH,
@@ -158,7 +158,7 @@ export function battleRoom(services: Services): new () => BattleRoomView {
         id: `p${index + 1}`,
         name: account?.name ?? parseName(asObject(options).name) ?? NAMELESS,
         color: PLAYER_COLORS[index] ?? "",
-        side: this.settings.mode === "teams" ? this.smallerSide() : null,
+        side: hasTeams(this.settings.mode) ? this.smallerSide() : null,
         account,
         connected: true,
         bucket: new TokenBucket(SOFT_LIMIT.burst, SOFT_LIMIT.perSecond, performance.now()),

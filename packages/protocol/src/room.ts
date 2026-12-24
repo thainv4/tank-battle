@@ -1,4 +1,10 @@
-import type { ControlMode, Difficulty, GameMode, MapStyle } from "@tank/core";
+import {
+  hasTeams,
+  type ControlMode,
+  type Difficulty,
+  type GameMode,
+  type MapStyle,
+} from "@tank/core";
 
 /** What the creator of a room chooses. */
 export interface RoomSettings {
@@ -17,7 +23,7 @@ export interface RoomSettings {
 
 /** Allowed values; the menu of the client is built from the same table. */
 export const ROOM_CHOICES = {
-  mode: ["ffa", "teams"],
+  mode: ["ffa", "teams", "ctf"],
   control: ["spin", "spinrev", "free"],
   map: ["maze", "mixed", "open"],
   difficulty: ["easy", "normal", "hard"],
@@ -50,8 +56,10 @@ export function parseRoomSettings(raw: unknown): RoomSettings {
     .filter(([key, choices]) => (choices as readonly unknown[]).includes(source[key]))
     .map(([key]) => [key, source[key]]);
   const settings = { ...DEFAULT_ROOM, ...(Object.fromEntries(valid) as Partial<RoomSettings>) };
-  // Two against two is always complete.
-  return settings.mode === "teams" ? { ...settings, seats: 2 * TEAM_SIZE, bots: true } : settings;
+  if (!hasTeams(settings.mode)) return settings;
+  // Two against two is always complete, and with flags one long round is the match.
+  const full = { ...settings, seats: 2 * TEAM_SIZE, bots: true };
+  return settings.mode === "ctf" ? { ...full, target: 1 } : full;
 }
 
 /** Letters of a room code: no I, O or L, which are easily mistaken for digits. */

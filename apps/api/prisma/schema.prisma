@@ -15,6 +15,7 @@ model User {
   googleSub String?       @unique
   createdAt DateTime      @default(now()) @db.Timestamptz(3)
   /// Chosen items, see `LOOKS` in packages/protocol.
+  model     String        @default("plain") @db.VarChar(16)
   pattern   String        @default("plain") @db.VarChar(16)
   track     String        @default("plain") @db.VarChar(16)
   boom      String        @default("plain") @db.VarChar(16)

@@ -241,7 +241,7 @@ export class Online {
 
   private row(color: string | null, name: string, tags: string[], look = PLAIN_LOOK): HTMLElement {
     const picture = color
-      ? img(tankPicture(color, false, 4, look.pattern), "av")
+      ? img(tankPicture(color, false, 4, look), "av")
       : el("span", { class: "av" });
     return el(
       "li",

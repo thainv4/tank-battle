@@ -8,7 +8,7 @@ import {
 } from "@tank/protocol";
 import { vi } from "../i18n/vi.ts";
 import { ApiError, type AccountClient } from "../net/account.ts";
-import { saveLook } from "../look-store.ts";
+import { loadLook, saveLook } from "../look-store.ts";
 import { tankPicture } from "../render/art.ts";
 import { byId, el, img } from "./dom.ts";
 import { googleButton } from "./google.ts";
@@ -111,9 +111,11 @@ export class Ranking {
       byId("achievements").replaceChildren(...ACHIEVEMENTS.map((a) => goalRow(a, totals)));
       if (own) {
         this.showAccount(own);
-        saveLook(own.look);
+        // The menu of this device decides on the model.
+        const worn = { ...own.look, model: loadLook().model };
+        saveLook(worn);
         byId("looksCard").hidden = false;
-        showWardrobe(own.look, totals, async (look) => {
+        showWardrobe(worn, totals, async (look) => {
           saveLook((await accounts.dress(look)).look);
         });
       }

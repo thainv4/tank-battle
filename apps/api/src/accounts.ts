@@ -57,6 +57,9 @@ class RenameDto {
   name!: string;
 }
 class LookDto implements Look {
+  @IsIn(Object.keys(LOOKS.model))
+  model!: Look["model"];
+
   @IsIn(Object.keys(LOOKS.pattern))
   pattern!: Look["pattern"];
 
@@ -154,8 +157,8 @@ export class Accounts {
   }
 
   /** Put on a look; every item in it must have been earned. */
-  async dress(id: string, { pattern, track, boom }: Look): Promise<SignedIn> {
-    const look = { pattern, track, boom };
+  async dress(id: string, { model, pattern, track, boom }: Look): Promise<SignedIn> {
+    const look = { model, pattern, track, boom };
     if (!mayWear(look, await this.matches.totals(id)))
       throw new ForbiddenException("Not earned yet");
     await this.db.user.updateMany({ where: { id }, data: look });

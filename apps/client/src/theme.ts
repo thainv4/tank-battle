@@ -41,9 +41,20 @@ export const ART = {
   flame: "#ff7a2f",
   fuse: "#ffd257",
   burst: "#ff5b4d",
-  antenna: "#ff5b6e",
-  /** Antenna on tanks whose body is too close to `antenna`. */
-  antennaAlt: "#ffd84a",
+  /** Light tracks, under the friendlier animals. */
+  belt: "#8592b0",
+  beltLine: "#dbe3f1",
+  blush: "#ff9dba",
+  nose: "#ff6f97",
+  /** Side skirts and muzzle of every tank. */
+  armour: "#c3cde0",
+  exhaust: "#8592b0",
+  headLight: "#fff3a0",
+  tailLight: UI.red,
+  /** Hatch, nose and gun collar. */
+  trim: "#ffc815",
+  /** Trim on tanks whose body is too close to `trim`. */
+  trimAlt: "#e3ebf8",
   tread: "#59627f",
   treadLine: "#a9b2cc",
   /** Mine spikes, bullet clashes. */

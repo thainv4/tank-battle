@@ -4,7 +4,7 @@ import type { MazeWire, SnapshotWire } from "./snapshot.ts";
 import type { RoomSettings } from "./room.ts";
 
 /** Raise when either side could no longer understand the other. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export const ROOM_NAME = "battle";
 
 /** Server ticks per second, and how many of them pass between two snapshots (20 Hz). */

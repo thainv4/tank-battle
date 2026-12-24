@@ -6,8 +6,8 @@ import { ART, UI } from "../theme.ts";
  * as blue and red looking bright, and those still clear 3:1 for the bold name tags.
  */
 const LIGHT_LUMINANCE = 0.33;
-/** RGB distance under which the antenna would blend into the tank body. */
-const ANTENNA_MIN_DISTANCE = 48;
+/** RGB distance under which the trim would blend into the tank body. */
+const TRIM_MIN_DISTANCE = 48;
 
 /** Channels 0–255 of a `#rgb` or `#rrggbb` colour. */
 export function rgb(hex: string): [number, number, number] {
@@ -38,6 +38,6 @@ export function colorDistance(a: string, b: string): number {
 export const readableOn = (bg: string): string =>
   luminance(bg) > LIGHT_LUMINANCE ? UI.ink : UI.white;
 
-/** Antenna colour that stands out from a tank body of colour `body`. */
-export const antennaFor = (body: string): string =>
-  colorDistance(body, ART.antenna) < ANTENNA_MIN_DISTANCE ? ART.antennaAlt : ART.antenna;
+/** Trim colour that stands out from a tank body of colour `body`. */
+export const trimFor = (body: string): string =>
+  colorDistance(body, ART.trim) < TRIM_MIN_DISTANCE ? ART.trimAlt : ART.trim;

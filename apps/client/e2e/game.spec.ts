@@ -136,6 +136,30 @@ test("the menu says which version this is", async ({ page }) => {
   await expect(page.locator("#menu .version")).toHaveText(`v${manifest.version}`);
 });
 
+test("the model chosen in the menu is driven, and still chosen after a reload", async ({
+  page,
+}) => {
+  const models = page.getByRole("group", { name: "Mẫu xe" });
+  await expect(models.getByRole("button", { name: "Thép vàng" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await models.getByRole("button", { name: "Mèo Con" }).click();
+  await page.reload();
+  await expect(models.getByRole("button", { name: "Mèo Con" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  const looks = await page.evaluate(
+    () =>
+      (
+        window as unknown as { tankDebug: () => { looks: Record<string, { model: string }> } }
+      ).tankDebug().looks,
+  );
+  expect(looks.p1?.model).toBe("cat");
+});
+
 test("settings survive a reload and nothing scrolls sideways", async ({ page }) => {
   await pick(page, "Lái tự do");
   await pick(page, "Khó");

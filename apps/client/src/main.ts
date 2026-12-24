@@ -55,7 +55,7 @@ for (const node of document.querySelectorAll(".version"))
   node.textContent = vi.version(__APP_VERSION__);
 const accounts = new AccountClient(API_URL, localStorage);
 const online = new Online({
-  identify: (name) => accounts.identify(name),
+  identify: (name) => accounts.identify(name, loadLook().model),
   onSession: startOnline,
   onPing: (ms) => {
     hud.setPing(ms);
@@ -132,6 +132,7 @@ function backToMenu(): void {
   }
   session = null;
   renderer.attach(null);
+  menu.update(settings);
   showScreen("menu");
 }
 

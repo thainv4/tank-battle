@@ -1,140 +1,9 @@
 import { powerup, type PowerupId, type TeamId } from "@tank/core";
 import { ART, CONFETTI, SCENERY, TEAM_COLORS } from "../theme.ts";
-import type { Look } from "@tank/protocol";
-import { antennaFor, readableOn } from "./color.ts";
-import { box, dot, lines, OUTLINE, paint, shade, spikes, type Ctx } from "./shapes.ts";
+import { PLAIN_LOOK, type Look } from "@tank/protocol";
+import { box, dot, lines, paint, shade, spikes, type Ctx } from "./shapes.ts";
+import { paintTank } from "./tanks.ts";
 import { drawText } from "./text.ts";
-
-export interface TankPose {
-  dead?: boolean;
-  /** Muzzle flash with recoil. */
-  flash?: boolean;
-  pattern?: Look["pattern"];
-  /** Distance driven, animates the tracks. */
-  tread?: number;
-}
-
-const TREAD_GAP = 4.5;
-
-/** Draw a tank at the origin, facing +x. */
-export function paintTank(g: Ctx, color: string, pose: TankPose = {}): void {
-  const recoil = pose.flash ? 3 : 0;
-  const offset = (pose.tread ?? 0) % TREAD_GAP;
-  g.lineJoin = g.lineCap = "round";
-  box(g, [-15, -14.5, 30, 29, 6], ART.white, 5.5, ART.white);
-  box(g, [6 - recoil, -3.8, 17, 7.6, 3], ART.white, 5.5, ART.white);
-  lines(g, [[-13, 0, -19, 0]], OUTLINE, 2);
-  dot(g, -20, 0, 2.8, antennaFor(color), 1.5);
-  for (const y of [-14.5, 5.5]) {
-    box(g, [-15, y, 30, 9, 4.5], ART.tread, 2);
-    for (let x = -11.2 + offset; x < 12; x += TREAD_GAP)
-      lines(g, [[x, y + 2, x, y + 6.7]], ART.treadLine, 1.7);
-  }
-  box(g, [-13, -9.5, 26, 19, 6.5], shade(color, 0.78), 2);
-  box(g, [-11.8, -8.4, 23.6, 14.5, 5.5], color);
-  lines(g, [[-8, -6.3, -1, -6.3]], "rgba(255,255,255,.7)", 2);
-  box(g, [6 - recoil, -3.6, 14, 7.2, 2.2], color, 1.9);
-  box(g, [17.5 - recoil, -4.8, 6, 9.6, 2.6], ART.white, 1.9);
-  dot(g, 0, 0, 8.8, color, 1.9);
-  if (pose.pattern && pose.pattern !== "plain") paintPattern(g, pose.pattern, color);
-  g.beginPath();
-  g.arc(0, 0, 6.6, 3.75, 4.45);
-  paint(g, null, 1.8, "rgba(255,255,255,.85)");
-  for (const y of [-3.7, 3.7]) {
-    dot(g, 3, y, 3.7, ART.white, 1.3);
-    if (pose.dead)
-      lines(
-        g,
-        [
-          [1.5, y - 1.5, 4.5, y + 1.5],
-          [4.5, y - 1.5, 1.5, y + 1.5],
-        ],
-        OUTLINE,
-        1.3,
-      );
-    else {
-      dot(g, 4.2, y * 0.93, 2, OUTLINE);
-      dot(g, 4.9, y * 0.93 - 0.7, 0.7, ART.white);
-    }
-  }
-  if (pose.flash) {
-    spikes(g, 31, 0, 5, 8.5, 4, Math.PI / 2);
-    paint(g, ART.flash, 1.7);
-    dot(g, 30, 0, 2.6, ART.flame);
-  }
-}
-
-/** On the hull and the back of the turret; thin enough to leave the colour of the tank in charge. */
-function paintPattern(g: Ctx, pattern: Exclude<Look["pattern"], "plain">, color: string): void {
-  const ink = readableOn(color);
-  if (pattern === "star" || pattern === "crown") {
-    g.lineJoin = "round";
-    if (pattern === "star") spikes(g, -4, 0, 5, 4.6, 2.1, Math.PI);
-    else {
-      g.beginPath();
-      for (const [x, y] of [
-        ...[
-          [-1.5, -4],
-          [-6.8, -4.6],
-          [-4.4, -2],
-          [-7.6, 0],
-          [-4.4, 2],
-          [-6.8, 4.6],
-          [-1.5, 4],
-        ],
-      ] as [number, number][])
-        g.lineTo(x, y);
-      g.closePath();
-    }
-    paint(g, ART.gold, 1.2);
-    return;
-  }
-  g.save();
-  const area = new Path2D();
-  area.roundRect(-10.9, -7.5, 21.8, 12.7, 4.5);
-  area.arc(0, 0, 7.9, 0, Math.PI * 2);
-  g.clip(area);
-  g.globalAlpha *= 0.5;
-  if (pattern === "stripes")
-    for (let x = -14; x < 12; x += 5.5) lines(g, [[x, 9, x + 6, -9]], ink, 2);
-  else if (pattern === "zigzag")
-    for (const x of [-9, -4.5, 8.5])
-      lines(
-        g,
-        [
-          [x, -9, x - 2.5, -4.5],
-          [x - 2.5, -4.5, x, 0],
-          [x, 0, x - 2.5, 4.5],
-          [x - 2.5, 4.5, x, 9],
-        ],
-        ink,
-        1.7,
-      );
-  else {
-    const spots =
-      pattern === "dots"
-        ? [
-            [-9, -5, 1.5],
-            [-9, 3, 1.5],
-            [-5, -1, 1.5],
-            [-4, -6, 1.5],
-            [-4, 4.5, 1.5],
-            [9, -5, 1.5],
-            [9, 3, 1.5],
-          ]
-        : [
-            [-9.5, -5, 3.4],
-            [-8, 4, 2.6],
-            [-3.5, -1, 2.8],
-            [-1, -7, 2.4],
-            [-1.5, 6, 2.6],
-            [9, -5, 2.6],
-            [9.5, 3.5, 3],
-          ];
-    for (const [x = 0, y = 0, r = 0] of spots) dot(g, x, y, r, ink);
-  }
-  g.restore();
-}
 
 /** A heart around the origin, about `2 r` wide. */
 export function traceHeart(g: Ctx, r: number): void {
@@ -319,11 +188,17 @@ export const tankPicture = (
   color: string,
   dead = false,
   scale = 4,
-  pattern: Look["pattern"] = "plain",
+  look: Look = PLAIN_LOOK,
 ): string =>
-  picture(`tank ${color} ${String(dead)} ${scale} ${pattern}`, 54, 36, scale, (g) => {
-    paintTank(g, color, { dead, pattern });
-  });
+  picture(
+    `tank ${color} ${String(dead)} ${scale} ${look.model} ${look.pattern}`,
+    60,
+    42,
+    scale,
+    (g) => {
+      paintTank(g, color, { dead, look });
+    },
+  );
 export const trackPicture = (style: Look["track"]): string =>
   picture(`track ${style}`, 40, 28, 3, (g) => {
     for (const x of [-12, -4, 4, 12])
@@ -335,9 +210,9 @@ export const trackPicture = (style: Look["track"]): string =>
       }
   });
 /** Square picture that can spin inside its box. */
-export const heroPicture = (color: string): string =>
-  picture(`hero ${color}`, 54, 54, 10, (g) => {
-    paintTank(g, color);
+export const heroPicture = (color: string, look: Look): string =>
+  picture(`hero ${color} ${look.model} ${look.pattern}`, 60, 60, 10, (g) => {
+    paintTank(g, color, { look });
   });
 export const powerupPicture = (id: PowerupId): string =>
   picture(`powerup ${id}`, 30, 32, 4, (g) => {

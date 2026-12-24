@@ -1,7 +1,7 @@
 import { BOTS } from "@tank/core";
 import { describe, expect, it } from "vitest";
 import { ART, PLAYERS, UI } from "../theme.ts";
-import { antennaFor, colorDistance, luminance, readableOn, rgb } from "./color.ts";
+import { trimFor, colorDistance, luminance, readableOn, rgb } from "./color.ts";
 
 const TANK_COLORS = [...BOTS.map((b) => b.color), PLAYERS.p1, PLAYERS.p2];
 
@@ -38,11 +38,11 @@ describe("readableOn", () => {
   });
 });
 
-describe("antennaFor", () => {
-  it("swaps the antenna only on a body close to its colour", () => {
-    const swapped = TANK_COLORS.filter((c) => antennaFor(c) === ART.antennaAlt);
-    expect(swapped).toEqual(["#ff4d5e"]);
-    expect(antennaFor(ART.antenna)).toBe(ART.antennaAlt);
+describe("trimFor", () => {
+  it("swaps the trim only on a body close to its colour", () => {
+    const swapped = TANK_COLORS.filter((c) => trimFor(c) === ART.trimAlt);
+    expect(swapped).toEqual([PLAYERS.p1]);
+    expect(trimFor(ART.trim)).toBe(ART.trimAlt);
   });
   it("measures distance in RGB", () => {
     expect(colorDistance("#000", "#000")).toBe(0);

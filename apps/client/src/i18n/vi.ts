@@ -101,6 +101,10 @@ export const vi = {
     lock: "Ngừng xoay để ngắm",
     heart: "+1 mạng",
   } satisfies Record<PowerupId, string>,
+  /** The first time the player meets a power-up. */
+  lesson: (label: string, help: string) => `${label}: ${help.toLowerCase()}`,
+  lessonItem: "bấm nút vật phẩm để dùng",
+  reversed: "xe bạn bị xoay ngược một lúc!",
   held: { mine: "Mìn", missile: "Tên lửa tự dẫn", lock: "Khoá nòng" } satisfies Record<
     ItemId,
     string

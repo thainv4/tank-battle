@@ -31,6 +31,7 @@ import {
 } from "../render/art.ts";
 import { byId, el, img, key } from "./dom.ts";
 import type { Handing } from "./daily.ts";
+import type { Lesson } from "./first-time.ts";
 import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
 import { ICONS } from "./icons.ts";
 import { Vitals } from "./vitals.ts";
@@ -40,6 +41,7 @@ const FEED_LIMIT = 4;
 const FEED_TIME = 4500;
 /** Milliseconds. */
 const HURT_TIME = 500;
+const LESSON_TIME = 3500;
 const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
 /** Same condition as the desktop layout in style.css. */
 const DESKTOP = "(min-width:900px) and (min-height:501px) and (pointer:fine)";
@@ -57,6 +59,7 @@ export class Hud {
   /** Captures on display. */
   private score = "";
   private online = false;
+  private lessonTimer: ReturnType<typeof setTimeout> | undefined;
   private session: GameView | null = null;
   /** The record in survival before this run. */
   private best: Run | null = null;
@@ -169,6 +172,21 @@ export class Hud {
     else this.updateHeld(own?.alive && second === undefined ? own.item : null);
   }
 
+  /** Say what a power-up does. Nothing stops for it: the round goes on. */
+  explain(lesson: Lesson): void {
+    const id = lesson === "reversed" ? "reverse" : lesson;
+    const def = powerup(id);
+    const help = [
+      lesson === "reversed" ? vi.reversed : vi.powerupHelp[id],
+      ...(def.kind === "item" ? [vi.lessonItem] : []),
+    ].join(", ");
+    const box = byId("lesson");
+    box.replaceChildren(img(powerupPicture(id)), vi.lesson(def.label, help));
+    box.hidden = false;
+    clearTimeout(this.lessonTimer);
+    this.lessonTimer = setTimeout(() => (box.hidden = true), LESSON_TIME);
+  }
+
   private updateScore(session: GameView, { score, respawns }: CtfState): void {
     const text = `${score.A}–${score.B}`;
     if (this.score !== text) {
@@ -201,6 +219,7 @@ export class Hud {
         ? `${session.match.round}/${session.roundLimit}`
         : String(session.match.round);
     byId("feed").replaceChildren();
+    byId("lesson").hidden = true;
     this.vitals.reset();
     // By then everybody knows.
     byId("hint").hidden = session.match.round > 1;

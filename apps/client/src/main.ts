@@ -21,6 +21,7 @@ import { DEFAULTS, effective, loadSettings, saveSettings, type Settings } from "
 import { isCalm, setMotion } from "./motion.ts";
 import { isDialogOpen, setUpDialog } from "./ui/dialog.ts";
 import { byId } from "./ui/dom.ts";
+import { FirstTimes } from "./ui/first-time.ts";
 import { Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
 import { Online } from "./ui/online.ts";
@@ -43,6 +44,7 @@ let highlights = new Highlights();
 const BUTTON_SIZES = [0.85, 1, 1.15];
 
 const controls = new Controls();
+const firstTimes = new FirstTimes(localStorage);
 const sound = new Sound(settings);
 const renderer = new Renderer(byId("cv") as HTMLCanvasElement);
 const hud = new Hud();
@@ -270,6 +272,8 @@ function frame(now: number): void {
     if (events.some((e) => e.type === "roundOver") && local()?.finished)
       daily.finish(local() as Session);
     sound.update(events, session);
+    const lesson = firstTimes.watch(events, session);
+    if (lesson) hud.explain(lesson);
     if (settings.vibration) vibrate(events, session.localIds);
     for (const h of highlights.watch(events, session.state, session.localIds)) {
       renderer.highlight(h);

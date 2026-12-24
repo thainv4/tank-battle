@@ -13,6 +13,9 @@ import { boomPicture, tankPicture, trackPicture } from "../render/art.ts";
 import { PLAYERS } from "../theme.ts";
 import { byId, el, img } from "./dom.ts";
 
+/** The model is free, and chosen in the menu. */
+const SLOTS = LOOK_SLOTS.filter((slot) => slot !== "model");
+
 /** The card where people choose how their tank looks. `wear` rejects when the service says no. */
 export function showWardrobe(
   worn: Look,
@@ -29,7 +32,7 @@ export function showWardrobe(
     }
   };
   byId("looks").replaceChildren(
-    ...LOOK_SLOTS.map((slot) => {
+    ...SLOTS.map((slot) => {
       const items = Object.keys(LOOKS[slot]).map((item) => {
         const look = { ...PLAIN_LOOK, [slot]: item };
         const open = mayWear(look, totals);
@@ -37,7 +40,7 @@ export function showWardrobe(
         const node = el(
           "button",
           { class: worn[slot] === item ? "on" : "" },
-          img(pictureOf(slot, look)),
+          img(pictureOf(slot, { ...look, model: worn.model })),
           el("span", {}, (vi.looks[slot] as Record<string, string>)[item] ?? item),
           ...(open || needs === null ? [] : [el("small", {}, vi.looks.locked(needs))]),
         );
@@ -54,6 +57,6 @@ export function showWardrobe(
 }
 
 function pictureOf(slot: LookSlot, look: Look): string {
-  if (slot === "pattern") return tankPicture(PLAYERS.p1, false, 4, look.pattern);
+  if (slot === "pattern") return tankPicture(PLAYERS.p1, false, 4, look);
   return slot === "track" ? trackPicture(look.track) : boomPicture(look.boom);
 }

@@ -14,6 +14,17 @@ export function shade(color: string, k: number): string {
   return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
+/** Mix a #rrggbb colour with white; `k` is the share of white. */
+export function tint(color: string, k: number): string {
+  const channel = (i: number) => {
+    const v = parseInt(color.slice(i, i + 2), 16);
+    return Math.round(v + (255 - v) * k)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
 /** Fill and/or outline the current path. */
 export function paint(g: Ctx, fill: string | null, lineWidth = 0, stroke = OUTLINE): void {
   if (fill) {

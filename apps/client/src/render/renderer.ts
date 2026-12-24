@@ -19,13 +19,14 @@ import {
   type Maze,
   type Tank,
 } from "@tank/core";
-import { PLAIN_LOOK } from "@tank/protocol";
 import type { Highlight } from "../game/highlights.ts";
 import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
 import { poseKey, type GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
 import { ART, COUNTDOWN, SCENERY, TEAM_COLORS } from "../theme.ts";
-import { paintFlag, paintPowerup, paintTank, paintTeam, traceHeart } from "./art.ts";
+import type { Look } from "@tank/protocol";
+import { paintFlag, paintPowerup, paintTeam, traceHeart } from "./art.ts";
+import { paintTank } from "./tanks.ts";
 import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { Decals, Layer, paintFloor, paintWalls } from "./layers.ts";
@@ -521,6 +522,11 @@ export class Renderer {
     paint(g, color, 3);
   }
 
+  private lookOf(t: Tank): { look?: Look } {
+    const look = this.session?.looks[t.id];
+    return look ? { look } : {};
+  }
+
   private drawTank(t: Tank, pose: { x: number; y: number; a: number }): void {
     const { g } = this;
     const v = this.visuals.get(t.id);
@@ -539,8 +545,11 @@ export class Renderer {
     if (t.buffs.safe > 0 && this.blink(8)) g.globalAlpha = 0.35;
     ellipse(g, 1.5, 5, 19, 15, SHADOW);
     g.rotate(pose.a);
-    const { pattern } = this.session?.looks[t.id] ?? PLAIN_LOOK;
-    paintTank(g, t.color, { flash: (v?.flash ?? 0) > 0, tread: v?.driven ?? 0, pattern });
+    paintTank(g, t.color, {
+      flash: (v?.flash ?? 0) > 0,
+      tread: v?.driven ?? 0,
+      ...this.lookOf(t),
+    });
     g.restore();
     this.drawSpinEffects(t, pose);
     const { shield } = t.buffs;
@@ -563,7 +572,7 @@ export class Renderer {
     g.save();
     g.translate(pose.x, y);
     g.rotate(pose.a);
-    paintTank(g, t.color, { dead: true });
+    paintTank(g, t.color, { dead: true, ...this.lookOf(t) });
     g.restore();
     this.drawName(t, { x: pose.x, y });
     g.globalAlpha = 1;

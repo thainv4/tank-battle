@@ -541,6 +541,14 @@ button:focus-visible {
   gap: 7px;
   margin-bottom: 10px;
 }
+#models {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#models img {
+  width: 100%;
+  max-width: 63px;
+  height: auto;
+}
 .wear button {
   display: flex;
   flex-direction: column;

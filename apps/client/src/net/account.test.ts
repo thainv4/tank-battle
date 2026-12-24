@@ -52,6 +52,15 @@ it("renames the account when another name was typed", async () => {
   expect(await client().identify("Bình")).toEqual({ name: "Bình", token: "token of Bình" });
 });
 
+it("takes the model chosen on this device along, and plays on without it", async () => {
+  const token = async (model: "cat" | "plain") => (await client().identify("An", model)).token;
+  expect(await token("plain")).toBe("token of An");
+  expect(calls).not.toContain("PUT me/look");
+  expect(await token("cat")).toBe("token of An"); // the service does not know the way there
+  answers["PUT me/look"] = () => ({ status: 200, body: me("An in a cat") });
+  expect(await token("cat")).toBe("token of An in a cat");
+});
+
 it("plays anonymously without the service, and keeps the account for later", async () => {
   stored.set("tank.device.v1", "secret");
   answers = {};

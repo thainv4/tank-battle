@@ -243,6 +243,6 @@ test("looks: unknown items become plain ones, and every item can be earned", () 
       const look = parseLook({ [slot]: item });
       expect(look[slot]).toBe(item);
       expect(mayWear(look, all)).toBe(true);
-      expect(mayWear(look, nothing)).toBe(item === "plain");
+      expect(mayWear(look, nothing)).toBe(item === "plain" || slot === "model");
     }
 });

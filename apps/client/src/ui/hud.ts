@@ -117,7 +117,7 @@ export class Hud {
         byId("round").textContent = String(e.wave);
         this.keepRun(session);
       } else if (e.type === "tankKilled") {
-        this.addFeed(session.state.tanks, e.by, e.tank, e.cause);
+        this.addFeed(session, e.by, e.tank, e.cause);
         const { ctf, tanks } = session.state;
         if (!ctf && session.humansDown && tanks.some((t) => t.alive)) this.showNote(session);
       } else if (e.type === "tankArrived" && !session.humansDown) byId("note").hidden = true;
@@ -228,7 +228,7 @@ export class Hud {
     chip.signature = signature;
     chip.node.classList.toggle("dead", !t.alive);
     chip.node.replaceChildren(
-      img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]?.pattern), "av"),
+      img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]), "av"),
       ...(isTeamId(t.side) ? [img(teamPicture(t.side), "tm", vi.teams[t.side])] : []),
       el("span", { class: "nm" }, t.name),
       ...(max > 1
@@ -328,7 +328,12 @@ export class Hud {
     );
   }
 
-  private addFeed(tanks: readonly Tank[], by: string, victimId: string, cause: KillCause): void {
+  private addFeed(
+    { state: { tanks }, looks }: GameView,
+    by: string,
+    victimId: string,
+    cause: KillCause,
+  ): void {
     const victim = tanks.find((t) => t.id === victimId);
     const killer = tanks.find((t) => t.id === by) ?? victim;
     if (!victim || !killer) return;
@@ -336,7 +341,7 @@ export class Hud {
     const entry = el(
       "div",
       {},
-      img(tankPicture(killer.color, self)),
+      img(tankPicture(killer.color, self, 4, looks[killer.id])),
       el(
         "span",
         {},
@@ -374,7 +379,10 @@ export class Hud {
     );
     const run = session.state.survival ? this.keepRun(session) : null;
     const champion = run ? isBetter(run, this.best) : session.champion !== null;
-    byId("overPic").replaceChildren(img(color ? tankPicture(color, false, 8) : boomPicture()));
+    const winner = session.state.tanks.find((t) => t.color === color);
+    byId("overPic").replaceChildren(
+      img(color ? tankPicture(color, false, 8, session.looks[winner?.id ?? ""]) : boomPicture()),
+    );
     byId("overTitle").textContent = title;
     // Online nobody has to press anything; say so instead of showing buttons.
     const next = champion ? vi.online.toLobby : vi.online.nextRound;

@@ -43,12 +43,16 @@ export class AccountClient {
     this.store = store;
   }
 
-  /** Who to join a room as; anonymous when there is no account to be had. */
-  async identify(name: string): Promise<{ name: string; token?: string }> {
+  /** Who to join a room as, with which model; anonymous when there is no account to be had. */
+  async identify(name: string, model?: Look["model"]): Promise<{ name: string; token?: string }> {
     try {
       let me = await this.signIn(name);
       if (name && me.account.name !== name)
         me = await this.request<SignedIn>("PATCH", "me", { name }, me.access);
+      const { look } = me.account;
+      if (model && look.model !== model)
+        // Rather the old model than no account.
+        me = await this.wear({ ...look, model }, me.access).catch(() => me);
       return { name: me.account.name, token: me.access };
     } catch {
       return { name };
@@ -97,7 +101,11 @@ export class AccountClient {
   /** Put on a look; rejects with status 403 when something in it is still locked. */
   async dress(look: Look): Promise<Account> {
     const { access } = await this.signIn();
-    return (await this.request<SignedIn>("PUT", "me/look", look, access)).account;
+    return (await this.wear(look, access)).account;
+  }
+
+  private wear(look: Look, access: string): Promise<SignedIn> {
+    return this.request("PUT", "me/look", look, access);
   }
 
   history(id: string, before: string | null = null): Promise<HistoryPage> {

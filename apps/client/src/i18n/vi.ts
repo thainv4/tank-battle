@@ -180,7 +180,19 @@ export const vi = {
   } satisfies Record<AchievementId, string>,
   earned: "Đã đạt",
   looks: {
-    slots: { pattern: "Hoa văn thân xe", track: "Vệt xích", boom: "Kiểu nổ của xe bạn hạ" },
+    slots: {
+      model: "Mẫu xe",
+      pattern: "Hoa văn thân xe",
+      track: "Vệt xích",
+      boom: "Kiểu nổ của xe bạn hạ",
+    },
+    model: {
+      plain: "Thép vàng",
+      crab: "Cua Nhỏ",
+      cat: "Mèo Con",
+      dino: "Khủng Long",
+      elephant: "Voi Chiến",
+    },
     pattern: {
       ...{ plain: "Trơn", stripes: "Sọc", dots: "Chấm bi", zigzag: "Zíc zắc" },
       ...{ camo: "Rằn ri", star: "Ngôi sao", crown: "Vương miện" },

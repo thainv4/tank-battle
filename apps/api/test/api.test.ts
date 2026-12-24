@@ -326,14 +326,20 @@ describe("matches", () => {
     const me = await guest("An");
     const dress = (look: unknown) => call<SignedIn>("PUT", "/me/look", look, me.access);
     expect(me.account.look).toEqual(PLAIN_LOOK);
-    const look = { ...PLAIN_LOOK, pattern: "dots" };
+    expect((await dress({ ...PLAIN_LOOK, model: "cat" })).body.account.look.model).toBe("cat");
+    const look = { ...PLAIN_LOOK, model: "dino", pattern: "dots" };
     expect((await dress(look)).status).toBe(403);
     await report(match([player(me, 1), player(null, 2)]));
     const { status, body } = await dress(look);
     expect([status, body.account.look]).toEqual([200, look]);
     expect(decodeJwt(body.access).look).toEqual(look);
     expect((await dress({ ...look, boom: "confetti" })).status).toBe(403);
-    for (const bad of [{ ...look, pattern: "gold" }, { pattern: "dots" }, { ...look, size: 2 }])
+    for (const bad of [
+      { ...look, pattern: "gold" },
+      { pattern: "dots" },
+      { ...look, model: "bus" },
+      { ...look, size: 2 },
+    ])
       expect((await dress(bad)).status).toBe(400);
     expect((await call("PUT", "/me/look", look)).status).toBe(401);
     expect((await call<Account>("GET", "/me", undefined, me.access)).body.look).toEqual(look);

@@ -6,7 +6,7 @@ import type {
   HumanSpec,
   MapStyle,
 } from "@tank/core";
-import { TEAMS } from "@tank/core";
+import { hasTeams, TEAMS } from "@tank/core";
 import { TEAM_SIZE } from "@tank/protocol";
 import { vi } from "./i18n/vi.ts";
 import { PLAYERS } from "./theme.ts";
@@ -88,11 +88,16 @@ function volumes(): Option["choices"] {
 /** Options that the others leave without a meaning. */
 export function hiddenOptions({ format }: Settings): OptionKey[] {
   if (format === "survival") return ["mode", "map", "bots", "difficulty", "items", "target"];
+  if (format === "ctf") return ["bots", "target"];
   return format === "teams" ? ["bots"] : [];
 }
 
-/** The settings a match is played with: survival decides most of them, so that records compare. */
+/**
+ * The settings a match is played with: survival decides most of them, so that records compare,
+ * and with flags one long round is the match.
+ */
 export function effective(s: Settings): Settings {
+  if (s.format === "ctf") return { ...s, target: 1 };
   if (s.format !== "survival") return s;
   const { map, difficulty, items } = DEFAULTS;
   return { ...s, mode: "solo", map, difficulty, items, target: 0, bots: 0 };
@@ -160,7 +165,7 @@ const HUMANS: Record<Mode, HumanSpec[]> = {
 /** Translate menu settings into a core game config. */
 export function toGameConfig(chosen: Settings): GameConfig {
   const s = effective(chosen);
-  const teams = s.format === "teams";
+  const teams = hasTeams(s.format);
   const people = HUMANS[s.mode];
   return {
     rules: "arcade",

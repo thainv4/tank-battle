@@ -1,10 +1,14 @@
 import {
   BOTS,
+  CTF,
   isTeamId,
   maxLives,
+  otherTeam,
+  timeLimitOf,
   POWERUPS,
   TEAMS,
   powerup,
+  type CtfState,
   type ItemId,
   type KillCause,
   type Tank,
@@ -17,6 +21,7 @@ import { vi } from "../i18n/vi.ts";
 import { CONFETTI } from "../theme.ts";
 import {
   boomPicture,
+  flagPicture,
   giftPicture,
   powerupPicture,
   starPicture,
@@ -40,6 +45,8 @@ export class Hud {
   private readonly chips = new Map<string, { node: HTMLElement; signature: string }>();
   private readonly wide = matchMedia(DESKTOP);
   private heldSignature = "";
+  /** Captures on display. */
+  private score = "";
   private online = false;
   private session: GameView | null = null;
   /** The record in survival before this run. */
@@ -111,7 +118,8 @@ export class Hud {
         this.keepRun(session);
       } else if (e.type === "tankKilled") {
         this.addFeed(session.state.tanks, e.by, e.tank, e.cause);
-        if (session.humansDown && session.state.tanks.some((t) => t.alive)) this.showNote(session);
+        const { ctf, tanks } = session.state;
+        if (!ctf && session.humansDown && tanks.some((t) => t.alive)) this.showNote(session);
       } else if (e.type === "tankArrived" && !session.humansDown) byId("note").hidden = true;
       else if (e.type === "roundOver") this.showResult(session, e.outcome);
       // Decided without a round result, because nobody was left to play against.
@@ -123,7 +131,10 @@ export class Hud {
   update(): void {
     const { session } = this;
     if (!session) return;
-    byId("time").textContent = formatTime(session.state.time);
+    const { ctf, config, time } = session.state;
+    // With flags the clock runs down, as time decides many a round.
+    byId("time").textContent = formatTime(ctf ? Math.max(0, timeLimitOf(config) - time) : time);
+    if (ctf) this.updateScore(session, ctf);
     byId("pause").hidden = !session.paused;
     const icon = session.paused ? "play" : "pause";
     const button = byId("bPause");
@@ -143,11 +154,32 @@ export class Hud {
     else this.updateHeld(own?.alive && second === undefined ? own.item : null);
   }
 
+  private updateScore(session: GameView, { score, respawns }: CtfState): void {
+    const text = `${score.A}–${score.B}`;
+    if (this.score !== text) {
+      this.score = text;
+      byId("round").replaceChildren(
+        img(teamPicture("A"), "", vi.teams.A),
+        text,
+        img(teamPicture("B"), "", vi.teams.B),
+      );
+    }
+    // Not by events: online they are up to a snapshot ahead of the state.
+    const waiting = session.humansDown && session.phase === "play";
+    byId("note").hidden = !waiting;
+    if (!waiting) return;
+    const left = respawns.filter((r) => session.localIds.includes(r.id)).map((r) => r.left);
+    byId("note").textContent = vi.ctf.back(Math.max(1, Math.ceil(Math.min(...left, CTF.respawn))));
+  }
+
   private resetRound(session: GameView): void {
-    const { survival } = session.state;
+    const { survival, config } = session.state;
+    const ctf = config.mode === "ctf";
+    this.score = "";
+    byId("game").classList.toggle("ctf", ctf);
     byId("game").classList.toggle("survival", !!survival);
     byId("roundLabel").parentElement?.classList.toggle("of", !!session.roundLimit);
-    byId("roundLabel").textContent = survival ? vi.survival.wave : vi.round;
+    byId("roundLabel").textContent = survival ? vi.survival.wave : ctf ? vi.ctf.score : vi.round;
     byId("round").textContent = survival
       ? "1"
       : session.roundLimit
@@ -185,7 +217,13 @@ export class Hud {
       ? []
       : POWERUPS.filter((p) => (p.kind === "buff" ? t.buffs[p.id] > 0 : t.item?.type === p.id));
     const max = maxLives(session.state.config);
-    const signature = [wins, t.kills, t.alive, t.lives, ...effects.map((p) => p.id)].join("|");
+    const { ctf } = session.state;
+    const flag = isTeamId(t.side) ? otherTeam(t.side) : null;
+    const carried = flag && ctf?.flags[flag].carrier === t.id ? [flag] : [];
+    const signature = [
+      ...[wins, t.kills, t.alive, t.lives, ...carried],
+      ...effects.map((p) => p.id),
+    ].join("|");
     if (signature === chip.signature) return;
     chip.signature = signature;
     chip.node.classList.toggle("dead", !t.alive);
@@ -203,9 +241,14 @@ export class Hud {
             ),
           ]
         : []),
-      el("span", { class: "ef" }, ...effects.map((p) => img(powerupPicture(p.id), "", p.label))),
+      el(
+        "span",
+        { class: "ef" },
+        ...carried.map((side) => img(flagPicture(side), "", vi.ctf.flag(side))),
+        ...effects.map((p) => img(powerupPicture(p.id), "", p.label)),
+      ),
       // One long round: only the tanks destroyed count, on every screen size.
-      ...(session.state.survival
+      ...(session.state.survival || ctf
         ? [img(boomPicture(), "st", vi.kills), el("b", { title: vi.kills }, String(t.kills))]
         : [
             img(starPicture(), "st"),

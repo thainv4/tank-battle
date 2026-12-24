@@ -20,6 +20,18 @@ export const vi = {
     newBest: "Kỷ lục mới!",
     again: "Chơi lại",
   },
+  ctf: {
+    score: "Cờ",
+    goal: (n: number) => `Cướp ${n} cờ là thắng`,
+    flag: (side: TeamId) => `Cờ của ${vi.teams[side]}`,
+    taken: "Cướp cờ!",
+    dropped: "Rơi cờ!",
+    returned: "Cờ đã về nhà",
+    captured: (side: TeamId) => `${vi.teams[side]} ghi điểm!`,
+    back: (s: number) => `Quay lại sau ${s} giây…`,
+    detail: (a: number, b: number) => `Tỉ số ${a} – ${b}`,
+    hint: "Lấy cờ địch mang về căn cứ!",
+  },
   settings: {
     format: "Thể thức",
     control: "Kiểu điều khiển",
@@ -34,10 +46,9 @@ export const vi = {
   },
   /** From silent to loud. */
   volume: ["Không", "Nhỏ", "To"],
-  format: { ffa: "Đấu tự do", teams: "Đồng đội 2v2", survival: "Sinh tồn" } satisfies Record<
-    GameMode,
-    string
-  >,
+  format: {
+    ...{ ffa: "Đấu tự do", teams: "Đồng đội 2v2", ctf: "Cướp cờ 2v2", survival: "Sinh tồn" },
+  } satisfies Record<GameMode, string>,
   /** Named after the symbol that marks the side. */
   teams: { A: "Đội Tam Giác", B: "Đội Vuông" } satisfies Record<TeamId, string>,
   control: {
@@ -64,6 +75,8 @@ export const vi = {
     "Tường gạch vỡ sau 2 phát, tường thép thì không. Bạn có 3 mạng, các đợt máy đông dần và bắn nhanh dần. Vòng đỏ nhấp nháy là chỗ xe sắp đáp xuống!",
   rules:
     "Tường gạch vỡ sau 2 phát, tường thép thì không. Mỗi xe có 3 mạng, trúng một phát mất 1. Từ giây 25, rìa sân sụp dần: chạy vào giữa!",
+  ctfRules:
+    "Chạm vào cờ địch để lấy, mang về căn cứ mình được 1 điểm; 3 điểm trước là thắng, hoặc hơn điểm sau 3 phút. Xe mang cờ nổ thì cờ rơi lại: đồng đội của cờ chạm vào là cờ về nhà. Hết 3 mạng thì 4 giây sau xe quay lại. Tường gạch vỡ sau 2 phát.",
   powerupHelp: {
     shield: "Chặn 1 phát",
     rapid: "Bắn nhanh",

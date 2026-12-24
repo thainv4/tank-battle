@@ -1,3 +1,4 @@
+import { CTF } from "@tank/core";
 import {
   DEFAULT_ROOM,
   parseName,
@@ -54,17 +55,18 @@ export const ROOM_OPTIONS: Option<keyof RoomSettings>[] = [
 
 /** Two against two decides these by itself. */
 export function hiddenRoomOptions({ mode }: RoomSettings): (keyof RoomSettings)[] {
+  if (mode === "ctf") return ["seats", "bots", "target"];
   return mode === "teams" ? ["seats", "bots"] : [];
 }
 
 /** One line that says what kind of room this is. */
 export function describeRoom(s: RoomSettings): string {
   return [
-    ...(s.mode === "teams" ? [vi.format.teams] : []),
+    ...(s.mode === "ffa" ? [] : [vi.format[s.mode]]),
     vi.control[s.control],
     vi.map[s.map],
     s.items ? vi.online.items : vi.online.noItems,
-    vi.online.firstTo(s.target),
+    s.mode === "ctf" ? vi.ctf.goal(CTF.goal) : vi.online.firstTo(s.target),
   ].join(" · ");
 }
 

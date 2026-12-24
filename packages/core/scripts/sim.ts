@@ -16,6 +16,7 @@ const { values } = parseArgs({
     rules: { type: "string", default: "arcade" },
     rounds: { type: "string", default: "200" },
     mode: { type: "string", default: "spin" },
+    format: { type: "string", default: "ffa" },
     map: { type: "string", default: "mixed" },
     difficulty: { type: "string", default: "normal" },
     bots: { type: "string", default: "6" },
@@ -57,10 +58,11 @@ const started = performance.now();
 const result = runBatch({
   rounds: int("rounds", values.rounds, 1),
   rules: oneOf<RulesId>("rules", values.rules, ["classic", "arcade"]),
+  mode: oneOf("format", values.format, ["ffa", "teams", "ctf"]),
   control: oneOf<ControlMode>("mode", values.mode, ["spin", "spinrev", "free"]),
   map: oneOf<MapStyle>("map", values.map, ["maze", "mixed", "open"]),
   difficulty: oneOf<Difficulty>("difficulty", values.difficulty, ["easy", "normal", "hard"]),
-  bots: int("bots", values.bots, 2),
+  bots: values.format === "ffa" ? int("bots", values.bots, 2) : 4,
   seed: int("seed", values.seed, 0),
   items: !values["no-items"],
 });
@@ -86,6 +88,12 @@ else {
       `timeouts ${pct(result.timeouts, result.rounds)}`,
       `self-kills ${pct(result.selfKills, result.deaths)}`,
       `zone ${pct(result.zoneKills, result.deaths)}`,
+      ...(values.format === "ffa"
+        ? []
+        : [
+            `A wins ${pct(result.teams.A, result.teams.A + result.teams.B)} of the decided`,
+            `captures/round ${(result.captures / result.rounds).toFixed(2)}`,
+          ]),
       `took ${((performance.now() - started) / 1000).toFixed(1)}s`,
     ].join(" · "),
   );

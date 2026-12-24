@@ -72,6 +72,13 @@ const EFFECTS = {
   zoneClosed: [hiss("lowpass", 500, 60, 1.1, 0.6), tone("sine", 70, 28, 0.9, 0.35)],
   waveStarted: tune("sawtooth", [392, 392, 587], 0.17, 0.2, 0.13),
   tankArrived: [tone("triangle", 760, 150, 0.2, 0.22), hiss("lowpass", 900, 150, 0.2, 0.32, 0.12)],
+  /** Our tank has their flag; one of them has ours. */
+  flagTaken: tune("square", [659, 880, 1109], 0.07, 0.12, 0.1),
+  flagStolen: tune("sawtooth", [740, 554, 740, 554], 0.11, 0.12, 0.1),
+  flagDropped: tune("triangle", [660, 440], 0.09, 0.16, 0.16),
+  flagReturned: tune("sine", [523, 659, 784], 0.08, 0.18, 0.13),
+  flagCaptured: tune("triangle", [659, 784, 988, 1319], 0.09, 0.24, 0.15),
+  flagLost: tune("triangle", [494, 415, 330], 0.13, 0.24, 0.14),
   countdown: [tone("sine", 660, 660, 0.12, 0.25), tone("triangle", 1320, 1320, 0.06, 0.09)],
   go: [tone("sine", 990, 990, 0.32, 0.21), tone("triangle", 1485, 1485, 0.25, 0.1)],
   roundWon: tune("triangle", [523, 659, 784, 1047], 0.1, 0.22, 0.15),
@@ -193,6 +200,11 @@ function idsOf(e: SessionEvent, { state, localIds }: Scene): CueId[] {
     // Another ghost's fumbling is nobody else's business.
     case "dropRefused":
       return localIds.includes(e.tank) ? ["refused"] : [];
+    // `side` is the one whose flag it is.
+    case "flagTaken":
+      return [isOurs(e.side, state, localIds) ? "flagStolen" : "flagTaken"];
+    case "flagCaptured":
+      return [isOurs(e.side, state, localIds) ? "flagLost" : "flagCaptured"];
     case "roundOver":
       if (e.outcome === "win")
         return [isOurs(e.winner, state, localIds) ? "roundWon" : "roundLost"];
@@ -217,7 +229,7 @@ function placeOf(
   { state, localIds }: Scene,
 ): Pick<PlacedCue, "pan" | "gain"> {
   const pan = Math.max(-1, Math.min(1, (e.x / ARENA.width) * 2 - 1)) * WIDTH;
-  if ("tank" in e && localIds.includes(e.tank)) return { pan, gain: 1 };
+  if ("tank" in e && e.tank !== null && localIds.includes(e.tank)) return { pan, gain: 1 };
   const ears = state.tanks.filter((t) => (t.alive || t.ghost) && localIds.includes(t.id));
   if (!ears.length) return { pan, gain: WATCHING };
   const distance = Math.min(...ears.map((t) => Math.hypot(t.x - e.x, t.y - e.y)));

@@ -1,4 +1,4 @@
-import { TEAMS, type TeamId } from "@tank/core";
+import { hasTeams, TEAMS, type TeamId } from "@tank/core";
 import {
   parseName,
   parseRoomCode,
@@ -194,7 +194,7 @@ export class Online {
     byId("roomCode").textContent = lobby.code;
     byId("roomInfo").textContent = describeRoom(lobby.settings);
     byId("players").replaceChildren(
-      ...(lobby.settings.mode === "teams"
+      ...(hasTeams(lobby.settings.mode)
         ? TEAMS.flatMap((side) => {
             const people = lobby.players.filter((p) => p.side === side);
             return [this.sideRow(side, lobby, people), ...this.rows(lobby, people, TEAM_SIZE)];

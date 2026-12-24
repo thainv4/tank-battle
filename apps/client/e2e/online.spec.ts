@@ -94,6 +94,36 @@ test("two friends on one side play a whole match against two bots", async ({ pag
   await other.context().close();
 });
 
+test("two friends on one side play capture the flag to the end", async ({ page, browser }) => {
+  test.setTimeout(300_000); // the longest round takes three minutes, and a tie another one
+  await openOnline(page, "Thái");
+  const form = page.locator("#roomOpts");
+  await form.getByRole("button", { name: "Cướp cờ 2v2" }).click();
+  await expect(form.getByText("Thắng trước")).toBeHidden();
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Tạo phòng" }).click();
+  await expect(page.locator("#roomCode")).toHaveText(/^[A-Z]{4}$/);
+  await expect(page.locator("#roomInfo")).toContainText("Cướp 3 cờ là thắng");
+  const code = (await page.locator("#roomCode").textContent()) ?? "";
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(`/?room=${code}`);
+  await other.getByLabel("Tên của bạn").fill("Lan");
+  await other.getByRole("button", { name: "Vào phòng" }).click();
+  await other.getByRole("button", { name: "Sang đội này" }).click();
+  await expect(page.getByRole("button", { name: "Sang đội này" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  for (const p of [page, other]) {
+    await expect(p.locator(".chip")).toHaveCount(4);
+    await expect(p.locator("#round")).toHaveText("0–0");
+  }
+  // Nobody defends the flag of these two, so the bots get theirs.
+  for (const p of [page, other]) {
+    await expect(p.locator("#overTitle")).toHaveText(/^Đội .+ thắng!$/, { timeout: 200_000 });
+    await expect(p.locator("#overSub")).toContainText("Tỉ số");
+  }
+  await other.context().close();
+});
+
 test("a wrong code is explained", async ({ page }) => {
   await openOnline(page, "");
   const code = page.getByLabel("Vào phòng của bạn bè bằng mã");

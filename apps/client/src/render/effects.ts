@@ -1,10 +1,10 @@
 import type { Look } from "@tank/protocol";
-import { areFoes, ARENA, clamp, powerup, type GameState } from "@tank/core";
+import { areFoes, ARENA, clamp, otherTeam, powerup, type GameState } from "@tank/core";
 import type { Highlight } from "../game/highlights.ts";
 import type { SessionEvent } from "../game/session.ts";
 import type { GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
-import { ART, CONFETTI, SCENERY } from "../theme.ts";
+import { ART, CONFETTI, SCENERY, TEAM_COLORS } from "../theme.ts";
 import { traceHeart } from "./art.ts";
 import type { Decals } from "./layers.ts";
 import { dot, OUTLINE, paint, spikes, type Ctx } from "./shapes.ts";
@@ -96,6 +96,28 @@ export class Effects {
       case "zoneClosed":
         this.addShake(8);
         break;
+      case "go":
+        if (state.ctf) this.banner(vi.ctf.hint, 30);
+        break;
+      case "flagTaken":
+        this.ring(e.x, e.y, 46, 0.5, TEAM_COLORS[e.side]);
+        this.label(e.x, e.y - 50, vi.ctf.taken, ART.gold, 22);
+        break;
+      case "flagDropped":
+        this.ring(e.x, e.y, 40, 0.5, TEAM_COLORS[e.side]);
+        this.label(e.x, e.y - 50, vi.ctf.dropped, ART.white, 20);
+        break;
+      case "flagReturned":
+        this.ring(e.x, e.y, 46, 0.5, TEAM_COLORS[e.side]);
+        this.label(e.x, e.y - 50, vi.ctf.returned, ART.white, 18);
+        break;
+      case "flagCaptured": {
+        const winner = otherTeam(e.side);
+        this.ring(e.x, e.y, 60, 0.6, TEAM_COLORS[winner]);
+        for (const color of CONFETTI) this.burst(e.x, e.y, color, 6, 240);
+        this.banner(vi.ctf.captured(winner), 34);
+        break;
+      }
       case "gunLocked":
         this.ring(e.x, e.y, 26, 0.3, powerup("lock").color);
         break;
@@ -112,16 +134,7 @@ export class Effects {
         if (taker && def.kind === "buff" && def.on === "foes")
           for (const t of state.tanks)
             if (t.alive && areFoes(t, taker)) this.ring(t.x, t.y, 34, 0.5, color);
-        this.list.push({
-          kind: "text",
-          x: e.x,
-          y: e.y - 24,
-          life: 1.1,
-          max: 1.1,
-          text,
-          color,
-          size: 17,
-        });
+        this.label(e.x, e.y - 24, text, color, 17);
         break;
       }
       default:
@@ -220,6 +233,11 @@ export class Effects {
       drawText(g, f.text, x, y, size, f.color, size * 0.26);
     }
     g.globalAlpha = 1;
+  }
+
+  /** A word that rises from where something happened. */
+  private label(x: number, y: number, text: string, color: string, size: number): void {
+    this.list.push({ kind: "text", x, y, life: 1.1, max: 1.1, text, color, size });
   }
 
   /** Words for everybody, at the top of the arena. */

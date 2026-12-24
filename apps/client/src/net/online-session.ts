@@ -235,7 +235,8 @@ export class OnlineSession implements GameView {
     if (!a) return;
     applySnapshot(state, a);
     // The server does not say so, but this is when it decides: the zone stops then.
-    if (state.endAt === null && a.phase === "play" && livingSides(state).size <= 1)
+    const last = !state.ctf && livingSides(state).size <= 1;
+    if (state.endAt === null && a.phase === "play" && last)
       state.endAt = state.time + ROUND.endDelay;
     const gone = Math.max(0, this.playhead - a.tick);
     this.alpha = b ? Math.min(1, gone / (b.tick - a.tick)) : 1;

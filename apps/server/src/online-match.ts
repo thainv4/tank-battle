@@ -1,5 +1,6 @@
 import {
   hashState,
+  hasTeams,
   MatchRecorder,
   type GameConfig,
   type MatchEvent,
@@ -177,7 +178,7 @@ export class OnlineMatch {
 
   result(id: string, rated: boolean, startedAt: Date, endedAt: Date): MatchResult {
     const { match } = this.recorder;
-    const teams = this.settings.mode === "teams";
+    const teams = hasTeams(this.settings.mode);
     // A team has two places: who only helped out in an earlier round does not count.
     const last = new Set(match.game.tanks.map((t) => t.id));
     const bots = teams ? this.bots.filter((b) => last.has(b.id)) : this.bots;
@@ -234,9 +235,11 @@ export class OnlineMatch {
   }
 
   private note(events: readonly MatchEvent[]): void {
+    // With flags a bot drives on for those who left, but not for their account.
+    const driven = (id: string) => !this.recorder.match.game.ctf || !this.leavers.includes(id);
     for (const e of events) {
       this.events.push([this.tick, e]);
-      if (e.type === "tankKilled" && e.by !== e.tank)
+      if (e.type === "tankKilled" && e.by !== e.tank && driven(e.by))
         this.kills.set(e.by, (this.kills.get(e.by) ?? 0) + 1);
       else if (e.type === "roundOver") {
         this.rounds++;
@@ -252,7 +255,9 @@ export class OnlineMatch {
   private noteBots(): void {
     for (const { botId, id, name, color, side } of this.recorder.match.game.tanks) {
       this.sides.set(id, side);
-      if (botId !== null && !this.bots.some((b) => b.id === id))
+      // A bot may be driving the tank of somebody who left before the first round.
+      const isPerson = this.entrants.some((e) => e.id === id);
+      if (botId !== null && !isPerson && !this.bots.some((b) => b.id === id))
         this.bots.push({ id, name, color });
     }
   }

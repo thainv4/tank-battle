@@ -101,7 +101,8 @@ export class Session implements GameView {
 
   /** Somebody at this device flies on as a ghost, or is about to come back. */
   private get stillIn(): boolean {
-    return this.state.survival !== undefined || this.state.tanks.some((t) => t.ghost);
+    if (this.state.survival || this.state.ctf) return true;
+    return this.state.tanks.some((t) => t.ghost);
   }
 
   /** Move on to the next round, or to a new match once this one is decided. */

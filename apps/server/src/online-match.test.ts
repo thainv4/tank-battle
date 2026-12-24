@@ -89,6 +89,27 @@ test("team mates share the place, and the record of a team match replays", () =>
   }
 });
 
+test("capture the flag: a bot drives on for whoever leaves, and the record replays", () => {
+  const settings = { ...DEFAULT_ROOM, mode: "ctf" as const, seats: 4, target: 1 };
+  const m = new OnlineMatch(settings, [{ ...people[0], side: "A" } as (typeof people)[0]], 5);
+  for (let i = 0; i < 1500; i++) m.step();
+  m.drop("p1");
+  const kills = result(m).players.find((p) => p.userId !== null)?.kills;
+  while (!m.decided) m.step();
+  const { players } = result(m);
+  expect(players).toHaveLength(4);
+  expect(players.at(-1)).toMatchObject({ userId: "user-p1", left: true, wins: 0, kills });
+  expect(replayMatch(m.record).divergedAt).toBeNull();
+});
+
+test("whoever leaves before the first tick is listed once", () => {
+  const settings = { ...DEFAULT_ROOM, mode: "ctf" as const, seats: 4, target: 1 };
+  const m = new OnlineMatch(settings, people, 5);
+  m.drop("p1");
+  while (!m.decided) m.step();
+  expect(result(m).players).toHaveLength(4);
+});
+
 test("whoever leaves a team comes last, even if the side goes on to win", () => {
   const four = ["p1", "p2", "p3", "p4"].map((id, i) => ({
     ...{ id, name: id, color: "#fff", userId: id },

@@ -8,15 +8,15 @@ export type Difficulty = "easy" | "normal" | "hard";
 
 /**
  * `ffa`: everybody for themselves; `teams`: two sides, whose weapons spare their own;
- * `survival`: one human against waves of bots.
+ * `ctf`: two sides that steal each other's flag; `survival`: one human against waves of bots.
  */
-export type GameMode = "ffa" | "teams" | "survival";
+export type GameMode = "ffa" | "teams" | "ctf" | "survival";
 
 export interface HumanSpec {
   id: string;
   name: string;
   color: string;
-  /** Wanted side in `teams`; missing = wherever somebody is needed. */
+  /** Wanted side in a team game; missing = wherever somebody is needed. */
   side?: TeamId;
 }
 
@@ -181,6 +181,25 @@ export interface GameState {
   pickups: Pickup[];
   /** Only in `survival`. */
   survival?: SurvivalState;
+  /** Only in `ctf`. */
+  ctf?: CtfState;
+}
+
+export interface Flag {
+  x: number;
+  y: number;
+  /** Id of the tank that has it; it is always one of the other side. */
+  carrier: string | null;
+  /** Seconds until a flag lying around goes home; 0 while it is there or carried. */
+  left: number;
+}
+export interface CtfState {
+  /** Flags brought home, by the side that stole them. */
+  score: Record<TeamId, number>;
+  /** By the side they belong to. */
+  flags: Record<TeamId, Flag>;
+  /** Destroyed tanks that are back in `left` seconds. */
+  respawns: { id: string; left: number }[];
 }
 
 export interface SurvivalState {
@@ -245,5 +264,10 @@ export type GameEvent =
   | { type: "waveStarted"; wave: number }
   /** A tank joined in the middle of a round, or came back. */
   | { type: "tankArrived"; tank: string; x: number; y: number }
+  /** `side` is the one whose flag it is; `tank` null: it lay there for too long. */
+  | { type: "flagTaken"; side: TeamId; tank: string; x: number; y: number }
+  | { type: "flagDropped"; side: TeamId; x: number; y: number }
+  | { type: "flagReturned"; side: TeamId; tank: string | null; x: number; y: number }
+  | { type: "flagCaptured"; side: TeamId; tank: string; x: number; y: number }
   /** `winner` is a side, see `Tank.side`. */
   | { type: "roundOver"; outcome: RoundOutcome; winner: string | null };

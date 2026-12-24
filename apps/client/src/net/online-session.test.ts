@@ -126,7 +126,7 @@ class World {
       ...{ tick: this.tick, resumed: false, seq: 0, round, target, wins: { ...wins } },
       ...{
         rules: game.config.rules,
-        mode: "ffa",
+        mode: game.config.mode ?? "ffa",
         looks: {},
         control: game.config.control,
         map: game.config.map,
@@ -230,6 +230,26 @@ test.each([0, 9])("driving on through a wall that falls is smooth (speed buff: %
   const steps = w.shown.slice(1).map((s, i) => s.x - (w.shown[i]?.x ?? 0));
   expect(Math.max(...steps)).toBeLessThan(8);
   expect(Math.max(...w.shown.map((s) => Math.abs(s.y - 280)))).toBeLessThan(1);
+});
+
+test("with flags: whoever is destroyed is back at the start, without sliding there", () => {
+  const w = new World(50, { mode: "ctf", bots: 2 });
+  w.run(4, () => IDLE);
+  const me = w.match.game.tanks[0];
+  if (!me || !w.session) throw new Error("not running");
+  const start = { x: me.x, y: me.y };
+  const wreck = { x: 440, y: 280 };
+  Object.assign(me, { ...wreck, alive: false, lives: 0 });
+  w.run(1, () => IDLE);
+  expect(w.session.humansDown).toBe(true);
+  expect(w.session.state.ctf?.respawns).toMatchObject([{ id: "p1" }]);
+  w.shown.length = 0;
+  w.run(3.5, () => IDLE);
+  expect(w.session.humansDown).toBe(false);
+  expect(w.shown.length).toBeGreaterThan(10);
+  for (const s of w.shown) expect(Math.hypot(s.x - start.x, s.y - start.y)).toBeLessThan(20);
+  expect(w.session.previous.get("p1")).toBeUndefined();
+  expect(w.session.state.endAt).toBeNull();
 });
 
 test("after a reload the buttons work at once", () => {

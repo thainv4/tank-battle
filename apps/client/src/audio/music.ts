@@ -1,4 +1,4 @@
-import { livingSides, unsafeRings, zoneOf, zoneTime } from "@tank/core";
+import { CTF, livingSides, TEAMS, unsafeRings, zoneOf, zoneTime } from "@tank/core";
 import type { GameView } from "../game/view.ts";
 import { hiss, tone, type Voice } from "./voice.ts";
 
@@ -117,13 +117,21 @@ export function notesAt(song: Song, step: number, tension: number): Voice[] {
 
 /** Waves of survival at which the music gets fuller. */
 const WAVES = [4, 8];
+/** With flags: how long before the end of the time it gets exciting. */
+const LAST_SECONDS = 30;
 
 /** How tense the game is, from 0 (nothing is happening) to 3. */
 export function tensionOf(view: Pick<GameView, "state" | "phase">): number {
   const { state, phase } = view;
   if (phase !== "play") return 0;
-  const { survival, config } = state;
+  const { survival, ctf, config } = state;
   if (survival) return 1 + WAVES.filter((w) => survival.wave >= w).length;
+  if (ctf) {
+    const stolen = TEAMS.some((side) => ctf.flags[side].carrier !== null);
+    const late = state.time > CTF.timeLimit - LAST_SECONDS;
+    const close = TEAMS.some((side) => ctf.score[side] === CTF.goal - 1);
+    return 1 + Number(stolen) + Number(late || close);
+  }
   const shrinking = unsafeRings(zoneOf(config), zoneTime(state)) > 0;
   const sides = new Set(state.tanks.map((t) => t.side)).size;
   // A duel is one from the beginning: that alone does not make it the end.

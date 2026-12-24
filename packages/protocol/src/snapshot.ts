@@ -8,7 +8,9 @@ import {
   noBuffs,
   POWERUPS,
   STEEL,
+  TEAMS,
   type Bullet,
+  type CtfState,
   type GameState,
   type MatchEvent,
   type MatchState,
@@ -38,6 +40,11 @@ export type SnapshotWire = [
   pickups: number[][],
   /** Every brick wall that was hit so far: edge * `BRICK_HITS` + hits left. */
   walls: number[],
+  /**
+   * Captures of A and B; per flag its place, the tank that has it and the time until it goes home;
+   * then tank and time for everybody who is about to come back. Empty without flags.
+   */
+  ctf: number[],
   /** What happened since the previous snapshot, with the tick it happened at. */
   events: [tick: number, event: MatchEvent][],
 ];
@@ -74,6 +81,7 @@ export interface Snapshot {
   missiles: Missile[];
   pickups: Pickup[];
   walls: { edge: number; left: number }[];
+  ctf: CtfState | null;
   events: [tick: number, event: MatchEvent][];
 }
 
@@ -145,6 +153,7 @@ export function encodeSnapshot(
     game.maze.bricks.flatMap((left, edge) =>
       left >= 0 && left < BRICK_HITS ? [edge * BRICK_HITS + left] : [],
     ),
+    game.ctf ? encodeCtf(game.ctf, owner) : [],
     events.map(([at, e]) => [at, roundEvent(e)]),
   ];
 }
@@ -152,7 +161,7 @@ export function encodeSnapshot(
 /** `tankIds`: ids of the round's tanks in order, see `RoundInit`. */
 export function decodeSnapshot(wire: SnapshotWire, tankIds: readonly string[]): Snapshot {
   const [tick, gameTick, phase, countdown, acks, tanks, bullets, mines, missiles, ...rest] = wire;
-  const [pickups, walls, events] = rest;
+  const [pickups, walls, ctf, events] = rest;
   const owner = (i: number) => tankIds[i] ?? "";
   return {
     tick,
@@ -211,7 +220,39 @@ export function decodeSnapshot(wire: SnapshotWire, tankIds: readonly string[]): 
       return def ? [{ id, x: x / POS, y: y / POS, type: def.id, age: age * DT, taken: false }] : [];
     }),
     walls: walls.map((n) => ({ edge: Math.floor(n / BRICK_HITS), left: n % BRICK_HITS })),
+    ctf: ctf.length ? decodeCtf(ctf, tankIds) : null,
     events,
+  };
+}
+
+/** Numbers per flag, and in front of those who come back. */
+const FLAG_FIELDS = 4;
+const CTF_FIELDS = 2 + 2 * FLAG_FIELDS;
+
+function encodeCtf({ score, flags, respawns }: CtfState, indexOf: (id: string) => number) {
+  return [
+    ...TEAMS.map((side) => score[side]),
+    ...TEAMS.flatMap((side) => {
+      const { x, y, carrier, left } = flags[side];
+      return [pos(x), pos(y), carrier === null ? NOTHING : indexOf(carrier), time(left)];
+    }),
+    ...respawns.flatMap((r) => [indexOf(r.id), time(r.left)]),
+  ];
+}
+
+function decodeCtf(wire: number[], tankIds: readonly string[]): CtfState {
+  const at = (i: number) => wire[i] ?? 0;
+  const flag = (i: number) => ({
+    ...{ x: at(i) / POS, y: at(i + 1) / POS },
+    ...{ carrier: tankIds[at(i + 2)] ?? null, left: at(i + 3) * DT },
+  });
+  const respawns: CtfState["respawns"] = [];
+  for (let i = CTF_FIELDS; i + 1 < wire.length; i += 2)
+    respawns.push({ id: tankIds[at(i)] ?? "", left: at(i + 1) * DT });
+  return {
+    score: { A: at(0), B: at(1) },
+    flags: { A: flag(2), B: flag(2 + FLAG_FIELDS) },
+    respawns,
   };
 }
 
@@ -252,6 +293,7 @@ export function applySnapshot(state: GameState, s: Snapshot): void {
   state.mines = s.mines;
   state.missiles = s.missiles;
   state.pickups = s.pickups;
+  if (s.ctf) state.ctf = s.ctf;
   for (const { edge, left } of s.walls)
     if (state.maze.bricks[edge] !== left) damageWall(state.maze, edge, left);
 }

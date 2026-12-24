@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { choose, DEFAULTS, shown, parseSettings, toGameConfig } from "./settings.ts";
+import { choose, DEFAULTS, effective, shown, parseSettings, toGameConfig } from "./settings.ts";
 
 test("stored settings survive a round trip", () => {
   const s = { ...DEFAULTS, mode: "duo" as const, bots: 0, items: false, sound: false };
@@ -30,6 +30,12 @@ test("teams: two against two, with the people of this device on the same side", 
   };
   expect(config("solo")).toEqual(["teams", 3, "A"]);
   expect(config("duo")).toEqual(["teams", 2, "A", "A"]);
+});
+
+test("capture the flag: two against two, and one round is the match", () => {
+  const s = { ...DEFAULTS, format: "ctf", bots: 6, target: 5 } as const;
+  expect(toGameConfig(s)).toMatchObject({ mode: "ctf", bots: 3, humans: [{ side: "A" }] });
+  expect(effective(s).target).toBe(1);
 });
 
 test("survival is one person against the waves, whatever else was chosen", () => {

@@ -1,15 +1,24 @@
 import { ARENA, DT } from "./data/arena.ts";
-import { BOT_TUNING as T, DIFFICULTY, personalityOf, type Personality } from "./data/bots.ts";
+import {
+  BOT_TUNING as T,
+  CTF_BOT,
+  DIFFICULTY,
+  personalityOf,
+  type Personality,
+} from "./data/bots.ts";
 import { RULES } from "./data/rules.ts";
-import { BULLET } from "./data/tank.ts";
+import { BULLET, TANK } from "./data/tank.ts";
+import { errandOf } from "./errand.ts";
 import { canTake, keepOf } from "./lives.ts";
 import { angleDiff, atan2, cos, distance, hypot, sin } from "./math.ts";
 import { cellCenter, cellIndex, lineOfSight, nextStep, steelWalls } from "./maze.ts";
 import { nextRandom } from "./rng.ts";
 import { areFoes, isSpared } from "./sides.ts";
 import { difficultyOf } from "./survival.ts";
-import type { Difficulty, GameState, Inputs, Tank, TankInput } from "./types.ts";
+import type { Difficulty, GameState, Inputs, Tank, TankInput, Wall } from "./types.ts";
 import { isOutside, ringOf, unsafeRings, zoneOf } from "./zone.ts";
+
+type Point = Pick<Tank, "x" | "y">;
 
 /**
  * `inputs` plus the built-in AI as controller for every bot tank that has no entry yet. Explicit
@@ -68,6 +77,19 @@ export function botInput(
     fire: m.aim && off < m.aimTolerance,
     item,
   };
+}
+
+/** Whether a tank can drive straight from one point to another. */
+function isClear(walls: readonly Wall[], a: Point, b: Point): boolean {
+  const angle = atan2(b.y - a.y, b.x - a.x);
+  const [dx, dy] = [-sin(angle) * TANK.radius, cos(angle) * TANK.radius];
+  return [1, -1].every((side) =>
+    lineOfSight(
+      walls,
+      { x: a.x + dx * side, y: a.y + dy * side },
+      { x: b.x + dx * side, y: b.y + dy * side },
+    ),
+  );
 }
 
 /** Update the bot's intent; returns whether to use the held item. */
@@ -132,6 +154,35 @@ function think(state: GameState, t: Tank, p: Personality, difficulty: Difficulty
     }
   }
 
+  const errand = errandOf(state, t);
+  /** Heading towards a point: straight to the furthest cell on the way that a tank gets to. */
+  const wayTo = (to: Point): number => {
+    const goal = [cellIndex(to)];
+    const step = nextStep(state.maze, here, goal, isSafe);
+    let next = step === null ? to : cellCenter(step);
+    for (let cell = step; cell !== null;) {
+      cell = nextStep(state.maze, cell, goal, isSafe);
+      const further = cell === null ? to : cellCenter(cell);
+      if (!isClear(state.maze.walls, t, further)) break;
+      next = further;
+    }
+    return atan2(next.y - t.y, next.x - t.x);
+  };
+  if (errand?.urgent) {
+    m.angle = m.wander > 0 ? m.wanderAngle : wayTo(errand);
+    for (const e of state.tanks) {
+      if (!e.alive || !areFoes(e, t) || !lineOfSight(state.maze.walls, t, e)) continue;
+      const angle = atan2(e.y - t.y, e.x - t.x);
+      if (Math.abs(angleDiff(angle, m.angle)) > CTF_BOT.passing) continue;
+      m.angle = angle + (nextRandom(state) * 2 - 1) * p.err * level.err;
+      m.aim = true;
+      m.aimTolerance = T.aimTolerance;
+      m.fire = Math.abs(angleDiff(m.angle, t.a)) < T.fireTolerance && t.cooldown <= 0;
+      break;
+    }
+    return false;
+  }
+
   const { botKeep, pickups } = RULES[state.config.rules];
   const { botDetour } = pickups;
   if (m.seeker && botDetour > 0) {
@@ -192,6 +243,15 @@ function think(state: GameState, t: Tank, p: Personality, difficulty: Difficulty
   };
   if (m.wander > 0 && !isOutside(ahead, unsafe)) {
     m.angle = m.wanderAngle;
+    return useItem;
+  }
+
+  if (errand) {
+    if (distance(t, errand) > errand.within) m.angle = wayTo(errand);
+    else {
+      m.thrust = false;
+      m.angle = null;
+    }
     return useItem;
   }
 

@@ -106,5 +106,6 @@ const isDownOrBot = (t: Tank) => t.botId !== null || !t.alive;
 export function isDecided(state: GameState): boolean {
   // Between two waves there is nobody either, but more are coming.
   if (state.survival) return state.survival.lives <= 0 && state.tanks.every(isDownOrBot);
+  if (state.ctf) return false; // flags decide, and everybody comes back
   return livingSides(state).size <= 1;
 }

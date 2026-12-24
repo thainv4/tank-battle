@@ -39,6 +39,11 @@ export function tipFor({ mode, control }: ModeAndControl): string {
   return control === "free" ? vi.tip.soloFree : vi.tip.soloSpin;
 }
 
+function rulesOf({ format }: Settings): string {
+  if (format === "survival") return vi.survivalRules;
+  return format === "ctf" ? vi.ctfRules : vi.rules;
+}
+
 /** Contents of the "how to play" panel. */
 export function helpContent(s: Settings): HTMLElement[] {
   const keys = keyHints(effective(s)).map((group) => el("div", { class: "keys" }, ...group));
@@ -47,7 +52,7 @@ export function helpContent(s: Settings): HTMLElement[] {
   );
   return [
     el("h2", {}, vi.howTo),
-    el("p", {}, `${vi.how[s.control]} ${s.format === "survival" ? vi.survivalRules : vi.rules}`),
+    el("p", {}, `${vi.how[s.control]} ${rulesOf(s)}`),
     ...keys,
     el("div", { class: "pus" }, ...powerups),
   ];

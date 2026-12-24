@@ -1,7 +1,8 @@
 import { COUNTDOWN } from "./data/arena.ts";
 import { BOTS } from "./data/bots.ts";
 import { nextRandom } from "./rng.ts";
-import { createGame, forfeitTank, step } from "./simulate.ts";
+import { hasTeams } from "./sides.ts";
+import { createGame, forfeitTank, handToBot, step } from "./simulate.ts";
 import type { GameConfig, GameEvent, GameState, HumanSpec, Inputs } from "./types.ts";
 
 /** Game events plus the match flow around the rounds. */
@@ -86,14 +87,19 @@ export function nextRound(match: MatchState): void {
 /**
  * A human leaves the match for good: their tank blows up and they are missing from the following
  * rounds. When fewer than two tanks would be left to play on, the remaining one takes the match.
- * In a team game a bot fills in from the next round on, so that nobody is left outnumbered.
+ * In a team game a bot fills in from the next round on, so that nobody is left outnumbered; with
+ * flags it takes over the tank at once.
  */
 export function dropPlayer(match: MatchState, id: string): MatchEvent[] {
   const { humans, bots } = match.config;
   if (!humans.some((h) => h.id === id)) return [];
   const rest = humans.filter((h) => h.id !== id);
-  const teams = match.config.mode === "teams";
+  const teams = hasTeams(match.config.mode);
   match.config = { ...match.config, humans: rest, bots: teams ? bots + 1 : bots };
+  if (match.game.ctf) {
+    handToBot(match.game, id);
+    return [];
+  }
   const events: MatchEvent[] = forfeitTank(match.game, id);
   if (teams || match.champion !== null || rest.length + Math.min(bots, BOTS.length) > 1)
     return events;

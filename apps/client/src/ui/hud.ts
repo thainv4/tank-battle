@@ -161,6 +161,7 @@ export class Hud {
     }
     for (const t of session.state.tanks) this.updateChip(session, t);
     this.vitals.update(session);
+    byId("bSkip").hidden = !session.canSkip;
     const { survival } = session.state;
     if (survival) {
       const hearts = "♥".repeat(Math.max(0, survival.lives));
@@ -443,7 +444,7 @@ export class Hud {
   private placeFeed(): void {
     if (this.wide.matches) byId("feedDesk").append(byId("feed"));
     else if (this.tall.matches) byId("feedTall").append(byId("feed"));
-    else byId("stage").insertBefore(byId("feed"), byId("note"));
+    else byId("cv").after(byId("feed"));
   }
 }
 

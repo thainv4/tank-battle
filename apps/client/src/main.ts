@@ -195,6 +195,9 @@ click("bResume", () => {
 click("bPause", () => {
   setPaused(!session?.paused);
 });
+click("bSkip", () => {
+  local()?.skip();
+});
 click("bSpeed", () => {
   speed = (speed % MAX_SPEED) + 1;
   const own = local();

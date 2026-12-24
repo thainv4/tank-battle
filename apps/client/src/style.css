@@ -1139,11 +1139,21 @@ html[data-screen="game"] {
   flex: none;
   width: 28px;
 }
-#note {
+.notes {
   position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: auto 0 18px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.notes .btn {
+  margin: 0;
+  pointer-events: auto;
+}
+#note {
   background: var(--card);
   border: 2.5px solid var(--ink);
   font-size: 14px;

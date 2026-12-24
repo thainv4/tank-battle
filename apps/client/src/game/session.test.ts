@@ -176,3 +176,36 @@ test("the deciding shot plays in slow motion, unless that is switched off or fas
   expect(after((s) => (s.slowMotion = false))).toBeCloseTo(0.4, 1);
   expect(after((s) => (s.speed = 2))).toBeCloseTo(0.8, 1);
 });
+
+/** Until everybody at the device is out, which with idle hands does not take long. */
+function untilDown(s: Session): void {
+  for (let i = 0; i < 1e5 && !s.canSkip && s.phase !== "over"; i++) s.advance(FRAME, () => ({}));
+}
+
+test("skipping the rest of a round ends it the way it would have ended", () => {
+  const [watched, skipped] = [make({}, 4), make({}, 4)];
+  untilDown(watched);
+  untilDown(skipped);
+  expect(skipped.canSkip).toBe(true);
+  for (let i = 0; i < 1e5 && watched.phase !== "over"; i++) watched.advance(FRAME, () => ({}));
+  skipped.skip();
+  expect(skipped.phase).toBe("over");
+  expect(hashState(skipped.state)).toBe(hashState(watched.state));
+  expect(skipped.match.wins).toEqual(watched.match.wins);
+  expect(types(skipped.advance(FRAME, () => ({})))).toEqual(["roundOver"]);
+  expect(skipped.advance(FRAME, () => ({}))).toEqual([]);
+  // The record is that of a match played to the end.
+  expect(hashState(replayMatch(skipped.record).match.game)).toBe(hashState(skipped.state));
+});
+
+test("there is nothing to skip while somebody at the device still plays", () => {
+  const s = make();
+  play(s, 1.9);
+  expect(s.canSkip).toBe(false);
+  const { time } = s.state;
+  s.skip();
+  expect(s.state.time).toBe(time);
+  const wave = make({ format: "survival" });
+  play(wave, 30);
+  expect(wave.canSkip).toBe(false);
+});

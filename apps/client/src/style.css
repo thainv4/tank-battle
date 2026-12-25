@@ -777,10 +777,10 @@ button:focus-visible {
   margin: 0;
 }
 /* ---------- Trong ván ---------- */
-/* No pull to refresh, no zoom on a double tap, no menu on a long press. */
+/* No pull to refresh, no zoom, no menu on a long press. Safari needs `blockZoom` as well. */
 html[data-screen="game"] {
   overscroll-behavior: none;
-  touch-action: manipulation;
+  touch-action: none;
   -webkit-touch-callout: none;
 }
 /* Touch screens held upright; on their side, and with a mouse, see further down. */

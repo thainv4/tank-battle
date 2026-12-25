@@ -381,3 +381,49 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
   await page.getByRole("button", { name: "Ván tiếp theo" }).tap();
   await expect(page.locator("#round")).toHaveText("2");
 });
+
+test("quick taps and pinches do not zoom a match, and its buttons still work", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "touch screens only");
+  await page.evaluate(() => {
+    const w = window as Window & { tapsBlocked?: boolean[] };
+    w.tapsBlocked = [];
+    addEventListener("touchend", (e) => w.tapsBlocked?.push(e.defaultPrevented));
+  });
+  const tapsBlocked = () =>
+    page.evaluate(() => (window as Window & { tapsBlocked?: boolean[] }).tapsBlocked);
+  // Only Safari sends this one, so it is made by hand here.
+  const pinchBlocked = () =>
+    page.evaluate(
+      () =>
+        !document.body.dispatchEvent(
+          new Event("gesturestart", { bubbles: true, cancelable: true }),
+        ),
+    );
+  const touchAction = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).touchAction);
+
+  await page.locator("#summary").tap();
+  expect(await tapsBlocked()).toEqual([false]);
+  expect(await pinchBlocked()).toBe(false);
+  expect(await touchAction()).toBe("auto");
+
+  await page.getByRole("button", { name: "Bắt đầu" }).tap();
+  await waitForPlay(page);
+  await page.locator("#cv").tap();
+  await page.locator("#fire").tap();
+  await page.locator(".time").tap();
+  expect((await tapsBlocked())?.slice(-3)).toEqual([true, true, true]);
+  expect(await pinchBlocked()).toBe(true);
+  expect(await touchAction()).toBe("none");
+
+  await page.locator("#bPause").tap();
+  await expect(page.locator("#pause")).toBeVisible();
+  await page.locator("#bSettings2").tap();
+  await expect(page.locator("#settings")).toBeVisible();
+  await page.locator("#settings").getByRole("button", { name: "Xong" }).tap();
+  await page.locator("#bResume").tap();
+  await expect(page.locator("#pause")).toBeHidden();
+});

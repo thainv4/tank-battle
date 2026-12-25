@@ -30,6 +30,34 @@ export function bindKeyboard(
   });
 }
 
+/** What still needs the click that follows a tap. The round buttons work by pointer events alone. */
+const CLICKABLE = "button:not(.rb), dialog";
+
+/**
+ * Keep the page from zooming under quick thumbs. `touch-action` in style.css does it by itself in
+ * most browsers, but Safari on iPhones and iPads does not always follow it.
+ */
+export function blockZoom(isInMatch: () => boolean): void {
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (!isInMatch() || !e.cancelable) return;
+      if (e.target instanceof Element && e.target.closest(CLICKABLE)) return;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  // Safari's own events for two fingers; no other browser sends them.
+  for (const type of ["gesturestart", "gesturechange"])
+    document.addEventListener(
+      type,
+      (e) => {
+        if (isInMatch()) e.preventDefault();
+      },
+      { passive: false },
+    );
+}
+
 /** Wire the on-screen buttons and the joystick. */
 export function bindTouch(
   controls: Controls,

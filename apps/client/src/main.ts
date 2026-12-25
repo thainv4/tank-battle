@@ -11,7 +11,7 @@ import { Session } from "./game/session.ts";
 import { Showcase } from "./game/showcase.ts";
 import { parseRoomCode } from "@tank/protocol";
 import { vibrate } from "./haptics.ts";
-import { bindKeyboard, bindTouch } from "./input/bind.ts";
+import { bindKeyboard, bindTouch, blockZoom } from "./input/bind.ts";
 import { Controls } from "./input/controls.ts";
 import { loadLook } from "./look-store.ts";
 import { AccountClient } from "./net/account.ts";
@@ -257,6 +257,7 @@ bindTouch(controls, {
   joy: byId("joy"),
   knob: byId("knob"),
 });
+blockZoom(() => !byId("game").hidden);
 byId("stage").addEventListener("contextmenu", (e) => {
   e.preventDefault();
 });

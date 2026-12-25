@@ -279,7 +279,10 @@ importers:
       '@colyseus/sdk':
         specifier: ^0.18.10
         version: 0.18.10(@colyseus/core@0.18.30)(typescript@6.0.3)
-      '@fontsource/baloo-2':
+      '@fontsource/nunito':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/paytone-one':
         specifier: ^5.3.1
         version: 5.3.1
       '@tank/core':
@@ -294,7 +297,7 @@ importers:
         version: 1.66.1
       vite:
         specifier: ^8.4.0
-        version: 8.4.4(@types/node@24.19.5)
+        version: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
 
   apps/server:
     dependencies:
@@ -497,8 +500,11 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource/baloo-2@5.3.1':
-    resolution: {integrity: sha512-2rhPp7Ael9UFdXDTN5jTXfc4EiLUSzR6XsTBlE4o5n500mzcgb+BOVN9O7w7cx4I9mPg3+K3eVYbCEJJoQZRLA==}
+  '@fontsource/nunito@5.3.1':
+    resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
+
+  '@fontsource/paytone-one@5.3.1':
+    resolution: {integrity: sha512-XO0mUzQmt586ExrAH2tYWhZ5vSYBiVWMy3vdBYdCyGY3mH8ZjAMpTx1WtFNy+w9/NWTF/x/0Ma9WLjczygD4Bg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2780,7 +2786,9 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource/baloo-2@5.3.1': {}
+  '@fontsource/nunito@5.3.1': {}
+
+  '@fontsource/paytone-one@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -4734,18 +4742,6 @@ snapshots:
   validator@13.15.35: {}
 
   vary@1.1.2: {}
-
-  vite@8.4.4(@types/node@24.19.5):
-    dependencies:
-      lightningcss: 1.33.0
-      picomatch: 4.0.7
-      postcss: 8.5.35
-      rolldown: 1.5.1
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@types/node': 24.19.5
-      fsevents: 2.3.3
-      napi-windows-process-start-time: 0.1.0
 
   vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0):
     dependencies:

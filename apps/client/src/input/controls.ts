@@ -9,6 +9,8 @@ const STICK_DRIVE = 0.55;
 /** Collects key, button and stick state and turns it into `TankInput`. */
 export class Controls {
   readonly stick = { x: 0, y: 0 };
+  /** How far the arena is turned on the screen: "up" has to be up there, not in the game. */
+  turn = 0;
   private readonly held = new Set<string>();
   /** Pressed since the last read, so that a tap shorter than a step still counts. */
   private readonly tapped = new Set<string>();
@@ -58,7 +60,10 @@ export class Controls {
       move: push > STICK_DRIVE,
       fire,
       item,
-      angle: push > STICK_TURN ? Math.atan2(y, x) : null,
+      angle: push > STICK_TURN ? headingOf(Math.atan2(y, x) - this.turn) : null,
     };
   }
 }
+
+/** The same angle from -π to π, as `atan2` has it: the server turns down larger ones. */
+const headingOf = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));

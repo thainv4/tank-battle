@@ -13,7 +13,6 @@ import {
 import { describe, expect, test } from "vitest";
 import {
   applySnapshot,
-  dailyConfig,
   DEFAULT_ROOM,
   decodeMaze,
   decodeSnapshot,
@@ -30,7 +29,6 @@ import {
   PLAIN_LOOK,
   parseRoomSettings,
   quantizeInput,
-  vietnamDay,
   type SnapshotWire,
 } from "./index.ts";
 
@@ -217,16 +215,6 @@ describe("room options", () => {
     expect(parseName("😀".repeat(40))).toBe("😀".repeat(16));
     for (const bad of [undefined, 5, "", "  ", "\u200b"]) expect(parseName(bad)).toBeNull();
   });
-});
-
-test("the Vietnamese day begins at 17:00 UTC", () => {
-  expect(vietnamDay(new Date("2026-12-23T16:59:59Z"))).toBe("2026-12-23");
-  expect(vietnamDay(new Date("2026-12-23T17:00:00Z"))).toBe("2026-12-24");
-  expect(["2026-12-23", "2026-12-24", "2026-12-25"].map((d) => dailyConfig(d).map).sort()).toEqual([
-    "maze",
-    "mixed",
-    "open",
-  ]);
 });
 
 test("looks: unknown items become plain ones, and every item can be earned", () => {

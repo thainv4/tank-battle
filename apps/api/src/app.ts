@@ -5,7 +5,6 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { SkipThrottle, ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { Accounts, AccountsController, VERIFY_GOOGLE } from "./accounts.ts";
 import type { ApiConfig } from "./config.ts";
-import { CLOCK, Daily, DAILY_SECRET, DailyController } from "./daily.ts";
 import { Database } from "./database.ts";
 import type { VerifyGoogle } from "./google.ts";
 import { FailureFilter, opensAccount, SERVICE_TOKEN } from "./http.ts";
@@ -39,8 +38,6 @@ export interface AppParts {
   config: Omit<ApiConfig, "port" | "databaseUrl" | "googleClientId">;
   database: Database;
   verifyGoogle: VerifyGoogle;
-  /** For tests. */
-  now?: () => Date;
 }
 
 /** The account service, ready to `listen`. */
@@ -58,13 +55,10 @@ export async function createApi(parts: AppParts): Promise<NestExpressApplication
         },
       ]),
     ],
-    controllers: [HealthController, AccountsController, MatchesController, DailyController],
+    controllers: [HealthController, AccountsController, MatchesController],
     providers: [
       Accounts,
       Matches,
-      Daily,
-      { provide: DAILY_SECRET, useValue: config.jwtSecret },
-      { provide: CLOCK, useValue: parts.now ?? (() => new Date()) },
       { provide: Database, useValue: database },
       { provide: AccessTokens, useValue: tokens },
       { provide: VERIFY_GOOGLE, useValue: verifyGoogle },

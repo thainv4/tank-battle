@@ -1,6 +1,7 @@
 import { ART } from "../theme.ts";
 
 export type Ctx = CanvasRenderingContext2D;
+export type Fill = string | CanvasGradient;
 
 export const OUTLINE: string = ART.outline;
 const FULL = Math.PI * 2;
@@ -26,7 +27,7 @@ export function tint(color: string, k: number): string {
 }
 
 /** Fill and/or outline the current path. */
-export function paint(g: Ctx, fill: string | null, lineWidth = 0, stroke = OUTLINE): void {
+export function paint(g: Ctx, fill: Fill | null, lineWidth = 0, stroke = OUTLINE): void {
   if (fill) {
     g.fillStyle = fill;
     g.fill();
@@ -41,7 +42,7 @@ export function paint(g: Ctx, fill: string | null, lineWidth = 0, stroke = OUTLI
 export function box(
   g: Ctx,
   [x, y, w, h, r]: readonly [number, number, number, number, number],
-  fill: string | null,
+  fill: Fill | null,
   lineWidth = 0,
   stroke = OUTLINE,
 ): void {
@@ -64,7 +65,7 @@ export function dot(
   paint(g, fill, lineWidth, stroke);
 }
 
-export function ellipse(g: Ctx, x: number, y: number, rx: number, ry: number, fill: string): void {
+export function ellipse(g: Ctx, x: number, y: number, rx: number, ry: number, fill: Fill): void {
   g.beginPath();
   g.ellipse(x, y, rx, ry, 0, 0, FULL);
   paint(g, fill);
@@ -85,6 +86,15 @@ export function lines(
     g.moveTo(x1 + dx, y1 + dy);
     g.lineTo(x2 + dx, y2 + dy);
   }
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.stroke();
+}
+
+/** One line through all points, given as x1, y1, x2, y2, … */
+export function polyline(g: Ctx, points: readonly number[], color: string, width: number): void {
+  g.beginPath();
+  for (let i = 0; i + 1 < points.length; i += 2) g.lineTo(points[i] ?? 0, points[i + 1] ?? 0);
   g.strokeStyle = color;
   g.lineWidth = width;
   g.stroke();

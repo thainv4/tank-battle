@@ -1,4 +1,5 @@
 import {
+  type AchievementId,
   LOOK_SLOTS,
   LOOKS,
   mayWear,
@@ -12,6 +13,7 @@ import { vi } from "../i18n/vi.ts";
 import { boomPicture, tankPicture, trackPicture } from "../render/art.ts";
 import { PLAYERS } from "../theme.ts";
 import { byId, el, img } from "./dom.ts";
+import { ICONS } from "./icons.ts";
 
 /** The model is free, and chosen in the menu. */
 const SLOTS = LOOK_SLOTS.filter((slot) => slot !== "model");
@@ -42,7 +44,7 @@ export function showWardrobe(
           { class: worn[slot] === item ? "on" : "" },
           img(pictureOf(slot, { ...look, model: worn.model })),
           el("span", {}, (vi.looks[slot] as Record<string, string>)[item] ?? item),
-          ...(open || needs === null ? [] : [el("small", {}, vi.looks.locked(needs))]),
+          ...(open || needs === null ? [] : [locked(needs)]),
         );
         node.type = "button";
         node.disabled = !open;
@@ -54,6 +56,12 @@ export function showWardrobe(
       return el("div", {}, title, el("div", { class: "wear" }, ...items));
     }),
   );
+}
+
+function locked(needs: AchievementId): HTMLElement {
+  const node = el("small", {}, vi.looks.locked(needs));
+  node.insertAdjacentHTML("afterbegin", ICONS.lock);
+  return node;
 }
 
 function pictureOf(slot: LookSlot, look: Look): string {

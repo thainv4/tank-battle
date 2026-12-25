@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import html from "../index.html?raw";
-import { ART, COUNTDOWN, CONFETTI, PLAYERS, SCENERY, UI } from "./theme.ts";
+import { ART, BACKDROP, COUNTDOWN, CONFETTI, JUNGLE, PLAYERS, SCENERY, UI } from "./theme.ts";
 
 // Vitest turns a `?raw` CSS import into an empty string, so read the file itself.
 const css = readFileSync(new URL("style.css", import.meta.url), "utf8");
@@ -14,7 +14,7 @@ const rootBlock = css.slice(0, rootEnd);
 /** Declaration values only: selectors such as `#feed` look like hex colours too. */
 const cssValues = [...css.slice(rootEnd).matchAll(/[\w-]+\s*:\s*([^;{}]+);/g)].map((m) => m[1]);
 
-const groups: Record<string, string | readonly string[]>[] = [UI, ART, SCENERY, PLAYERS];
+const groups: Record<string, string | readonly string[]>[] = [UI, ART, SCENERY, BACKDROP, PLAYERS];
 const palette = new Set(
   groups
     .flatMap((group) => Object.values(group).flat())
@@ -49,6 +49,12 @@ describe("theme", () => {
     expect(used.length).toBeGreaterThan(0);
     for (const c of used) expect(palette, c).toContain(c?.toLowerCase());
     expect(html).toContain(`name="theme-color" content="${UI.sky}"`);
+  });
+
+  it("gives maps colours that can be made lighter and darker", () => {
+    // `tone` and `ramp` take #rrggbb apart; anything see-through is drawn as it is.
+    for (const color of Object.values(JUNGLE).flat())
+      expect(color).toMatch(/^(#[0-9a-f]{6}|rgba\(\d+,\d+,\d+,\.\d+\))$/);
   });
 
   it("keeps hex colours out of client code", () => {

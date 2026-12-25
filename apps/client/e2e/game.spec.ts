@@ -163,9 +163,9 @@ test("large buttons on the other side do not cover the arena", async ({ page, is
   const layout = await page.evaluate(() => {
     const rect = (id: string) =>
       document.getElementById(id)?.getBoundingClientRect() ?? new DOMRect();
-    const [cv, move, fire] = [rect("cv"), rect("moveBtn"), rect("fire")];
+    const [arena, move, fire] = [rect("arena"), rect("moveBtn"), rect("fire")];
     const covers = (r: DOMRect) =>
-      r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top;
+      r.left < arena.right && r.right > arena.left && r.top < arena.bottom && r.bottom > arena.top;
     const d = document.documentElement;
     return {
       covered: covers(move) || covers(fire),
@@ -352,15 +352,17 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
   // the shape of the screen allows.
   const layout = await page.evaluate(() => {
     const rect = (id: string) => document.getElementById(id)?.getBoundingClientRect();
-    const cv = rect("cv");
+    const arena = rect("arena");
     const d = document.documentElement;
     const hidden = ["moveBtn", "fire"].filter((id) => {
       const r = rect(id);
-      if (!r || !cv) return true;
-      return r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top;
+      if (!r || !arena) return true;
+      return (
+        r.left < arena.right && r.right > arena.left && r.top < arena.bottom && r.bottom > arena.top
+      );
     });
     const scroll = [d.scrollWidth - d.clientWidth, d.scrollHeight - d.clientHeight];
-    return { hidden, scroll, share: (cv?.width ?? 0) / innerWidth };
+    return { hidden, scroll, share: (arena?.width ?? 0) / innerWidth };
   });
   expect(layout).toMatchObject({ hidden: [], scroll: [0, 0] });
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };

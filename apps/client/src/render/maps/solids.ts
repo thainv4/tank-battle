@@ -1,0 +1,105 @@
+import { ARENA, BRICK_HITS } from "@tank/core";
+import { SCENERY } from "../../theme.ts";
+import { box, dot, polyline, type Ctx } from "../shapes.ts";
+import { hash } from "./noise.ts";
+import { tone, vary } from "./tones.ts";
+import type { Segment } from "./types.ts";
+
+/** Depth of a wall on the ground, and how tall it stands. */
+const THICK = 15;
+export const TALL = 12;
+/** Left free for the post at each end of a wall. */
+const END = 7;
+
+export interface Footprint {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A block seen from above and a little from the front. The footprint is where it stands. */
+export function solid(g: Ctx, { x, y, w, h }: Footprint, tall: number, color: string, r = 3): void {
+  box(g, [x - 1, y - tall - 1, w + 2, h + tall + 2, r + 1], tone(color, -0.72));
+  const front = g.createLinearGradient(0, y + h - tall, 0, y + h);
+  front.addColorStop(0, tone(color, -0.24));
+  front.addColorStop(1, tone(color, -0.5));
+  box(g, [x, y - tall, w, h + tall, r], front);
+  const top = g.createLinearGradient(x, y - tall, x + w * 0.5, y - tall + h);
+  top.addColorStop(0, tone(color, 0.24));
+  top.addColorStop(1, color);
+  box(g, [x, y - tall, w, h, r], top);
+  // Light along the left and the upper edge.
+  const [left, upper] = [x + 1.2, y - tall + 1.2];
+  g.beginPath();
+  g.moveTo(left, y - tall + h - r);
+  g.lineTo(left, y - tall + r);
+  g.quadraticCurveTo(left, upper, x + r, upper);
+  g.lineTo(x + w - r, upper);
+  g.strokeStyle = tone(color, 0.55);
+  g.lineWidth = 1.1;
+  g.stroke();
+}
+
+/** Cut a wall into `n` pieces and paint each; `jitter` moves them out of line. */
+export function pieces(
+  wall: Segment,
+  n: number,
+  paintOne: (at: Footprint, i: number, q: number) => void,
+  jitter = 0,
+): void {
+  const { x, y, col, row, flat } = wall;
+  const length = (ARENA.cell - 2 * END) / n;
+  for (let i = 0; i < n; i++) {
+    const across = -THICK / 2 + (hash(col, row, i * 9 + +flat) - 0.5) * jitter;
+    const along = END + i * length;
+    const at = flat
+      ? { x: x + along, y: y + across, w: length - 0.6, h: THICK }
+      : { x: x + across, y: y + along, w: THICK, h: length - 0.6 };
+    paintOne(at, i, hash(col, row, i + +flat * 4));
+  }
+}
+
+/** What lies on the ground where a piece has been shot out of a wall. */
+export function rubble(g: Ctx, { x, y, w, h }: Footprint, color: string, seed: number): void {
+  for (let i = 0; i < 9; i++) {
+    const [a, b] = [hash(i, seed, 3), hash(seed, i, 5)];
+    g.save();
+    g.translate(x + w * a, y + h * b);
+    g.rotate(a * 9);
+    box(g, [-4 - b * 2, -2, 8 + b * 4, 4, 1], tone(color, -0.65));
+    box(g, [-3.4 - b * 2, -2, 7 + b * 4, 2.8, 1], tone(color, b * 0.3 - 0.1));
+    g.restore();
+  }
+}
+
+export const isCracked = (wall: Segment) => wall.left < BRICK_HITS;
+
+/** Wooden crates; the middle one is gone once the wall is hit. */
+export function crates(g: Ctx, wall: Segment, color: string): void {
+  pieces(wall, 3, (at, i) => {
+    if (isCracked(wall) && i === 1) {
+      rubble(g, at, color, wall.col * 7 + wall.row);
+      return;
+    }
+    const { x, y, w, h } = at;
+    const tall = TALL + 1;
+    const wood = vary(color, hash(i, wall.col, wall.row));
+    solid(g, { x: x + 0.6, y, w: w - 1.2, h }, tall, wood, 1.5);
+    // The lid: a sunken panel of three boards with a bar across.
+    const lid = { x: x + 3, y: y - tall + 3, w: w - 6, h: h - 6 };
+    box(g, [lid.x, lid.y, lid.w, lid.h, 1], tone(color, -0.18));
+    const [left, right] = [lid.x + 1, lid.x + lid.w - 1];
+    for (let j = 1; j < 3; j++) {
+      const board = lid.y + (lid.h * j) / 3;
+      polyline(g, [left, board, right, board], tone(color, -0.5), 0.9);
+    }
+    const bar = [left, lid.y + lid.h - 1, right, lid.y + 1];
+    polyline(g, bar, tone(color, -0.45), 3.6);
+    polyline(g, bar, tone(color, 0.22), 2.2);
+    if (!wall.flat) return;
+    const seam = y + h - tall * 0.5;
+    polyline(g, [x + 1.5, seam, x + w - 1.5, seam], tone(color, -0.62), 1);
+    for (const nail of [3.5, w - 3.5]) dot(g, x + nail, y + h - tall * 0.76, 0.9, SCENERY.nail);
+  });
+}

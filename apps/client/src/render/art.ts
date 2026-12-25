@@ -1,5 +1,5 @@
 import { powerup, type PowerupId, type TeamId } from "@tank/core";
-import { ART, CONFETTI, SCENERY, TEAM_COLORS } from "../theme.ts";
+import { ART, CONFETTI, BACKDROP, TEAM_COLORS } from "../theme.ts";
 import { PLAIN_LOOK, type Look } from "@tank/protocol";
 import { box, dot, lines, paint, shade, spikes, type Ctx } from "./shapes.ts";
 import { paintTank } from "./tanks.ts";
@@ -205,7 +205,7 @@ export const trackPicture = (style: Look["track"]): string =>
       for (const y of [-6, 6]) {
         g.save();
         g.translate(x, y);
-        paintTrack(g, style, SCENERY.hillDark);
+        paintTrack(g, style, BACKDROP.hillDark);
         g.restore();
       }
   });

@@ -287,7 +287,7 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Không là
 Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu để làm theo là bản demo đã duyệt ngày 25/12/2026:
 <https://claude.ai/artifact/SWfTzpPsqim3QLvATb5BTZ>. Map chỉ là hình ảnh, chọn trên từng máy, không gửi qua mạng.
 
-- [ ] **10.1 Khung vẽ map.** (lớn) Mỗi map là một mục trong `render/maps/`: màu nền, tường thép, tường gạch, cột, cảnh
+- [x] **10.1 Khung vẽ map.** (lớn) Mỗi map là một mục trong `render/maps/`: màu nền, tường thép, tường gạch, cột, cảnh
   xung quanh. Nền vẽ một lần mỗi ván, lớp tường vẽ lại khi gạch nứt hoặc vỡ; cảnh phủ hết màn hình. Làm trước map Đền cổ rừng sâu.
   *Xong khi:* tường gạch và tường thép phân biệt được ở 390px; xe nép sau tường vẫn thấy; 60 khung hình/giây trên máy tính.
 - [ ] **10.2 Bốn map còn lại.** (vừa, cần 10.1) Đảo san hô, Làng tuyết, Hẻm núi đỏ, Phố cổ đêm hội; phần sân sụp theo từng map.

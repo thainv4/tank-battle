@@ -4,9 +4,10 @@ import type { Highlight } from "../game/highlights.ts";
 import type { SessionEvent } from "../game/session.ts";
 import type { GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
-import { ART, CONFETTI, SCENERY, TEAM_COLORS } from "../theme.ts";
+import { ART, CONFETTI, TEAM_COLORS } from "../theme.ts";
 import { traceHeart } from "./art.ts";
 import type { Decals } from "./layers.ts";
+import type { MapColors } from "./maps/types.ts";
 import { dot, OUTLINE, paint, spikes, type Ctx } from "./shapes.ts";
 import { drawText } from "./text.ts";
 
@@ -30,9 +31,12 @@ export class Effects {
   labelScale = 1;
   private list: Effect[] = [];
   private readonly decals: Decals;
+  /** Colours of what flies off a brick wall. */
+  private readonly debris: Pick<MapColors, "chip" | "dust">;
 
-  constructor(decals: Decals) {
+  constructor(decals: Decals, debris: Pick<MapColors, "chip" | "dust">) {
     this.decals = decals;
+    this.debris = debris;
   }
 
   clear(): void {
@@ -52,8 +56,8 @@ export class Effects {
         this.ring(e.x, e.y, 12, 0.2, ART.steel);
         break;
       case "wallHit":
-        this.burst(e.x, e.y, SCENERY.brick, e.left ? 5 : 14, e.left ? 70 : 120);
-        if (!e.left) this.burst(e.x, e.y, SCENERY.mortar, 6, 90);
+        this.burst(e.x, e.y, this.debris.chip, e.left ? 5 : 14, e.left ? 70 : 120);
+        if (!e.left) this.burst(e.x, e.y, this.debris.dust, 6, 90);
         break;
       case "tankHit": {
         const { color } = powerup("heart");

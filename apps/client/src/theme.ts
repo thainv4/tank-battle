@@ -67,32 +67,61 @@ export const ART = {
   dimmed: "rgba(37,50,77,.55)",
 } as const;
 
-/** The arena floor, brick and steel walls and the backdrop behind the page. */
+/** Marks on the ground that every map shares. */
 export const SCENERY = {
-  grass: UI.grass,
-  grassDark: "#bfea69",
-  tuft: "#8fcc3f",
-  petals: [UI.white, "#ffd0e4", "#fff3a0"],
-  pollen: "#ffb800",
-  brick: "#e0704a",
-  brickDark: "#b0482b",
-  brickHi: "#f59b78",
-  mortar: "#ffd9c2",
-  steel: "#a9b7cf",
-  steelDark: "#6f7f9e",
-  steelHi: "#e3ebf8",
-  shadow: "rgba(28,74,26,.22)",
-  track: "rgba(100,165,35,.42)",
-  scorch: "rgba(122,106,74,.3)",
-  scorchCore: "rgba(75,66,56,.45)",
-  /** What shows where the arena has fallen away, and the cliff around the rest. */
-  sky: UI.sky,
-  cliff: "#8a5a33",
-  sun: ART.flash,
-  sunHalo: "#ffe672",
-  hill: "#8fdd55",
-  hillDark: "#6cc93f",
+  track: "rgba(40,24,40,.2)",
+  scorch: "rgba(40,28,36,.28)",
+  scorchCore: "rgba(30,20,28,.42)",
+  /** Darkens the corners of the screen, so that the arena stands out. */
+  vignette: "rgba(10,10,40,.34)",
+  cloud: "rgba(16,24,60,1)",
+  /** The parts of scenery that look the same everywhere. */
+  trunk: "#5b3a22",
+  moss: "#5c9a40",
+  mossHi: "#8fc255",
+  mossDark: "#4c8638",
+  statue: "#9aa392",
+  statueBase: "#8c9484",
+  carving: "#3a4338",
+  nail: "#3b2219",
 } as const;
+
+/** What each map is painted with. Ramps go from the darkest to the lightest. */
+export const JUNGLE = {
+  /** Shadows thrown on the ground. */
+  shade: "rgba(12,38,42,.46)",
+  /** Water where the arena has fallen away: deep, light and the line along its edge. */
+  water: ["#0d3b3a", "#15605a", "#3f9f86"],
+  /** What flies off a brick wall: dust and splinters. */
+  dust: "#c3a877",
+  chip: "#b9803f",
+  grass: ["#3f7f3c", "#5b9b45", "#7fb552"],
+  dirt: ["#a98753", "#c7a86d"],
+  forest: ["#1f5236", "#2f6d3c", "#3f7f3f"],
+  pond: ["#176a70", "#2b9a94", "#63c9b1"],
+  bank: "#c2a56b",
+  tufts: ["#a3cf62", "#3a7434"],
+  petals: ["#fff3f8", "#ffb3d2"],
+  pollen: "#ffd24a",
+  slab: "#9aa189",
+  slabCrack: "#70785f",
+  slabShade: "rgba(50,60,50,.4)",
+  pebble: "rgba(70,60,40,.45)",
+  stone: "#9aa197",
+  stoneCrack: "#6c736b",
+  post: "#a9b0a2",
+  postTop: "#8b9484",
+  crate: "#c98d4b",
+  trees: ["#3f8a3c", "#5a9a36", "#2f7d52"],
+  fern: "#4fa047",
+  rock: "#8d9788",
+  lily: ["#2c7d4a", "#5cb365"],
+  lotus: "#ff9ec6",
+  leaves: ["#efb63f", "#b9d85a"],
+} as const;
+
+/** The backdrop behind the menu and the podium. */
+export const BACKDROP = { sunHalo: "#ffe672", hill: "#8fdd55", hillDark: "#6cc93f" } as const;
 
 /** The two sides of a team game; always shown together with their symbols. */
 export const TEAM_COLORS = { A: "#2f7dff", B: UI.red } as const;

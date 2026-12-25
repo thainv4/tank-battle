@@ -981,21 +981,28 @@ html[data-screen="game"] {
   grid-area: stage;
   position: relative;
   width: min(100%, calc((100dvh - var(--res)) * 1.5714));
-  background: var(--wood);
-  border: 3px solid var(--ink);
-  border-radius: 20px;
-  padding: 8px 8px 13px;
-  box-shadow:
-    inset 0 3px 0 var(--wood-hi),
-    inset 0 -6px 0 var(--wood2);
+  box-sizing: border-box;
+  /* Room for the walls around the arena, which stand up at the top. */
+  padding: 20px 12px 12px;
+}
+/* The map fills the page behind everything else, however far it scrolls. */
+html[data-screen="game"] body {
+  position: relative;
+  min-height: 100dvh;
+}
+#game {
+  isolation: isolate;
 }
 #cv {
-  display: block;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
   width: 100%;
+  height: 100%;
+}
+/* Where the map leaves room for the arena itself. */
+#arena {
   aspect-ratio: 880/560;
-  background: var(--grass);
-  border: 3px solid var(--ink);
-  border-radius: 12px;
   touch-action: none;
 }
 #hurt {
@@ -1011,8 +1018,8 @@ html[data-screen="game"] {
 }
 .ov {
   position: absolute;
-  inset: 8px 8px 13px;
-  border-radius: 12px;
+  inset: 0;
+  border-radius: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1370,6 +1377,20 @@ html[data-screen="game"] {
   width: 100%;
   font-size: 16px;
 }
+/* Words right on top of the map, whatever is under them. */
+#hint,
+#deskKeys,
+.turn,
+.turn button {
+  color: var(--white);
+  -webkit-text-stroke: 4px var(--ink);
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+}
+#deskKeys .kc {
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+}
 /* Lives and effects of the player's own tank. */
 .vitals {
   display: flex;
@@ -1512,14 +1533,7 @@ html[data-hand="right"] .ctrl {
     padding-inline: 6px;
   }
   .stage {
-    padding: 5px 0 9px;
-    border-inline: 0;
-    border-radius: 0;
-  }
-  #cv {
-    box-sizing: content-box;
-    border-inline: 0;
-    border-radius: 0;
+    padding: 14px 7px 7px;
   }
   .turn {
     display: flex;
@@ -1767,7 +1781,7 @@ html[data-hand="right"] .ctrl {
 }
 @media (min-width: 900px) and (min-height: 501px) and (pointer: fine) {
   #game {
-    --res: 215px;
+    --res: 219px;
     grid-template-columns: 240px minmax(0, 1fr);
     grid-template-rows: auto auto auto 1fr;
     gap: 12px 24px;
@@ -2023,11 +2037,7 @@ html[data-hand="right"] .ctrl {
     grid-area: 1 / 2 / -1 / 3;
     align-self: center;
     width: 100%;
-    padding: 4px 4px 7px;
-    border-radius: 16px;
-  }
-  .ov {
-    inset: 4px 4px 7px;
+    padding: 14px 7px 7px;
   }
   .side {
     display: none;

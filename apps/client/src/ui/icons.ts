@@ -11,8 +11,10 @@ export const ICONS = {
   play: icon("", "M-5 -7.5L7 0L-5 7.5Z"),
   sound: icon("M4 -3.5A5 5 0 0 1 4 3.5M7.5 -6.5A9 9 0 0 1 7.5 6.5", SPEAKER),
   mute: icon("M4 -3.5L10 3.5M10 -3.5L4 3.5", SPEAKER),
+  /** A cog with eight teeth; the hole turns the other way round, which leaves it open. */
   gear: icon(
-    "M6 0A6 6 0 1 1 -6 0A6 6 0 1 1 6 0M0 -8.5V-9.5M0 8.5V9.5M8.5 0H9.5M-8.5 0H-9.5M6 -6L6.7 -6.7M-6 6L-6.7 6.7M6 6L6.7 6.7M-6 -6L-6.7 -6.7",
+    "",
+    "M6.3 -2L9.8 -1.8L9.8 1.8L6.3 2L5.9 3L8.2 5.7L5.7 8.2L3 5.9L2 6.3L1.8 9.8L-1.8 9.8L-2 6.3L-3 5.9L-5.7 8.2L-8.2 5.7L-5.9 3L-6.3 2L-9.8 1.8L-9.8 -1.8L-6.3 -2L-5.9 -3L-8.2 -5.7L-5.7 -8.2L-3 -5.9L-2 -6.3L-1.8 -9.8L1.8 -9.8L2 -6.3L3 -5.9L5.7 -8.2L8.2 -5.7L5.9 -3ZM3.6 0A3.6 3.6 0 1 0 -3.6 0A3.6 3.6 0 1 0 3.6 0Z",
   ),
   menu: icon("M-8 -6.5H8M-8 0H8M-8 6.5H8"),
 };

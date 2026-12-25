@@ -2,20 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import html from "../index.html?raw";
-import {
-  ART,
-  BACKDROP,
-  CANYON,
-  COUNTDOWN,
-  CONFETTI,
-  ISLAND,
-  JUNGLE,
-  LANTERN,
-  PLAYERS,
-  SCENERY,
-  SNOW,
-  UI,
-} from "./theme.ts";
+import { CANYON, ISLAND, JUNGLE, LANTERN, SNOW, UI } from "./theme.ts";
 
 // Vitest turns a `?raw` CSS import into an empty string, so read the file itself.
 const css = readFileSync(new URL("style.css", import.meta.url), "utf8");
@@ -26,14 +13,6 @@ const rootEnd = css.indexOf("}") + 1;
 const rootBlock = css.slice(0, rootEnd);
 /** Declaration values only: selectors such as `#feed` look like hex colours too. */
 const cssValues = [...css.slice(rootEnd).matchAll(/[\w-]+\s*:\s*([^;{}]+);/g)].map((m) => m[1]);
-
-const groups: Record<string, string | readonly string[]>[] = [UI, ART, SCENERY, BACKDROP, PLAYERS];
-const palette = new Set(
-  groups
-    .flatMap((group) => Object.values(group).flat())
-    .concat(COUNTDOWN, CONFETTI)
-    .map((c) => c.toLowerCase()),
-);
 
 const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts", "!./theme.ts"], {
   query: "?raw",
@@ -57,11 +36,10 @@ describe("theme", () => {
     expect(cssValues.flatMap((v) => v?.match(HEX) ?? [])).toEqual([]);
   });
 
-  it("uses only palette colours in index.html", () => {
+  it("has one colour in index.html: that of the browser's bars", () => {
     const used = [...html.matchAll(/(?<!href)="(#[0-9a-f]{3,6})"/gi)].map((m) => m[1]);
-    expect(used.length).toBeGreaterThan(0);
-    for (const c of used) expect(palette, c).toContain(c?.toLowerCase());
-    expect(html).toContain(`name="theme-color" content="${UI.sky}"`);
+    expect(used).toEqual([JUNGLE.ui.panel]);
+    expect(html).toContain(`name="theme-color" content="${JUNGLE.ui.panel}"`);
   });
 
   it("starts with the colours of the first map", () => {

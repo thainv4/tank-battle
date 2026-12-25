@@ -30,7 +30,7 @@ import { Menu } from "./ui/menu.ts";
 import { Online } from "./ui/online.ts";
 import { Progress } from "./ui/progress.ts";
 import { Ranking } from "./ui/ranking.ts";
-import { currentScreen, showScreen } from "./ui/screens.ts";
+import { onScreen, showScreen, type Screen } from "./ui/screens.ts";
 import { SettingsDialog } from "./ui/settings-dialog.ts";
 import { vi } from "./i18n/vi.ts";
 
@@ -41,8 +41,9 @@ let settings = loadSettings();
 /** What the running match is played with. */
 let playing = settings;
 let session: Session | OnlineSession | null = null;
-/** What goes on behind the menu. */
+/** Bots at war behind every screen but the match. */
 let showcase: Showcase | null = null;
+let screen: Screen = "menu";
 let speed = 1;
 let highlights = new Highlights();
 /** Size of the touch buttons per level of the settings. */
@@ -70,8 +71,9 @@ const online = new Online({
 });
 new Ranking({
   accounts,
-  onExit: () => {
-    online.enter();
+  onExit: (to) => {
+    if (to === "menu") backToMenu();
+    else online.enter();
   },
   onAccount: (account) => {
     online.setName(account?.name ?? "");
@@ -89,7 +91,7 @@ function applySettings(next: Settings): void {
 function changeSettings(next: Settings): void {
   const { map } = settings;
   applySettings(next);
-  if (showcase && next.map !== map) openMenu();
+  if (showcase && next.map !== map) startShowcase();
   sound.unlock();
 }
 
@@ -135,7 +137,7 @@ function begin(next: Session): void {
   highlights = new Highlights();
   renderer.attach(session);
   hud.attach(session, playing);
-  openGame();
+  showScreen("game");
 }
 
 /** A match on the server begins, or (null) is over: `Online` then shows the lobby. */
@@ -151,19 +153,21 @@ function startOnline(next: OnlineSession | null): void {
   }
   progress.begin();
   hud.attach(next, { mode: "solo", control: next.state.config.control }, true);
-  openGame();
-}
-
-function openGame(): void {
   showScreen("game");
-  renderer.setFrame(byId("arena"));
 }
 
-/** The start page, with bots at war behind it. */
-function openMenu(): void {
-  showScreen("menu");
+/** Where each screen has its arena. */
+const frameOf = (screen: Screen) =>
+  byId(screen === "game" ? "arena" : screen === "menu" ? "preview" : "backdrop");
+
+onScreen((next) => {
+  screen = next;
+  renderer.setFrame(frameOf(screen));
+  if (screen !== "game" && !showcase) startShowcase();
+});
+
+function startShowcase(): void {
   showcase = new Showcase(settings.map, matchSeed());
-  renderer.setFrame(byId("preview"));
   renderer.attach(showcase.session);
   renderer.handle(showcase.start());
 }
@@ -175,7 +179,7 @@ function backToMenu(): void {
   }
   session = null;
   menu.update(settings);
-  openMenu();
+  showScreen("menu");
 }
 
 function setPaused(paused: boolean): void {
@@ -297,7 +301,8 @@ function frame(now: number): void {
     hud.update();
   } else {
     sound.update([], null);
-    if (showcase && currentScreen() === "menu") show(showcase, dt);
+    // Behind the other pages it is a picture, drawn once: little of it can be seen there.
+    if (showcase && screen === "menu") show(showcase, dt);
   }
   requestAnimationFrame(frame);
 }
@@ -317,7 +322,7 @@ if (invitation !== null) {
   online.enter(parseRoomCode(invitation));
   history.replaceState(null, "", location.pathname);
 } else {
-  openMenu();
+  showScreen("menu");
   void online.resume();
 }
 

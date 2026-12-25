@@ -5,55 +5,20 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>Đại chiến xe tăng</title>
     <meta name="description" content="Game xe tăng 2D by thaipro." />
-    <meta name="theme-color" content="#63cbff" />
+    <meta name="theme-color" content="#12372c" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <canvas id="cv" aria-hidden="true"></canvas>
-    <div class="scene" aria-hidden="true">
-      <svg class="sun" viewBox="0 0 150 150">
-        <circle cx="75" cy="75" r="75" fill="#ffe672" opacity=".55" />
-        <circle cx="75" cy="75" r="54" fill="#ffe14a" />
-      </svg>
-      <svg class="cl" style="left: 30%; top: 34px" viewBox="-46 -35 92 57">
-        <use href="#cloud" />
-      </svg>
-      <svg
-        class="cl"
-        style="left: 70%; top: 20px; width: 86px; animation-duration: 85s"
-        viewBox="-46 -35 92 57"
-      >
-        <use href="#cloud" />
-      </svg>
-      <svg
-        class="cl"
-        style="left: -20px; top: 58%; width: 130px; animation-duration: 110s"
-        viewBox="-46 -35 92 57"
-      >
-        <use href="#cloud" />
-      </svg>
-      <svg class="hill" viewBox="0 0 1280 150" preserveAspectRatio="none">
-        <path d="M0 75Q230 0 512 70T1024 60T1280 50V150H0Z" fill="#8fdd55" />
-        <path d="M0 115Q320 60 704 110T1280 100V150H0Z" fill="#6cc93f" />
-      </svg>
-      <svg width="0" height="0">
-        <defs>
-          <g id="cloud" fill="#fff">
-            <circle cx="-28" cy="4" r="17" />
-            <circle cx="-4" cy="-9" r="25" />
-            <circle cx="24" cy="1" r="19" />
-            <rect x="-45" y="2" width="88" height="19" rx="9.500" />
-          </g>
-        </defs>
-      </svg>
-    </div>
+    <div id="backdrop" aria-hidden="true"></div>
     <div class="wrap">
       <section id="menu">
         <header class="top">
           <h1>Đại chiến xe tăng</h1>
           <button class="btn" id="bOnline" aria-label="Chơi online">
-            <span>Chơi online</span>
+            <span><i>Chơi</i>Online</span>
           </button>
+          <button class="ib" id="bMe" title="Hồ sơ" aria-label="Hồ sơ"></button>
           <button class="ib" id="bHelp" title="Cách chơi" aria-label="Cách chơi">?</button>
           <button class="ib" id="bSettings" title="Cài đặt" aria-label="Cài đặt"></button>
         </header>
@@ -87,114 +52,135 @@
 
       <section class="sheet" id="online" hidden>
         <div class="bar">
-          <button class="btn alt" id="bOnlineBack">‹ Menu</button>
-          <h2>Chơi online</h2>
+          <button class="ib" id="bOnlineBack" title="Về menu" aria-label="Về menu">‹</button>
+          <h1>Chơi online</h1>
         </div>
         <p class="say" id="onlineNote" role="status"></p>
-        <div class="panel card" id="nameCard">
-          <label class="lb" for="name">Tên của bạn</label>
-          <input
-            id="name"
-            class="field"
-            maxlength="16"
-            placeholder="Người chơi"
-            autocomplete="nickname"
-            enterkeyhint="done"
-          />
-        </div>
-        <div class="panel card">
-          <button class="go" id="bQuick"><span class="ol">Ghép nhanh</span></button>
-          <p class="sub">Vào trận với người lạ, thiếu người thì có máy. Có tính điểm xếp hạng.</p>
-          <div class="pair">
-            <button class="btn" id="bRanking">Bảng xếp hạng</button>
-            <button class="btn alt" id="bProfile">Hồ sơ của tôi</button>
+        <div class="cols">
+          <div class="stack">
+            <div class="panel">
+              <label class="lb" for="name">Tên của bạn</label>
+              <input
+                id="name"
+                class="field"
+                maxlength="16"
+                placeholder="Người chơi"
+                autocomplete="nickname"
+                enterkeyhint="done"
+              />
+            </div>
+            <div class="panel">
+              <h2>Đấu với người lạ</h2>
+              <p>Thiếu người thì có máy. Có tính điểm xếp hạng.</p>
+              <div class="mates" id="mates" aria-hidden="true"></div>
+              <button class="btn main big" id="bQuick">Ghép nhanh</button>
+            </div>
+            <div class="pair">
+              <button class="btn" id="bRanking">Bảng xếp hạng</button>
+              <button class="btn" id="bProfile">Hồ sơ của tôi</button>
+            </div>
           </div>
-        </div>
-        <form class="panel card" id="joinForm">
-          <label class="lb" for="code">Vào phòng của bạn bè bằng mã</label>
-          <div class="join">
-            <input
-              id="code"
-              class="field code"
-              maxlength="7"
-              placeholder="ABCD"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              enterkeyhint="go"
-            />
-            <button class="btn" type="submit">Vào phòng</button>
+          <div class="stack">
+            <form class="panel" id="joinForm">
+              <label class="lb" for="code">Vào phòng của bạn bè bằng mã</label>
+              <div class="join">
+                <input
+                  id="code"
+                  class="field code"
+                  maxlength="7"
+                  placeholder="ABCD"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  enterkeyhint="go"
+                />
+                <button class="btn" type="submit">Vào phòng</button>
+              </div>
+            </form>
+            <div class="panel">
+              <h2>Mở phòng riêng</h2>
+              <div id="roomOpts"></div>
+              <button class="btn main wide" id="bCreate">Tạo phòng</button>
+            </div>
           </div>
-        </form>
-        <div class="panel card">
-          <h3>Mở phòng riêng</h3>
-          <div id="roomOpts"></div>
-          <button class="btn wide" id="bCreate">Tạo phòng</button>
         </div>
       </section>
 
       <section class="sheet" id="lobby" hidden>
         <div class="bar">
-          <button class="btn alt" id="bLeaveRoom">‹ Rời phòng</button>
-          <h2 id="roomKind"></h2>
+          <button class="ib" id="bLeaveRoom" title="Rời phòng" aria-label="Rời phòng">‹</button>
+          <h1 id="roomKind"></h1>
         </div>
-        <div class="panel card center">
-          <div class="lb">Mã phòng</div>
-          <div class="bigcode ol" id="roomCode"></div>
-          <button class="btn" id="bInvite">Mời bạn bè</button>
-          <p class="say" id="inviteNote" role="status"></p>
+        <div class="cols">
+          <div class="panel center">
+            <div class="lb">Mã phòng</div>
+            <div class="bigcode" id="roomCode"></div>
+            <button class="btn" id="bInvite">Mời bạn bè</button>
+            <p id="inviteNote" role="status"></p>
+          </div>
+          <div class="stack">
+            <div class="panel">
+              <p id="roomInfo"></p>
+              <ul class="players" id="players"></ul>
+            </div>
+            <div class="panel" id="progressCard" hidden>
+              <h2>Thành tích của bạn</h2>
+              <ul class="goals" id="progress"></ul>
+            </div>
+          </div>
+          <div class="stack">
+            <p class="say" id="roomStatus" role="status"></p>
+            <button class="btn main big" id="bStartRoom" hidden>Bắt đầu</button>
+          </div>
         </div>
-        <div class="panel card">
-          <p class="sub" id="roomInfo"></p>
-          <ul class="players" id="players"></ul>
-        </div>
-        <div class="panel card" id="progressCard" hidden>
-          <h3>Thành tích của bạn</h3>
-          <ul class="goals" id="progress"></ul>
-        </div>
-        <p class="say" id="roomStatus" role="status"></p>
-        <button class="go" id="bStartRoom" hidden><span class="ol">Bắt đầu</span></button>
       </section>
 
       <section class="sheet" id="ranking" hidden>
         <div class="bar">
-          <button class="btn alt" id="bRankingBack">‹ Quay lại</button>
-          <h2>Bảng xếp hạng</h2>
+          <button class="ib" id="bRankingBack" title="Quay lại" aria-label="Quay lại">‹</button>
+          <h1>Bảng xếp hạng</h1>
         </div>
         <p class="say" id="rankingNote" role="status"></p>
-        <ol class="board" id="board"></ol>
+        <div class="cols" id="board"></div>
       </section>
 
       <section class="sheet" id="profile" hidden>
         <div class="bar">
-          <button class="btn alt" id="bProfileBack">‹ Quay lại</button>
-          <h2>Hồ sơ</h2>
+          <button class="ib" id="bProfileBack" title="Quay lại" aria-label="Quay lại">‹</button>
+          <h1>Hồ sơ</h1>
         </div>
         <p class="say" id="profileNote" role="status"></p>
-        <div class="panel card" id="profileCard" hidden>
-          <h3 id="profileName"></h3>
-          <dl class="stats" id="stats"></dl>
-        </div>
-        <div class="panel card" id="achievementsCard" hidden>
-          <h3>Thành tích</h3>
-          <ul class="goals" id="achievements"></ul>
-        </div>
-        <div class="panel card" id="looksCard" hidden>
-          <h3>Ngoại hình</h3>
-          <p class="sub">Đạt thành tích để mở khoá. Chỉ để đẹp, không làm xe mạnh hơn.</p>
-          <div id="looks"></div>
-          <p class="say" id="looksNote" role="status"></p>
-        </div>
-        <div class="panel card" id="accountCard" hidden>
-          <p class="sub" id="accountInfo"></p>
-          <div class="google" id="google"></div>
-          <button class="btn alt wide" id="bSignOut" hidden>Đăng xuất</button>
-        </div>
-        <div class="panel card" id="historyCard" hidden>
-          <h3>Các trận đã chơi</h3>
-          <p class="sub" id="historyEmpty">Chưa có trận nào. Các trận online sẽ hiện ở đây.</p>
-          <ul class="history" id="history"></ul>
-          <button class="btn alt wide" id="bMore" hidden>Xem thêm</button>
+        <div class="cols">
+          <div class="stack">
+            <div class="panel center" id="profileCard" hidden>
+              <div class="hero" id="profilePic" aria-hidden="true"></div>
+              <h2 id="profileName"></h2>
+              <dl class="stats" id="stats"></dl>
+            </div>
+            <div class="panel" id="accountCard" hidden>
+              <p id="accountInfo"></p>
+              <div class="google" id="google"></div>
+              <button class="btn wide" id="bSignOut" hidden>Đăng xuất</button>
+            </div>
+          </div>
+          <div class="stack">
+            <div class="panel" id="looksCard" hidden>
+              <h2>Ngoại hình</h2>
+              <p>Đạt thành tích để mở khoá. Chỉ để đẹp, không làm xe mạnh hơn.</p>
+              <div id="looks"></div>
+              <p id="looksNote" role="status"></p>
+            </div>
+            <div class="panel" id="achievementsCard" hidden>
+              <h2>Thành tích</h2>
+              <ul class="goals" id="achievements"></ul>
+            </div>
+          </div>
+          <div class="panel" id="historyCard" hidden>
+            <h2>Các trận đã chơi</h2>
+            <p id="historyEmpty">Chưa có trận nào. Các trận online sẽ hiện ở đây.</p>
+            <ul class="history" id="history"></ul>
+            <button class="btn wide" id="bMore" hidden>Xem thêm</button>
+          </div>
         </div>
       </section>
 

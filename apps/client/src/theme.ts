@@ -12,17 +12,10 @@ export const UI = {
   ink: "#25324d",
   mut: "#4d5b78",
   white: "#fff",
-  sky: "#63cbff",
   card: "#fff",
   edge: "#c9dcec",
-  sun: "#ffd23c",
-  sun2: "#e09a00",
   red: "#ff4d5e",
   red2: "#c4203a",
-  org: "#ff7a45",
-  org2: "#cf4a1c",
-  grass: "#cdf27c",
-  me: "#fff0b0",
 } as const;
 
 /** Colours of things drawn on the canvas (and their pictures in the HTML). */
@@ -45,6 +38,8 @@ export const ART = {
   /** Side skirts and muzzle of every tank. */
   armour: "#c3cde0",
   exhaust: "#8592b0",
+  /** Marks of the tracks, in the picture people choose them by. */
+  trackSample: "#6cc93f",
   headLight: "#fff3a0",
   tailLight: UI.red,
   /** Hatch, nose and gun collar. */
@@ -292,9 +287,6 @@ export const LANTERN = {
   firefly: "#ffc46e",
 } as const;
 
-/** The backdrop behind the menu and the podium. */
-export const BACKDROP = { sunHalo: "#ffe672", hill: "#8fdd55", hillDark: "#6cc93f" } as const;
-
 /** The two sides of a team game; always shown together with their symbols. */
 export const TEAM_COLORS = { A: "#2f7dff", B: UI.red } as const;
 
@@ -302,6 +294,6 @@ export const TEAM_COLORS = { A: "#2f7dff", B: UI.red } as const;
 export const PLAYERS = { p1: ART.gold, p2: "#ff8fd0" } as const;
 
 /** Countdown digits 1, 2, 3. */
-export const COUNTDOWN = [UI.org, UI.sun, "#6fe07a"] as const;
+export const COUNTDOWN = ["#ff7a45", "#ffd23c", "#6fe07a"] as const;
 
 export const CONFETTI = [ART.gold, UI.red, "#3f8cff", "#22c98b", "#a65cf0"] as const;

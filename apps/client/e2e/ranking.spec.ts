@@ -91,6 +91,18 @@ test("a guest's profile fills with matches and leads to the leaderboard", async 
   await expect(page.locator("#board .me")).toBeVisible();
 });
 
+test("the profile opened from the menu leads back there", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Hồ sơ" }).click();
+  await expect(page.locator("#profileName")).not.toBeEmpty();
+  await back(page).click();
+  await expect(page.locator("#menu")).toBeVisible();
+  await page.getByRole("button", { name: "Chơi online" }).click();
+  await page.getByRole("button", { name: "Hồ sơ của tôi" }).click();
+  await back(page).click();
+  await expect(page.locator("#online")).toBeVisible();
+});
+
 test("without the account service one can still play online", async ({ page }) => {
   await page.route(`${API}/**`, (route) => route.abort());
   await page.goto("/");

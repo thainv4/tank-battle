@@ -212,7 +212,7 @@ export const vi = {
     boom: { plain: "Bùm", confetti: "Pháo giấy", hearts: "Mưa tim", stars: "Mưa sao" },
     locked: (id: AchievementId): string => {
       const goal = vi.achievements[id];
-      return `🔒 ${goal.slice(goal.indexOf(":") + 1).trim()}`;
+      return goal.slice(goal.indexOf(":") + 1).trim();
     },
     failed: "Chưa đổi được, thử lại nhé.",
   } satisfies { [S in LookSlot]: Record<Look[S], string> } & Record<string, unknown>,

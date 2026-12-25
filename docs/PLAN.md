@@ -301,7 +301,7 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   ngược hiệu ứng, lời giải thích vật phẩm và viền đỏ khi trúng đạn.
 - [x] **10.6 Sân xoay dọc trên điện thoại.** (vừa, cần 10.1) Cầm dọc thì sân quay 90°; `free` trừ đi góc quay khi đọc hướng.
   *Xong khi:* đẩy cần hướng nào xe đi hướng đó, ở cả hai chiều cầm máy.
-- [ ] **10.7 Các màn còn lại.** (vừa, cần 10.3) Online, phòng chờ, bảng xếp hạng, hồ sơ (kèm nút Hồ sơ ở menu). Cài đặt và cách chơi đã đổi ở 10.4.
+- [x] **10.7 Các màn còn lại.** (vừa, cần 10.3) Online, phòng chờ, bảng xếp hạng, hồ sơ (kèm nút Hồ sơ ở menu). Cài đặt và cách chơi đã đổi ở 10.4.
   *Xong khi:* không màn nào còn kiểu cũ; không cuộn ngang ở 390px.
 
 ---

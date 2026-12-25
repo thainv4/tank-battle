@@ -3,17 +3,10 @@
   --ink: #25324d;
   --mut: #4d5b78;
   --white: #fff;
-  --sky: #63cbff;
   --card: #fff;
   --edge: #c9dcec;
-  --sun: #ffd23c;
-  --sun2: #e09a00;
   --red: #ff4d5e;
   --red2: #c4203a;
-  --org: #ff7a45;
-  --org2: #cf4a1c;
-  --grass: #cdf27c;
-  --me: #fff0b0;
   /* Those of the map in play, set by map-colors.ts. */
   --panel: #12372c;
   --accent: #ffd24a;
@@ -71,42 +64,7 @@ button:focus-visible {
 [hidden] {
   display: none !important;
 }
-.scene {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: var(--sky);
-}
-html:is([data-screen="menu"], [data-screen="game"]) .scene {
-  display: none;
-}
-.scene svg {
-  position: absolute;
-}
-.scene .hill {
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 17vh;
-  min-height: 90px;
-}
-.scene .sun {
-  width: 150px;
-  top: -66px;
-  left: 50%;
-  margin-left: -75px;
-}
-.scene .cl {
-  width: 110px;
-  animation: drift 60s linear infinite alternate;
-}
-@keyframes drift {
-  to {
-    transform: translateX(12vw);
-  }
-}
-/* The map fills the page behind the menu and the match, however far it scrolls. */
+/* The map fills the page behind everything, however far the menu or the match scrolls. */
 body {
   position: relative;
   min-height: 100dvh;
@@ -115,12 +73,8 @@ body {
   position: absolute;
   z-index: -1;
   inset: 0;
-  display: none;
   width: 100%;
   height: 100%;
-}
-html:is([data-screen="menu"], [data-screen="game"]) #cv {
-  display: block;
 }
 .wrap {
   max-width: 1300px;
@@ -128,21 +82,8 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
-/* The old look, on the pages that have yet to change. */
-:where(.sheet) .panel {
-  background: var(--card);
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  box-shadow: inset 0 -5px 0 var(--edge);
-}
 .help .keys {
   margin-top: 6px;
-}
-.ol {
-  color: var(--white);
-  -webkit-text-stroke: 6px var(--ink);
-  paint-order: stroke fill;
-  stroke-linejoin: round;
 }
 .kc {
   display: inline-block;
@@ -158,22 +99,23 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   line-height: 1.45;
 }
 
-/* ---------- Kiểu mới: menu, trong trận và hộp thoại ---------- */
+/* ---------- Chung cho mọi màn ---------- */
 #menu,
 #game,
+.sheet,
 .dlg {
   color: var(--white);
 }
-:where(#menu, #game, .dlg) button {
+:where(#menu, #game, .sheet, .dlg) button {
   color: inherit;
   font-family: var(--d);
   font-weight: 400;
 }
-:where(#menu, .dlg) .panel {
+:where(#menu, .sheet, .dlg) .panel {
   border-radius: 26px;
   background: var(--panel);
 }
-:where(#menu, #game, .dlg) .btn {
+:where(#menu, #game, .sheet, .dlg) .btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -189,7 +131,7 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   background: var(--accent);
   color: var(--on-accent);
 }
-:where(#menu, .dlg) .btn svg {
+:where(#menu, .sheet, .dlg) .btn svg {
   flex: none;
   width: 20px;
   height: 20px;
@@ -211,10 +153,10 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   width: 24px;
   height: 24px;
 }
-:is(#menu, .dlg, .hud, .ov) button:active {
+:is(#menu, .sheet, .dlg, .hud, .ov) button:active {
   transform: translateY(2px) scale(0.98);
 }
-.dlg .seg button,
+.seg button,
 .formats button {
   border: 0;
   border-radius: 14px;
@@ -222,7 +164,7 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   font-size: 16px;
   line-height: 1.2;
 }
-.dlg .seg .on,
+.seg .on,
 .formats .on {
   background: var(--white);
   color: var(--ink);
@@ -261,8 +203,13 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
 .top .btn {
   padding: 0 14px;
 }
+.top .btn i {
+  margin-right: 0.25em;
+  font-style: normal;
+}
 /* Words right on top of the map, whatever is under them. */
 .top h1,
+.bar h1,
 .place {
   -webkit-text-stroke: 5px var(--ink);
   paint-order: stroke fill;
@@ -425,13 +372,21 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
     height: 44px;
   }
 }
-@media (max-width: 379px) {
+/* Two lines for the name of the game, and one word for "Chơi online". */
+@media (max-width: 459px) {
   .top h1 {
     font-size: 19px;
   }
+  .top .btn i {
+    display: none;
+  }
+}
+@media (max-width: 389px) and (min-width: 350px) {
   .top .btn {
     padding: 0 11px;
-    font-size: 15px;
+  }
+  .top .btn svg {
+    display: none;
   }
 }
 @media (max-width: 349px) {
@@ -613,7 +568,7 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   }
 }
 .grp {
-  margin: 0 0 9px;
+  margin: 0 0 14px;
 }
 .grp .lb {
   display: block;
@@ -627,38 +582,10 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   gap: 7px;
 }
 .seg button {
+  flex: 1 1 auto;
   min-width: 44px;
   min-height: 44px;
   padding: 5px 12px;
-}
-.sheet .seg button {
-  border: 2.5px solid var(--ink);
-  background: var(--card);
-  border-radius: 12px;
-  font-weight: 700;
-  font-size: 15px;
-  line-height: 1.3;
-}
-.sheet .seg button.on {
-  background: var(--sun);
-  box-shadow: inset 0 -3px 0 var(--sun2);
-}
-.sheet .go {
-  display: block;
-  width: 100%;
-  margin: 12px 0 5px;
-  padding: 8px;
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  background: var(--org);
-  box-shadow: inset 0 -6px 0 var(--org2);
-  font-weight: 800;
-  font-size: 28px;
-  line-height: 1.3;
-}
-.sheet .go:active {
-  transform: translateY(4px);
-  box-shadow: inset 0 -2px 0 var(--org2);
 }
 .help {
   font-size: 15px;
@@ -702,82 +629,106 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   font-weight: 700;
   line-height: 1.3;
 }
-/* ---------- Chơi online ---------- */
-/* Together with the other pages up to the dialogs, still in the old look. */
-:where(.sheet) .btn {
-  min-height: 44px;
-  margin-bottom: 5px;
-  padding: 5px 16px;
-  border: 3px solid var(--ink);
-  border-radius: 14px;
-  background: var(--sun);
-  box-shadow: inset 0 -4px 0 var(--sun2);
-  font-size: 16px;
+/* ---------- Online, phòng chờ, xếp hạng và hồ sơ ---------- */
+/* These may be long, so the map stays where it is while they scroll. */
+html:not([data-screen="menu"], [data-screen="game"]) #cv {
+  position: fixed;
+  height: 100lvh;
 }
-:where(.sheet) .btn:disabled {
-  opacity: 0.55;
+/* The arena behind these pages. */
+#backdrop {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 125vh);
+  aspect-ratio: 880/560;
+  margin: auto;
+  visibility: hidden;
 }
-:where(.sheet) .btn.alt {
-  background: var(--card);
-  box-shadow: inset 0 -4px 0 var(--edge);
-}
-:where(.sheet) .btn:active {
-  transform: translateY(3px);
-  box-shadow: inset 0 -1px 0 var(--edge);
+@media (max-width: 599px) and (orientation: portrait) {
+  #backdrop {
+    aspect-ratio: 560/880;
+  }
 }
 .sheet {
-  display: grid;
-  gap: 12px;
-  max-width: 560px;
+  max-width: 1120px;
   margin: 0 auto;
 }
-.sheet .bar {
+.sheet::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--veil);
+}
+.bar {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-bottom: 12px;
 }
-.sheet .bar .btn {
+.bar h1 {
   margin: 0;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
 }
-.sheet h2,
-.sheet h3 {
-  margin: 0;
+/* Side by side where there is room: the first and the third on the left, the second on the right. */
+.cols,
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.stack:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.sheet .panel {
+  padding: 16px;
+  font-size: 15px;
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 1.4;
+}
+.sheet .panel p {
+  margin: 0;
 }
 .sheet h2 {
-  font-size: 24px;
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.2;
 }
-.sheet h3 {
-  font-size: 18px;
-  margin-bottom: 8px;
+.sheet small {
+  font-size: 13px;
+  font-weight: 700;
 }
-.card {
-  padding: 12px 16px 16px;
-}
-.card.center {
+.sheet .center {
+  display: grid;
+  justify-items: center;
+  align-content: center;
   text-align: center;
 }
-.card .lb {
+.sheet .lb {
   display: block;
-  font-size: 14px;
-  color: var(--mut);
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
-.card .go {
-  margin-top: 0;
-}
-.sub {
-  margin: 0;
-  color: var(--mut);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
+.sheet .btn:disabled {
+  opacity: 0.55;
 }
 .say {
-  margin: 0;
-  text-align: center;
+  justify-self: center;
+  width: fit-content;
+  margin: 0 auto 12px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  font-weight: 800;
   line-height: 1.4;
+  text-align: center;
+}
+.stack .say {
+  margin: 0;
 }
 .say:empty {
   display: none;
@@ -785,64 +736,105 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
 .field {
   width: 100%;
   min-width: 0;
-  height: 46px;
-  padding: 0 12px;
-  border: 2.5px solid var(--ink);
-  border-radius: 12px;
-  background: var(--card);
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--white);
   color: var(--ink);
-  font: 700 17px var(--f);
+  font: 800 18px var(--f);
   -webkit-user-select: text;
   user-select: text;
 }
 .field::placeholder {
-  color: var(--edge);
+  color: var(--mut);
+  opacity: 0.8;
 }
 .field:focus-visible {
-  outline: 3px solid var(--sun);
-  outline-offset: 0;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 .field.code {
   text-transform: uppercase;
-  letter-spacing: 0.25em;
+  letter-spacing: 0.2em;
 }
 .join {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 .join .btn {
   flex: none;
-  margin: 0;
+  min-height: 48px;
 }
-.btn.wide {
+.sheet .wide {
   width: 100%;
-  margin: 6px 0 0;
+  min-height: 48px;
+  margin-top: 6px;
   font-size: 18px;
 }
+.sheet .big {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 18px;
+  font-size: 26px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pair .btn {
+  min-height: 52px;
+  padding: 0 8px;
+  background: var(--panel);
+}
+.mates {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.mates img {
+  width: min(100%, 100px);
+  margin: 0 auto;
+}
 .bigcode {
-  font-size: 58px;
+  margin-right: -0.06em;
+  color: var(--accent);
+  font-size: 64px;
   line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  margin-right: -0.12em;
-  color: var(--sun);
-  -webkit-text-stroke-width: 9px;
+  letter-spacing: 0.06em;
   -webkit-user-select: text;
   user-select: text;
 }
-.players {
-  list-style: none;
+.center .btn {
+  margin-top: 8px;
+}
+#inviteNote:not(:empty) {
+  margin-top: 8px;
+}
+.players,
+.goals,
+.history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   margin: 8px 0 0;
   padding: 0;
+  list-style: none;
 }
 .players li {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
+  padding: 2px 12px 2px 8px;
+  border-radius: 15px;
+  background: var(--soft);
 }
-.players li + li {
-  border-top: 2px solid var(--edge);
+.players .side-name {
+  min-height: 44px;
+  background: none;
 }
 .players .side-name img {
   width: 26px;
@@ -850,15 +842,23 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
 .players .side-name h3 {
   flex: 1;
   margin: 0;
+  font-size: 17px;
+  font-weight: 400;
 }
 .players .side-name .btn {
-  margin: 0;
-  padding: 3px 12px;
-  font-size: 15px;
+  margin-right: -12px;
 }
 .players .av {
-  width: 42px;
   flex: none;
+  width: 44px;
+}
+.players .free .av {
+  height: 32px;
+  border: 2px dashed;
+  border-radius: 10px;
+}
+.players .free {
+  opacity: 0.75;
 }
 .players .nm {
   flex: 1;
@@ -867,68 +867,116 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.players .free {
-  color: var(--mut);
-}
 .tag {
   flex: none;
   padding: 0 8px;
   border-radius: 99px;
-  background: var(--me);
+  background: var(--panel);
+  color: var(--white);
   font-size: 13px;
   line-height: 1.7;
 }
-.pair {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
+.sheet .me {
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.pair .btn {
-  margin: 0;
-  padding: 5px 8px;
-}
-/* ---------- Xếp hạng và hồ sơ ---------- */
-.board,
-.history {
-  list-style: none;
+/* The first three stand on steps, the others follow in rows. */
+.podium,
+.board {
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.podium li:nth-child(1) {
+  --step: 116px;
+  grid-area: 1 / 2;
+}
+.podium li:nth-child(2) {
+  --step: 78px;
+  grid-area: 1 / 1;
+}
+.podium li:nth-child(3) {
+  --step: 54px;
+  grid-area: 1 / 3;
+}
+.podium button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 0 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  font-family: var(--f);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.podium .nm {
+  overflow-wrap: anywhere;
+}
+.podium .rk {
+  order: 1;
+  display: grid;
+  place-items: center;
+  height: var(--step);
+  margin-top: 6px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 34px;
+}
+.podium li:nth-child(1) .rk {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.podium .me .rk {
+  background: var(--panel);
+  color: var(--accent);
+}
+.rk,
+.pt {
+  font-family: var(--d);
+  font-weight: 400;
+}
+.podium .pt {
+  font-size: 17px;
+}
+.board .pt {
+  font-size: 20px;
+}
+.pt {
+  white-space: nowrap;
 }
 .board {
   display: grid;
   gap: 7px;
 }
-.board button,
-.board .row {
+.board button {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 52px;
-  padding: 3px 12px 6px 6px;
-  text-align: left;
+  min-height: 54px;
+  padding: 4px 16px 4px 8px;
+  border: 0;
+  border-radius: 17px;
+  background: var(--panel);
+  font-family: var(--f);
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.25;
-  background: var(--card);
-  border: 3px solid var(--ink);
-  border-radius: 14px;
-  box-shadow: inset 0 -4px 0 var(--edge);
-}
-.board .row {
-  box-shadow: none;
-}
-.board .me {
-  background: var(--me);
-}
-.board .me .tag {
-  background: var(--card);
+  text-align: left;
 }
 .board .rk {
-  min-width: 34px;
-  text-align: center;
+  min-width: 36px;
   font-size: 19px;
-  font-weight: 800;
+  text-align: center;
 }
 .board .nm {
   flex: 1;
@@ -937,32 +985,29 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.board .tag {
-  font-size: 16px;
-}
-.sheet small {
-  color: var(--mut);
-  font-size: 13px;
-  font-weight: 600;
-}
-.board small {
+.nm small {
   display: block;
+}
+#profilePic img {
+  width: 150px;
+  height: 130px;
+  transform: rotate(-18deg);
 }
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+  width: 100%;
   margin: 0;
-  text-align: center;
 }
 .stats dt {
-  color: var(--mut);
-  font-size: 13px;
+  font-size: 14px;
 }
 .stats dd {
   margin: 0;
-  font-size: 20px;
-  font-weight: 800;
+  font-family: var(--d);
+  font-size: 22px;
+  font-weight: 400;
   line-height: 1.3;
 }
 .google:not(:empty) {
@@ -971,83 +1016,83 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   min-height: 44px;
   margin-top: 10px;
 }
+#looks .lb {
+  margin: 12px 0 6px;
+}
 .wear {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   gap: 7px;
-  margin-bottom: 10px;
 }
 .wear button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  min-height: 78px;
-  padding: 5px 4px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 86px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--soft);
+  font-family: var(--f);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.2;
-  background: var(--card);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
 }
 .wear button.on {
-  background: var(--sun);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .wear button:disabled {
-  border-color: var(--edge);
-  color: var(--mut);
+  color: inherit;
+  cursor: default;
 }
 .wear button:disabled img {
   opacity: 0.45;
 }
 .wear img {
-  height: 32px;
+  height: 38px;
 }
-.goals {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.sheet small svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  vertical-align: -2px;
 }
 .goals li {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: baseline;
-  gap: 0 8px;
-  padding: 6px 0;
-  line-height: 1.35;
+  gap: 2px 8px;
+  padding: 4px 0;
 }
 .goals progress {
   grid-column: 1 / -1;
   width: 100%;
   height: 10px;
   appearance: none;
-  border: 2px solid var(--ink);
+  border: 0;
   border-radius: 99px;
   overflow: hidden;
-  background: var(--edge);
+  background: var(--soft);
 }
 .goals progress::-webkit-progress-bar {
-  background: var(--edge);
+  background: transparent;
 }
 .goals progress::-webkit-progress-value {
-  background: var(--org);
+  border-radius: 99px;
+  background: var(--accent);
 }
 .goals progress::-moz-progress-bar {
-  background: var(--org);
+  background: var(--accent);
 }
-.goals .done progress::-webkit-progress-value {
-  background: var(--sun);
-}
-.goals .done progress::-moz-progress-bar {
-  background: var(--sun);
+.goals .done small {
+  color: var(--accent);
 }
 .history li {
-  padding: 9px 0;
-  line-height: 1.35;
-}
-.history li + li {
-  border-top: 2px solid var(--edge);
+  padding: 9px 12px;
+  border-radius: 15px;
+  background: var(--soft);
 }
 .history .line {
   display: flex;
@@ -1058,10 +1103,8 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   margin-left: auto;
 }
 .tag.up {
-  background: var(--grass);
-}
-.tag.down {
-  background: var(--edge);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .crew {
   display: flex;
@@ -1078,11 +1121,31 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   padding-right: 7px;
   border-radius: 8px;
 }
-.crew .me {
-  background: var(--me);
-}
 .crew img {
   width: 27px;
+}
+@media (min-width: 800px) {
+  .bar {
+    margin-bottom: 16px;
+  }
+  .bar h1 {
+    font-size: 38px;
+  }
+  .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .cols,
+  .stack {
+    gap: 16px;
+  }
+  .cols > :nth-child(2) {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .sheet .panel {
+    padding: 20px;
+  }
 }
 /* ---------- Hộp thoại ---------- */
 .dlg {
@@ -1123,14 +1186,8 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   background: var(--accent);
   color: var(--on-accent);
 }
-.dlg .grp {
-  margin-bottom: 14px;
-}
-.dlg .seg button {
-  flex: 1 1 auto;
-}
 /* Numbers stay in one row, however narrow the screen. */
-.dlg .seg:has(:nth-child(7)) button {
+.seg:has(:nth-child(7)) button {
   flex-basis: 0;
   min-width: 36px;
   padding-inline: 0;
@@ -1139,10 +1196,10 @@ html:is([data-screen="menu"], [data-screen="game"]) #cv {
   .dlg .panel {
     padding-inline: 14px;
   }
-  .dlg .seg {
+  .seg {
     gap: 4px;
   }
-  .dlg .seg button {
+  .seg button {
     padding-inline: 8px;
     font-size: 15px;
   }

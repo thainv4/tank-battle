@@ -80,7 +80,7 @@ export const RULES: Record<RulesId, Ruleset> = {
       ...{ initial: 4, centerShare: 0.7, ownCell: true, botDetour: 120 },
     },
     startGap: 200,
-    zone: { closes: [25, 35, 45], warning: 4 },
+    zone: { closes: [30, 40, 50], warning: 4 },
     botKeep: 0.5,
     // With three lives, staying out of trouble pays off so much that the sniper won a third of all.
     botKeepOf: { gpt: 220 },

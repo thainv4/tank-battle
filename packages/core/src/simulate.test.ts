@@ -418,7 +418,7 @@ describe("ghosts", () => {
     expect(tryAt(a.x - 100, a.y)).toBe("dropRefused");
     s.pickups.push({ id: 902, x: 200, y: 200, type: "mine", age: 0, taken: false });
     expect(tryAt(200, 200)).toBe("dropRefused");
-    s.time = 23;
+    s.time = 28;
     expect(tryAt(40, 40)).toBe("dropRefused");
     expect(tryAt(280, 200)).toBe("pickupSpawned");
   });

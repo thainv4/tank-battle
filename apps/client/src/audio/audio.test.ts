@@ -125,7 +125,7 @@ test("tension rises when the arena shrinks, when two are left, and with the wave
   const s = scene();
   expect(tensionOf({ ...s, phase: "count" })).toBe(0);
   expect(tensionOf(s)).toBe(1);
-  s.state.time = 22;
+  s.state.time = 27;
   expect(tensionOf(s)).toBe(2);
   for (const t of s.state.tanks.slice(2)) t.alive = false;
   expect(tensionOf(s)).toBe(3);

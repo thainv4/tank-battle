@@ -2,16 +2,11 @@ import type { GameMode } from "@tank/core";
 import { LOOKS, type Look } from "@tank/protocol";
 import { vi } from "../i18n/vi.ts";
 import { loadLook, saveLook } from "../look-store.ts";
-import {
-  boomPicture,
-  flagPicture,
-  heroPicture,
-  powerupPicture,
-  tankPicture,
-  teamPicture,
-} from "../render/art.ts";
+import { heroPicture } from "../render/art.ts";
+import { MAPS, type MapId } from "../render/maps/index.ts";
+import { mapPicture } from "../render/maps/picture.ts";
 import { choose, describeMatch, hiddenOptions, MATCH_OPTIONS, type Settings } from "../settings.ts";
-import { PLAYERS, TEAM_COLORS } from "../theme.ts";
+import { PLAYERS } from "../theme.ts";
 import { setUpDialog } from "./dialog.ts";
 import { byId, el, img } from "./dom.ts";
 import { helpContent } from "./help.ts";
@@ -22,18 +17,16 @@ const MODELS = Object.keys(LOOKS.model) as Look["model"][];
 /** Pixels a finger has to travel to change the model. */
 const SWIPE = 40;
 
-/** What the card of each format shows. */
-const FORMAT_PICTURES: Record<GameMode, () => string[]> = {
-  ffa: () => [tankPicture(PLAYERS.p1), tankPicture(TEAM_COLORS.A), tankPicture(TEAM_COLORS.B)],
-  teams: () => [teamPicture("A"), teamPicture("B")],
-  ctf: () => [flagPicture("A"), flagPicture("B")],
-  survival: () => [powerupPicture("heart"), boomPicture()],
-};
+/** Pictures of the maps, in pixels. */
+const PICTURE = { w: 480, h: 270 };
+/** Milliseconds between two of them, so that the page does not stand still. */
+const PICTURE_PAUSE = 120;
 
 /** Start page. Calls `onChange` with the new settings, which come back through `update`. */
 export class Menu {
   private settings: Settings;
   private readonly groups;
+  private readonly maps = new Map<MapId, HTMLButtonElement>();
   private readonly formats = new Map<GameMode, HTMLButtonElement>();
   private readonly dots = new Map<Look["model"], HTMLButtonElement>();
 
@@ -41,6 +34,11 @@ export class Menu {
     this.settings = settings;
     byId("bStart").addEventListener("click", onStart);
     byId("bSettings").innerHTML = ICONS.gear;
+    byId("bOnline").insertAdjacentHTML("afterbegin", ICONS.globe);
+    byId("bCustom").insertAdjacentHTML("afterbegin", ICONS.tune);
+    this.setUpMaps((scene) => {
+      onChange({ ...this.settings, scene });
+    });
     this.groups = new OptionGroups(MATCH_OPTIONS, "opt", (key, value) => {
       onChange(choose(this.settings, key, value));
     });
@@ -50,8 +48,7 @@ export class Menu {
       custom.showModal();
     });
     for (const [format, name] of Object.entries(vi.format) as [GameMode, string][]) {
-      const pictures = FORMAT_PICTURES[format]().map((src) => img(src));
-      const node = el("button", {}, el("span", {}, ...pictures), name);
+      const node = el("button", {}, name);
       node.type = "button";
       node.addEventListener("click", () => {
         onChange(choose(this.settings, "format", format));
@@ -67,6 +64,16 @@ export class Menu {
   update(settings: Settings): void {
     this.settings = settings;
     this.showModel();
+    const { name, note } = vi.scene[settings.scene];
+    byId("mapName").textContent = name;
+    byId("mapNote").textContent = note;
+    this.maps.forEach((node, id) => {
+      const on = id === settings.scene;
+      // On phones the row is longer than the screen.
+      if (on && !node.classList.contains("on"))
+        node.scrollIntoView({ block: "nearest", inline: "center" });
+      press(node, on);
+    });
     // The cards on the page choose the format.
     this.groups.show(settings, ["format", ...hiddenOptions(settings)]);
     this.formats.forEach((node, format) => {
@@ -74,6 +81,27 @@ export class Menu {
     });
     byId("summary").textContent = describeMatch(settings);
     byId("helpBody").replaceChildren(...helpContent(settings));
+  }
+
+  private setUpMaps(onPick: (id: MapId) => void): void {
+    for (const id of Object.keys(MAPS) as MapId[]) {
+      const node = el("button", {}, el("span", {}, vi.scene[id].name));
+      node.type = "button";
+      node.addEventListener("click", () => {
+        onPick(id);
+      });
+      this.maps.set(id, node);
+    }
+    byId("maps").replaceChildren(...this.maps.values());
+    // Painted here rather than loaded: they are the maps themselves, only smaller.
+    const waiting = [...this.maps];
+    const paintNext = () => {
+      const [id, node] = waiting.shift() ?? [];
+      if (!id || !node) return;
+      node.prepend(img(mapPicture(MAPS[id], PICTURE.w, PICTURE.h)));
+      setTimeout(paintNext, PICTURE_PAUSE);
+    };
+    setTimeout(paintNext, PICTURE_PAUSE);
   }
 
   private setUpModels(): void {

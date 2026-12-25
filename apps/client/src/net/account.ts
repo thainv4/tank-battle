@@ -1,9 +1,5 @@
 import type {
   Account,
-  DailyBoard,
-  DailyChallenge,
-  DailyRun,
-  DailyVerdict,
   HistoryPage,
   LeaderboardRow,
   Look,
@@ -110,20 +106,6 @@ export class AccountClient {
 
   history(id: string, before: string | null = null): Promise<HistoryPage> {
     return this.request("GET", `players/${id}/matches${before ? `?before=${before}` : ""}`);
-  }
-
-  daily(): Promise<DailyChallenge> {
-    return this.request("GET", "daily");
-  }
-
-  dailyBoard(): Promise<DailyBoard> {
-    return this.request("GET", "daily/leaderboard");
-  }
-
-  /** Opens a guest account first, if this device has none. */
-  async submitDaily(run: DailyRun): Promise<DailyVerdict> {
-    const { access } = await this.signIn();
-    return this.request("POST", "daily/runs", run, access);
   }
 
   private async enter(name: string): Promise<SignedIn> {

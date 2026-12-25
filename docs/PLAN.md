@@ -238,7 +238,7 @@ Số đo trước khi làm (6 bot, kiểu `spin`, 500 ván mỗi bản đồ, se
   Bot vào giữa ván ở ô xa người chơi và có báo trước; một loại bot xuất hiện nhiều lần nên cần id riêng. Tắt
   vòng bo. Kỷ lục lưu trên máy. Chỉ offline, vì snapshot online cần danh sách xe cố định trong ván.
   *Xong khi:* mô phỏng 200 lượt không lỗi, đợt sau khó hơn đợt trước; kỷ lục còn sau khi tải lại trang.
-- [x] **7.5 Thử thách hằng ngày.** (lớn, cần 7.1) API phát cấu hình và seed theo ngày (giờ Việt Nam): 5 ván với
+- [x] ~~**7.5 Thử thách hằng ngày.**~~ (đã gỡ bỏ hoàn toàn ngày 25/12/2026, cả client, API và bảng điểm) (lớn, cần 7.1) API phát cấu hình và seed theo ngày (giờ Việt Nam): 5 ván với
   5 bot, điểm = ván thắng × 3 + số xe hạ, bằng điểm thì ai xong nhanh hơn xếp trên. Client nộp bản ghi; API tự
   chạy lại bằng cấu hình của mình rồi tính điểm, giới hạn độ dài bản ghi và số lần nộp. Mỗi người giữ điểm cao nhất.
   *Xong khi:* bản ghi bị sửa hoặc sai ngày bị từ chối; bảng xếp hạng ngày dùng được ở 390px.
@@ -281,6 +281,28 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Không là
 - [x] **9.5 Giải thích vật phẩm** ở lần gặp đầu tiên.
 - [x] **9.6 Bỏ qua** phần còn lại của ván khi đã bị hạ (chơi offline).
 - [x] **9.7 Màn kết thúc ván.** Bảng xếp hạng ván, danh hiệu, tiến độ thành tích sau trận online.
+
+## Phase 10 — Giao diện mới và năm map
+
+Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu để làm theo là bản demo đã duyệt ngày 25/12/2026:
+<https://claude.ai/artifact/SWfTzpPsqim3QLvATb5BTZ>. Map chỉ là hình ảnh, chọn trên từng máy, không gửi qua mạng.
+
+- [x] **10.1 Khung vẽ map.** (lớn) Mỗi map là một mục trong `render/maps/`: màu nền, tường thép, tường gạch, cột, cảnh
+  xung quanh. Nền vẽ một lần mỗi ván, lớp tường vẽ lại khi gạch nứt hoặc vỡ; cảnh phủ hết màn hình. Làm trước map Đền cổ rừng sâu.
+  *Xong khi:* tường gạch và tường thép phân biệt được ở 390px; xe nép sau tường vẫn thấy; 60 khung hình/giây trên máy tính.
+- [x] **10.2 Bốn map còn lại.** (vừa, cần 10.1) Đảo san hô, Làng tuyết, Hẻm núi đỏ, Phố cổ đêm hội; phần sân sụp theo từng map.
+  *Xong khi:* thêm một map chỉ là thêm một mục dữ liệu; đủ bốn thể thức đọc được trên cả năm map.
+- [x] **10.3 Màu và chữ theo map.** (nhỏ, cần 10.2) `theme.ts` có bộ màu cho từng map, phông Paytone One và Nunito.
+  *Xong khi:* `theme.test.ts` kiểm tra cả năm bộ màu; chữ đủ tương phản trên mọi map.
+- [x] **10.4 Menu mới.** (vừa, cần 10.3) Chọn map bằng ảnh, xe máy đấu nhau phía sau, thể thức, xe và nút “Bắt đầu”.
+  Hộp “Tuỳ chỉnh trận” giữ đủ: kiểu điều khiển, số người chơi, mật độ tường (tên mới của “Bản đồ”), số xe AI, độ khó AI, vật phẩm, thắng trước.
+  *Xong khi:* nút “Bắt đầu” thấy ngay không cần cuộn trên mọi cấu hình E2E; lựa chọn cũ của người chơi không mất.
+- [x] **10.5 Màn trong trận.** (vừa, cần 10.3) Thanh trên, nút chạm, tạm dừng, kết quả ván; giữ bảng tin hạ xe, tim và vòng đếm
+  ngược hiệu ứng, lời giải thích vật phẩm và viền đỏ khi trúng đạn.
+- [x] **10.6 Sân xoay dọc trên điện thoại.** (vừa, cần 10.1) Cầm dọc thì sân quay 90°; `free` trừ đi góc quay khi đọc hướng.
+  *Xong khi:* đẩy cần hướng nào xe đi hướng đó, ở cả hai chiều cầm máy.
+- [x] **10.7 Các màn còn lại.** (vừa, cần 10.3) Online, phòng chờ, bảng xếp hạng, hồ sơ (kèm nút Hồ sơ ở menu). Cài đặt và cách chơi đã đổi ở 10.4.
+  *Xong khi:* không màn nào còn kiểu cũ; không cuộn ngang ở 390px.
 
 ---
 

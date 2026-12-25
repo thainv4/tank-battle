@@ -7,6 +7,7 @@ interface DebugTank {
   cooldown: number;
   x: number;
   y: number;
+  a: number;
 }
 interface DebugSession {
   phase: string;
@@ -69,12 +70,10 @@ test("a round finishes even if nobody drives, and the button starts the next", a
 test("once the player is out, the rest can be skipped, and the result shows everybody", async ({
   page,
 }) => {
-  await page.goto("/?debug&seed=8"); // idle hands do not last long in this one
+  await page.goto("/?debug&seed=56"); // idle hands do not last long in this one, but the bots do
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   const skip = page.getByRole("button", { name: "Bỏ qua" });
   await expect(skip).toBeHidden();
-  await page.locator("#bSpeed").click();
-  await page.locator("#bSpeed").click();
   await skip.click({ timeout: 40_000 });
   await expect(page.locator("#over")).toBeVisible();
   await expect(skip).toBeHidden();
@@ -165,9 +164,9 @@ test("large buttons on the other side do not cover the arena", async ({ page, is
   const layout = await page.evaluate(() => {
     const rect = (id: string) =>
       document.getElementById(id)?.getBoundingClientRect() ?? new DOMRect();
-    const [cv, move, fire] = [rect("cv"), rect("moveBtn"), rect("fire")];
+    const [arena, move, fire] = [rect("arena"), rect("moveBtn"), rect("fire")];
     const covers = (r: DOMRect) =>
-      r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top;
+      r.left < arena.right && r.right > arena.left && r.top < arena.bottom && r.bottom > arena.top;
     const d = document.documentElement;
     return {
       covered: covers(move) || covers(fire),
@@ -197,31 +196,90 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
   await expect(page.locator("#ctrl")).toBeHidden();
 });
 
-test("phones held upright suggest turning them, until told not to", async ({ page }) => {
-  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  const start = async () => {
-    await pick(page, "1 người");
-    await page.getByRole("button", { name: "Bắt đầu" }).click();
+test("the arena stands on upright phones, and the stick still points where the tank goes", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "needs a stick");
+  await pick(page, "Lái tự do");
+  await pick(page, "1"); // without any the round is over at once
+  await pick(page, "Dễ");
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  /** Push to the right until the gun points at `angle`, which is how the game counts it. */
+  const pushRight = async (angle: number) => {
+    const box = await page.locator("#joy").boundingBox();
+    if (!box) throw new Error("no stick");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + box.width / 2, y, { steps: 3 });
+    await page.waitForFunction((to) => {
+      const a = window.tankDebug()?.state.tanks[0]?.a ?? NaN;
+      return Math.cos(a - to) > 0.99;
+    }, angle);
+    await page.mouse.up();
   };
-  const tip = page.getByText("Xoay ngang máy");
-  await start();
-  await expect(tip).toBeVisible({ visible: width < 600 && height > width });
-  if (!(await tip.isVisible())) return;
-  await page.getByRole("button", { name: "Ẩn gợi ý xoay máy" }).click();
-  await expect(tip).toBeHidden();
-  await page.reload();
-  await start();
-  await expect(page.locator("#cv")).toBeVisible();
-  await expect(tip).toBeHidden();
+  const stands = () =>
+    page.evaluate(() => {
+      const r = document.getElementById("arena")?.getBoundingClientRect() ?? new DOMRect();
+      return r.height > r.width;
+    });
+  expect(await stands()).toBe(true);
+  await pushRight(Math.PI / 2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(await stands()).toBe(false);
+  await pushRight(0);
 });
 
 test("everything to start a match with is in sight without scrolling", async ({ page }) => {
-  for (const id of ["bStart", "bOnline", "bDaily", "bCustom", "bSettings", "bHelp"])
+  for (const id of ["bStart", "bOnline", "bCustom", "bSettings", "bHelp"])
     await expect(page.locator(`#${id}`), id).toBeInViewport({ ratio: 1 });
   const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
   expect(scrollWidth).toBe(clientWidth);
   await page.locator("#bHelp").click();
   await expect(page.locator("#help")).toContainText("Tường gạch");
+});
+
+test("a map is chosen by its picture, and what was stored before there was a choice still counts", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    localStorage.setItem("tank.settings.v1", '{"map":"open","bots":3,"format":"teams"}');
+  });
+  await page.reload();
+  const maps = page.getByRole("group", { name: "Map" }).getByRole("button");
+  await expect(maps).toHaveCount(5);
+  await expect(maps.locator("img")).toHaveCount(5);
+  await expect(maps.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#summary")).toContainText("Thoáng");
+  const accent = () =>
+    page.evaluate(() => document.documentElement.style.getPropertyValue("--accent"));
+  const before = await accent();
+  await page.getByRole("button", { name: "Hẻm núi đỏ" }).click();
+  await expect(page.locator("#mapName")).toHaveText("Hẻm núi đỏ");
+  expect(await accent()).not.toBe(before);
+  await page.reload();
+  const chosen = page.getByRole("button", { name: "Hẻm núi đỏ" });
+  await expect(chosen).toHaveAttribute("aria-pressed", "true");
+  await expect(chosen).toBeInViewport({ ratio: 0.9 });
+  await expect(page.locator("#summary")).toContainText("Thoáng");
+});
+
+test("bots fight behind the menu, unless less movement is wanted", async ({ page }) => {
+  // The page says nothing about them to scripts, so look at the picture.
+  const picture = () =>
+    page.evaluate(() => (document.getElementById("cv") as HTMLCanvasElement).toDataURL());
+  const moves = async () => {
+    const before = await picture();
+    await page.waitForTimeout(500);
+    return (await picture()) !== before;
+  };
+  expect(await page.evaluate(() => window.tankDebug())).toBeNull();
+  expect(await moves()).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(100);
+  expect(await moves()).toBe(false);
 });
 
 test("the arrows and a swipe change the model", async ({ page }) => {
@@ -312,7 +370,7 @@ test("capture the flag: the score is on screen, and the round ends with it", asy
   test.setTimeout(150_000);
   await pick(page, "Cướp cờ 2v2");
   await page.locator("#bCustom").click();
-  await expect(page.locator("#opts").getByText("Bản đồ", { exact: true })).toBeVisible();
+  await expect(page.locator("#opts").getByText("Mật độ tường", { exact: true })).toBeVisible();
   await expect(page.locator("#opts").getByText("Thắng trước")).toBeHidden();
   await page.locator("#custom").getByRole("button", { name: "Xong" }).click();
   await page.getByRole("button", { name: "Bắt đầu" }).click();
@@ -351,22 +409,25 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
   );
   expect(problems).toEqual([]);
   // The thumbs do not hide the arena, everything fits on the screen, and the arena is as wide as
-  // the shape of the screen allows.
+  // the shape of the screen allows, or as high where it stands.
   const layout = await page.evaluate(() => {
     const rect = (id: string) => document.getElementById(id)?.getBoundingClientRect();
-    const cv = rect("cv");
+    const arena = rect("arena");
     const d = document.documentElement;
     const hidden = ["moveBtn", "fire"].filter((id) => {
       const r = rect(id);
-      if (!r || !cv) return true;
-      return r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top;
+      if (!r || !arena) return true;
+      return (
+        r.left < arena.right && r.right > arena.left && r.top < arena.bottom && r.bottom > arena.top
+      );
     });
     const scroll = [d.scrollWidth - d.clientWidth, d.scrollHeight - d.clientHeight];
-    return { hidden, scroll, share: (cv?.width ?? 0) / innerWidth };
+    const [w, h] = [(arena?.width ?? 0) / innerWidth, (arena?.height ?? 0) / innerHeight];
+    return { hidden, scroll, share: innerWidth > innerHeight ? w : h };
   });
   expect(layout).toMatchObject({ hidden: [], scroll: [0, 0] });
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  expect(layout.share).toBeGreaterThan(width > height ? 0.64 : 0.93);
+  expect(layout.share).toBeGreaterThan(width > height ? 0.64 : 0.65);
   const over = page.locator("#over");
   while (!(await over.isVisible())) {
     try {

@@ -9,6 +9,7 @@ import type {
 import { hasTeams, TEAMS } from "@tank/core";
 import { TEAM_SIZE } from "@tank/protocol";
 import { vi } from "./i18n/vi.ts";
+import { DEFAULT_MAP, isMapId, type MapId } from "./render/maps/index.ts";
 import { PLAYERS } from "./theme.ts";
 import type { Option, Value } from "./ui/options.ts";
 
@@ -21,12 +22,15 @@ export interface Settings {
   format: GameMode;
   control: ControlMode;
   mode: Mode;
+  /** How many walls there are. What the map looks like is `scene`. */
   map: MapStyle;
   bots: number;
   difficulty: Difficulty;
   items: boolean;
   /** Round wins needed to take the match; 0 = endless. */
   target: number;
+  /** The map to look at; plays no part in the rules. */
+  scene: MapId;
   /** Master switch, the button in the game. */
   sound: boolean;
   /** Volume: 0 = silent, 1 = low, 2 = high. */
@@ -48,6 +52,7 @@ export const DEFAULTS: Settings = {
   difficulty: "normal",
   items: true,
   target: 0,
+  scene: DEFAULT_MAP,
   sound: true,
   effects: 2,
   music: 1,
@@ -58,7 +63,7 @@ export const DEFAULTS: Settings = {
 };
 
 type DeviceKey = "effects" | "music" | "vibration" | "motion" | "buttons" | "hand";
-type MatchKey = Exclude<keyof Settings, DeviceKey | "sound">;
+type MatchKey = Exclude<keyof Settings, DeviceKey | "scene" | "sound">;
 
 const onOff: Option["choices"] = [
   [true, vi.on],
@@ -185,6 +190,7 @@ export function parseSettings(raw: string | null): Settings {
   return {
     ...DEFAULTS,
     ...(Object.fromEntries(valid) as Partial<Settings>),
+    ...(typeof source.scene === "string" && isMapId(source.scene) ? { scene: source.scene } : {}),
     ...(typeof source.sound === "boolean" ? { sound: source.sound } : {}),
   };
 }

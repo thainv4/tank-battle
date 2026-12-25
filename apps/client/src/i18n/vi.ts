@@ -1,5 +1,6 @@
 import type { AchievementId, Look, LookSlot } from "@tank/protocol";
 import type { Award } from "../game/standings.ts";
+import type { MapId } from "../render/maps/index.ts";
 import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
 
 /** Every piece of player-facing text. */
@@ -37,7 +38,7 @@ export const vi = {
     format: "Thể thức",
     control: "Kiểu điều khiển",
     mode: "Số người chơi",
-    map: "Bản đồ",
+    map: "Mật độ tường",
     bots: "Số xe AI",
     difficulty: "Độ khó AI",
     items: "Vật phẩm",
@@ -72,6 +73,13 @@ export const vi = {
     noItems: "Không vật phẩm",
     target: (n: number) => `Thắng trước ${n} ván`,
   },
+  scene: {
+    jungle: { name: "Đền cổ rừng sâu", note: "Đá phủ rêu, thùng gỗ phá được" },
+    island: { name: "Đảo san hô", note: "Đá biển, thùng rượu phá được" },
+    snow: { name: "Làng tuyết", note: "Đá phủ tuyết, khối băng phá được" },
+    canyon: { name: "Hẻm núi đỏ", note: "Sa thạch, bao cát phá được" },
+    lantern: { name: "Phố cổ đêm hội", note: "Tường mái ngói, sạp cam phá được" },
+  } satisfies Record<MapId, { name: string; note: string }>,
   map: { maze: "Mê cung", mixed: "Cân bằng", open: "Thoáng" },
   difficulty: { easy: "Dễ", normal: "Vừa", hard: "Khó" },
   on: "Bật",
@@ -124,7 +132,6 @@ export const vi = {
     pause: "Tạm dừng",
   },
   tip: {
-    turn: "⟳ Xoay ngang máy để xe to hơn",
     duo: "Hai người chơi cần dùng chung một bàn phím.",
     soloFree: "Đẩy cần để lái, đẩy nhẹ để xoay tại chỗ. Đạn chạm tường là mất.",
     soloSpin: "Giữ ĐI để chạy, thả ra xe lại xoay. Đạn chạm tường là mất, canh rồi hãy bắn!",
@@ -169,27 +176,6 @@ export const vi = {
     newMatch: "Trận mới",
   },
 
-  daily: {
-    info: (date: string, map: string) =>
-      `Ngày ${date} · Bản đồ ${map.toLowerCase()}. 5 ván với 5 máy, ai cũng gặp đúng những ván này. Thắng ván được 3 điểm, hạ mỗi xe được 1 điểm; bằng điểm thì ai xong nhanh hơn xếp trên.`,
-    empty: "Hôm nay chưa có ai chơi. Mở hàng nhé!",
-    row: (wins: number, of: number, kills: number, time: string) =>
-      `Thắng ${wins}/${of} ván · hạ ${kills} xe · ${time}`,
-    points: (n: number) => `${n} điểm`,
-    detail: (points: number, wins: number, kills: number) =>
-      `${points} điểm: thắng ${wins} ván, hạ ${kills} xe.`,
-    rank: (n: number) => `Hạng ${n} hôm nay!`,
-    best: (points: number, rank: number) => `Điểm cao nhất vẫn là ${points}, hạng ${rank}.`,
-    left: (n: number) => (n ? `Còn ${n} lượt nộp.` : "Hết lượt nộp hôm nay."),
-    sending: "Đang gửi điểm…",
-    failed: "Chưa gửi được điểm, thử lại nhé.",
-    refused: "Máy chủ không nhận kết quả này: có thể đã sang ngày mới.",
-    noneLeft: "Hôm nay bạn đã hết lượt nộp điểm.",
-    title: "Xong thử thách!",
-    board: "Bảng xếp hạng",
-    retry: "Gửi lại",
-  },
-
   achievements: {
     kills10: "Tập bắn: hạ 10 xe",
     kills50: "Xạ thủ: hạ 50 xe",
@@ -226,7 +212,7 @@ export const vi = {
     boom: { plain: "Bùm", confetti: "Pháo giấy", hearts: "Mưa tim", stars: "Mưa sao" },
     locked: (id: AchievementId): string => {
       const goal = vi.achievements[id];
-      return `🔒 ${goal.slice(goal.indexOf(":") + 1).trim()}`;
+      return goal.slice(goal.indexOf(":") + 1).trim();
     },
     failed: "Chưa đổi được, thử lại nhé.",
   } satisfies { [S in LookSlot]: Record<Look[S], string> } & Record<string, unknown>,

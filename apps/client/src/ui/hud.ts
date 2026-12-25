@@ -32,30 +32,26 @@ import {
   teamPicture,
 } from "../render/art.ts";
 import { byId, el, img, key } from "./dom.ts";
-import type { Handing } from "./daily.ts";
 import type { Lesson } from "./first-time.ts";
 import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
 import { ICONS } from "./icons.ts";
 import { Vitals } from "./vitals.ts";
-import { hideTurnTip, turnTipHidden } from "./turn-tip.ts";
 
 const FEED_LIMIT = 4;
 const FEED_TIME = 4500;
 /** Milliseconds. */
 const HURT_TIME = 500;
 const LESSON_TIME = 3500;
+/** Seconds into the first round until the words about the controls go. */
+const HINT_TIME = 6;
 const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
 /** Same condition as the desktop layout in style.css. */
 const DESKTOP = "(min-width:900px) and (min-height:501px) and (pointer:fine)";
-
-/** Phones held upright with room to spare, also as in style.css. */
-const TALL = "(max-width:599px) and (min-height:760px) and (orientation:portrait)";
 
 /** Everything around the canvas during a match: clock, team list, feed, overlays. */
 export class Hud {
   private readonly chips = new Map<string, { node: HTMLElement; signature: string }>();
   private readonly wide = matchMedia(DESKTOP);
-  private readonly tall = matchMedia(TALL);
   private readonly vitals = new Vitals();
   private readonly feats = new Feats();
   private heldSignature = "";
@@ -69,8 +65,6 @@ export class Hud {
   private livesNode = el("div", { class: "chip lives" });
 
   constructor() {
-    byId("hStar").replaceWith(img(starPicture(), "", vi.roundWins));
-    byId("hBoom").replaceWith(img(boomPicture(), "", vi.kills));
     byId("bBack").innerHTML = ICONS.menu;
     byId("bGear").innerHTML = ICONS.gear;
     byId("conf").replaceChildren(
@@ -82,16 +76,10 @@ export class Hud {
         return piece;
       }),
     );
-    byId("turnText").textContent = vi.tip.turn;
-    byId("bTurn").addEventListener("click", () => {
-      hideTurnTip();
-      byId("turn").hidden = true;
-    });
     this.placeFeed();
-    for (const query of [this.wide, this.tall])
-      query.addEventListener("change", () => {
-        this.placeFeed();
-      });
+    this.wide.addEventListener("change", () => {
+      this.placeFeed();
+    });
   }
 
   /** `online`: the match runs on a server, which does not pause, speed up or wait. */
@@ -108,7 +96,6 @@ export class Hud {
     byId("joy").hidden = !free;
     byId("moveBtn").hidden = free;
     byId("hint").textContent = tipFor(settings);
-    byId("turn").hidden = !solo || turnTipHidden();
     byId("deskKeys").replaceChildren(...keyHints(settings, online).flat());
   }
 
@@ -165,6 +152,8 @@ export class Hud {
     }
     for (const t of session.state.tanks) this.updateChip(session, t);
     this.vitals.update(session);
+    // By then everybody knows.
+    byId("hint").hidden = session.match.round > 1 || time > HINT_TIME;
     byId("bSkip").hidden = !session.canSkip;
     const { survival } = session.state;
     if (survival) {
@@ -216,19 +205,12 @@ export class Hud {
     this.score = "";
     byId("game").classList.toggle("ctf", ctf);
     byId("game").classList.toggle("survival", !!survival);
-    byId("roundLabel").parentElement?.classList.toggle("of", !!session.roundLimit);
     byId("roundLabel").textContent = survival ? vi.survival.wave : ctf ? vi.ctf.score : vi.round;
-    byId("round").textContent = survival
-      ? "1"
-      : session.roundLimit
-        ? `${session.match.round}/${session.roundLimit}`
-        : String(session.match.round);
+    byId("round").textContent = survival ? "1" : String(session.match.round);
     byId("feed").replaceChildren();
     byId("lesson").hidden = true;
     this.vitals.reset();
     this.feats.clear();
-    // By then everybody knows.
-    byId("hint").hidden = session.match.round > 1;
     byId("note").hidden = true;
     byId("over").hidden = true;
     this.chips.clear();
@@ -239,7 +221,7 @@ export class Hud {
       this.chips.set(t.id, {
         node: el("div", {
           class: session.localIds.includes(t.id) ? "chip me" : "chip",
-          title: tagOf(t),
+          title: [t.name, tagOf(t)].filter(Boolean).join(": "),
         }),
         signature: "",
       });
@@ -271,46 +253,33 @@ export class Hud {
     chip.signature = signature;
     chip.node.classList.toggle("dead", !t.alive);
     chip.node.replaceChildren(
-      img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]), "av"),
+      img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]), "av", t.name),
       ...(isTeamId(t.side) ? [img(teamPicture(t.side), "tm", vi.teams[t.side])] : []),
-      el("span", { class: "nm" }, t.name),
-      ...(max > 1
-        ? [
-            el(
-              "span",
-              { class: "hp", title: vi.livesLeft(t.lives) },
-              "♥".repeat(t.lives),
-              el("i", {}, "♥".repeat(max - t.lives)),
-            ),
-          ]
-        : []),
       el(
         "span",
         { class: "ef" },
         ...carried.map((side) => img(flagPicture(side), "", vi.ctf.flag(side))),
         ...effects.map((p) => img(powerupPicture(p.id), "", p.label)),
       ),
-      // One long round: only the tanks destroyed count, on every screen size.
-      ...(session.state.survival || ctf
-        ? [img(boomPicture(), "st", vi.kills), el("b", { title: vi.kills }, String(t.kills))]
-        : [
-            img(starPicture(), "st"),
-            el("b", { title: vi.roundWins }, String(wins)),
-            el("b", { class: "kl", title: vi.kills }, String(t.kills)),
-          ]),
+      el(
+        "span",
+        { class: "nums" },
+        ...(max > 1
+          ? [
+              el(
+                "span",
+                { title: vi.livesLeft(t.lives) },
+                el("i", {}, "♥"),
+                String(t.alive ? t.lives : 0),
+              ),
+            ]
+          : []),
+        // One long round: the tanks destroyed are what counts.
+        session.state.survival || ctf
+          ? el("span", { title: vi.kills }, img(boomPicture()), String(t.kills))
+          : el("span", { title: vi.roundWins }, img(starPicture()), String(wins)),
+      ),
     );
-  }
-
-  /** The end of a daily challenge: what became of it, and what the button does. */
-  setVerdict(text: string, state: Handing): void {
-    byId("overTitle").textContent = vi.daily.title;
-    byId("overSub").textContent = text;
-    byId("bNext").textContent = state === "retry" ? vi.daily.retry : vi.daily.board;
-    this.lockNext(state === "sending");
-  }
-
-  private lockNext(locked: boolean): void {
-    (byId("bNext") as HTMLButtonElement).disabled = locked;
   }
 
   private keepRun(session: GameView): Run {
@@ -464,7 +433,6 @@ export class Hud {
     byId("overSub").textContent = [detail, ...(this.online ? [next] : [])]
       .filter(Boolean)
       .join(" · ");
-    this.lockNext(false);
     byId("bNext").textContent = run
       ? vi.survival.again
       : champion
@@ -477,11 +445,10 @@ export class Hud {
     byId("over").hidden = false;
   }
 
-  /** The feed sits in the side column on desktop, below a tall phone's arena, or on its frame. */
+  /** The feed goes below the arena on desktop, elsewhere on its frame. */
   private placeFeed(): void {
-    if (this.wide.matches) byId("feedDesk").append(byId("feed"));
-    else if (this.tall.matches) byId("feedTall").append(byId("feed"));
-    else byId("cv").after(byId("feed"));
+    if (this.wide.matches) byId("feedSlot").append(byId("feed"));
+    else byId("arena").after(byId("feed"));
   }
 }
 

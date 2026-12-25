@@ -18,12 +18,22 @@ import {
   ROOM_OPTIONS,
   saveOnlineSettings,
 } from "../online-settings.ts";
-import { tankPicture, teamPicture } from "../render/art.ts";
+import { heroPicture, tankPicture, teamPicture } from "../render/art.ts";
+import { PLAYERS, TEAM_COLORS } from "../theme.ts";
 import { byId, el, img } from "./dom.ts";
+import { ICONS } from "./icons.ts";
 import { OptionGroups } from "./options.ts";
 import { showScreen } from "./screens.ts";
 
 const SEAT_KEY = "tank.seat";
+
+/** Who one may meet, on the card of the quick match. */
+const MATES = [
+  [TEAM_COLORS.A, "crab"],
+  [PLAYERS.p2, "cat"],
+  [PLAYERS.p1, "elephant"],
+  [TEAM_COLORS.B, "dino"],
+] as const;
 
 export interface OnlineHost {
   /** Who is playing; `name` is what was typed into the form. */
@@ -58,6 +68,12 @@ export class Online {
     });
     this.showOptions();
     byId("roomOpts").replaceChildren(...this.groups.nodes);
+
+    byId("mates").replaceChildren(
+      ...MATES.map(([color, model]) => img(heroPicture(color, { ...PLAIN_LOOK, model }))),
+    );
+    for (const id of ["bOnlineBack", "bLeaveRoom"]) byId(id).innerHTML = ICONS.back;
+    byId("bInvite").insertAdjacentHTML("afterbegin", ICONS.share);
 
     byId("bQuick").addEventListener("click", () => void this.open({ kind: "quick" }));
     byId("bCreate").addEventListener("click", () => {
@@ -219,6 +235,7 @@ export class Online {
             ...(p.connected ? [] : [vi.online.away]),
           ],
           p.look,
+          p.id === this.you,
         ),
       ),
       ...Array.from({ length: Math.max(0, seats - people.length) }, () => this.row(null, free, [])),
@@ -239,13 +256,19 @@ export class Online {
     );
   }
 
-  private row(color: string | null, name: string, tags: string[], look = PLAIN_LOOK): HTMLElement {
+  private row(
+    color: string | null,
+    name: string,
+    tags: string[],
+    look = PLAIN_LOOK,
+    own = false,
+  ): HTMLElement {
     const picture = color
       ? img(tankPicture(color, false, 4, look), "av")
       : el("span", { class: "av" });
     return el(
       "li",
-      { class: color ? "" : "free" },
+      { class: color ? (own ? "me" : "") : "free" },
       picture,
       el("span", { class: "nm" }, name),
       ...tags.map((tag) => el("span", { class: "tag" }, tag)),

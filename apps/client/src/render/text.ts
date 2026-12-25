@@ -1,6 +1,7 @@
 import { OUTLINE, type Ctx } from "./shapes.ts";
 
-export const fontOf = (size: number): string => `800 ${size}px "Baloo 2",system-ui,sans-serif`;
+export const fontOf = (size: number): string =>
+  `400 ${size}px "Paytone One",Nunito,system-ui,sans-serif`;
 
 /** Centred text with an optional outline. */
 export function drawText(

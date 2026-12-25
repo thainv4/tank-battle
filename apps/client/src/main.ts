@@ -1,14 +1,15 @@
-import "@fontsource/baloo-2/latin-600.css";
-import "@fontsource/baloo-2/latin-700.css";
-import "@fontsource/baloo-2/latin-800.css";
-import "@fontsource/baloo-2/vietnamese-600.css";
-import "@fontsource/baloo-2/vietnamese-700.css";
-import "@fontsource/baloo-2/vietnamese-800.css";
+import "@fontsource/nunito/latin-700.css";
+import "@fontsource/nunito/latin-800.css";
+import "@fontsource/nunito/vietnamese-700.css";
+import "@fontsource/nunito/vietnamese-800.css";
+import "@fontsource/paytone-one/latin-400.css";
+import "@fontsource/paytone-one/vietnamese-400.css";
 import "./style.css";
 import { Sound } from "./audio/sound.ts";
 import { Highlights } from "./game/highlights.ts";
 import { Session } from "./game/session.ts";
-import { DAILY, parseRoomCode } from "@tank/protocol";
+import { Showcase } from "./game/showcase.ts";
+import { parseRoomCode } from "@tank/protocol";
 import { vibrate } from "./haptics.ts";
 import { bindKeyboard, bindTouch } from "./input/bind.ts";
 import { Controls } from "./input/controls.ts";
@@ -16,19 +17,20 @@ import { loadLook } from "./look-store.ts";
 import { AccountClient } from "./net/account.ts";
 import { API_URL } from "./net/endpoints.ts";
 import { OnlineSession } from "./net/online-session.ts";
+import { MAPS } from "./render/maps/index.ts";
 import { Renderer } from "./render/renderer.ts";
-import { DEFAULTS, effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
+import { effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
 import { isCalm, setMotion } from "./motion.ts";
 import { isDialogOpen, setUpDialog } from "./ui/dialog.ts";
 import { byId } from "./ui/dom.ts";
 import { FirstTimes } from "./ui/first-time.ts";
 import { Hud } from "./ui/hud.ts";
+import { wearMap } from "./ui/map-colors.ts";
 import { Menu } from "./ui/menu.ts";
 import { Online } from "./ui/online.ts";
-import { DailyPage } from "./ui/daily.ts";
 import { Progress } from "./ui/progress.ts";
 import { Ranking } from "./ui/ranking.ts";
-import { showScreen } from "./ui/screens.ts";
+import { onScreen, showScreen, type Screen } from "./ui/screens.ts";
 import { SettingsDialog } from "./ui/settings-dialog.ts";
 import { vi } from "./i18n/vi.ts";
 
@@ -39,6 +41,9 @@ let settings = loadSettings();
 /** What the running match is played with. */
 let playing = settings;
 let session: Session | OnlineSession | null = null;
+/** Bots at war behind every screen but the match. */
+let showcase: Showcase | null = null;
+let screen: Screen = "menu";
 let speed = 1;
 let highlights = new Highlights();
 /** Size of the touch buttons per level of the settings. */
@@ -47,7 +52,7 @@ const BUTTON_SIZES = [0.85, 1, 1.15];
 const controls = new Controls();
 const firstTimes = new FirstTimes(localStorage);
 const sound = new Sound(settings);
-const renderer = new Renderer(byId("cv") as HTMLCanvasElement);
+const renderer = new Renderer(byId("cv") as HTMLCanvasElement, MAPS[settings.scene]);
 const hud = new Hud();
 const menu = new Menu(settings, changeSettings, startMatch);
 const helpDialog = setUpDialog("help");
@@ -64,23 +69,11 @@ const online = new Online({
     hud.setPing(ms);
   },
 });
-const daily = new DailyPage({
-  accounts,
-  onStart: ({ config, seed }) => {
-    playing = { ...DEFAULTS, mode: "solo", control: config.control };
-    begin(new Session(playing, seed, { config, rounds: DAILY.rounds }));
-  },
-  onExit: () => {
-    showScreen("menu");
-  },
-  onVerdict: (text, state) => {
-    if (local()?.finished) hud.setVerdict(text, state);
-  },
-});
 new Ranking({
   accounts,
-  onExit: () => {
-    online.enter();
+  onExit: (to) => {
+    if (to === "menu") backToMenu();
+    else online.enter();
   },
   onAccount: (account) => {
     online.setName(account?.name ?? "");
@@ -96,7 +89,9 @@ function applySettings(next: Settings): void {
 
 /** Somebody pressed something, which is also a chance to start the sound. */
 function changeSettings(next: Settings): void {
+  const { map } = settings;
   applySettings(next);
+  if (showcase && next.map !== map) startShowcase();
   sound.unlock();
 }
 
@@ -105,6 +100,8 @@ function showSettings(): void {
   menu.update(settings);
   settingsDialog.update(settings);
   hud.setSound(settings.sound);
+  renderer.setMap(MAPS[settings.scene]);
+  wearMap(MAPS[settings.scene].colors);
   setMotion(settings.motion);
   const own = local();
   if (own) own.slowMotion = !isCalm();
@@ -131,6 +128,7 @@ function startMatch(): void {
 
 function begin(next: Session): void {
   controls.reset();
+  showcase = null;
   session = next;
   // The first person at this device is the one with the account.
   session.looks = { p1: loadLook() };
@@ -145,6 +143,7 @@ function begin(next: Session): void {
 /** A match on the server begins, or (null) is over: `Online` then shows the lobby. */
 function startOnline(next: OnlineSession | null): void {
   controls.reset();
+  showcase = null;
   session = next;
   highlights = new Highlights();
   renderer.attach(next);
@@ -157,13 +156,28 @@ function startOnline(next: OnlineSession | null): void {
   showScreen("game");
 }
 
+/** Where each screen has its arena. */
+const frameOf = (screen: Screen) =>
+  byId(screen === "game" ? "arena" : screen === "menu" ? "preview" : "backdrop");
+
+onScreen((next) => {
+  screen = next;
+  renderer.setFrame(frameOf(screen));
+  if (screen !== "game" && !showcase) startShowcase();
+});
+
+function startShowcase(): void {
+  showcase = new Showcase(settings.map, matchSeed());
+  renderer.attach(showcase.session);
+  renderer.handle(showcase.start());
+}
+
 function backToMenu(): void {
   if (online.active) {
     online.leave();
     return;
   }
   session = null;
-  renderer.attach(null);
   menu.update(settings);
   showScreen("menu");
 }
@@ -183,13 +197,7 @@ const click = (id: string, action: () => void) => {
 };
 for (const id of ["bMenu", "bMenu2", "bBack"]) click(id, backToMenu);
 click("bNext", () => {
-  const own = local();
-  if (!own?.finished) own?.nextRound();
-  else if (daily.waiting) void daily.submit();
-  else {
-    backToMenu();
-    void daily.open();
-  }
+  local()?.nextRound();
 });
 click("bOnline", () => {
   online.enter();
@@ -262,6 +270,7 @@ document.addEventListener("visibilitychange", () => {
 
 const IDLE = { move: false, fire: false, item: false };
 function advance(game: Session | OnlineSession, now: number, dt: number) {
+  controls.turn = renderer.turn;
   if (game instanceof OnlineSession) {
     const { control } = game.state.config;
     return game.advance(now, dt, () => controls.read("solo", control).p1 ?? IDLE);
@@ -278,8 +287,6 @@ function frame(now: number): void {
     const events = advance(session, now, dt);
     renderer.handle(events);
     hud.handle(events);
-    if (events.some((e) => e.type === "roundOver") && local()?.finished)
-      daily.finish(local() as Session);
     sound.update(events, session);
     const lesson = firstTimes.watch(events, session);
     if (lesson) hud.explain(lesson);
@@ -292,8 +299,21 @@ function frame(now: number): void {
     renderer.update(Math.min(dt, 0.1));
     renderer.draw();
     hud.update();
-  } else sound.update([], null);
+  } else {
+    sound.update([], null);
+    // Behind the other pages it is a picture, drawn once: little of it can be seen there.
+    if (showcase && screen === "menu") show(showcase, dt);
+  }
   requestAnimationFrame(frame);
+}
+
+function show(bots: Showcase, dt: number): void {
+  // For people who want less movement it is a picture.
+  if (!isCalm()) {
+    renderer.handle(bots.advance(dt));
+    renderer.update(Math.min(dt, 0.1));
+  }
+  renderer.draw();
 }
 requestAnimationFrame(frame);
 
@@ -301,7 +321,10 @@ const invitation = params.get("room");
 if (invitation !== null) {
   online.enter(parseRoomCode(invitation));
   history.replaceState(null, "", location.pathname);
-} else void online.resume();
+} else {
+  showScreen("menu");
+  void online.resume();
+}
 
 // Read-only window into the game for end-to-end tests and debugging.
 if (params.has("debug")) Object.assign(window, { tankDebug: () => session });

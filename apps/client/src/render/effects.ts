@@ -1,12 +1,14 @@
 import type { Look } from "@tank/protocol";
-import { areFoes, ARENA, clamp, otherTeam, powerup, type GameState } from "@tank/core";
+import { areFoes, clamp, otherTeam, powerup, type GameState } from "@tank/core";
 import type { Highlight } from "../game/highlights.ts";
 import type { SessionEvent } from "../game/session.ts";
 import type { GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
-import { ART, CONFETTI, SCENERY, TEAM_COLORS } from "../theme.ts";
+import { ART, CONFETTI, TEAM_COLORS } from "../theme.ts";
 import { traceHeart } from "./art.ts";
+import { LYING } from "./facing.ts";
 import type { Decals } from "./layers.ts";
+import type { MapColors } from "./maps/types.ts";
 import { dot, OUTLINE, paint, spikes, type Ctx } from "./shapes.ts";
 import { drawText } from "./text.ts";
 
@@ -15,7 +17,9 @@ type Effect = { x: number; y: number; life: number; max: number } & (
   | { kind: "shape"; vx: number; vy: number; shape: "hearts" | "stars" }
   | { kind: "ring"; r: number; color: string }
   | { kind: "boom"; r: number }
-  | { kind: "text"; text: string; color: string; size: number }
+  /** `up`: how far above the point it is seen. */
+  | { kind: "banner"; text: string; color: string; size: number }
+  | { kind: "text"; text: string; color: string; size: number; up: number }
 );
 
 const MAX_SHAKE = 10;
@@ -25,14 +29,18 @@ const SPARK_DRAG = 0.94;
 
 /** Short-lived visuals. Reacts to events only; never touches the game state. */
 export class Effects {
+  facing = LYING;
   shake = 0;
   /** Enlarges the labels on small screens. */
   labelScale = 1;
   private list: Effect[] = [];
   private readonly decals: Decals;
+  /** Colours of what flies off a brick wall. */
+  private readonly debris: Pick<MapColors, "chip" | "dust">;
 
-  constructor(decals: Decals) {
+  constructor(decals: Decals, debris: Pick<MapColors, "chip" | "dust">) {
     this.decals = decals;
+    this.debris = debris;
   }
 
   clear(): void {
@@ -52,8 +60,8 @@ export class Effects {
         this.ring(e.x, e.y, 12, 0.2, ART.steel);
         break;
       case "wallHit":
-        this.burst(e.x, e.y, SCENERY.brick, e.left ? 5 : 14, e.left ? 70 : 120);
-        if (!e.left) this.burst(e.x, e.y, SCENERY.mortar, 6, 90);
+        this.burst(e.x, e.y, this.debris.chip, e.left ? 5 : 14, e.left ? 70 : 120);
+        if (!e.left) this.burst(e.x, e.y, this.debris.dust, 6, 90);
         break;
       case "tankHit": {
         const { color } = powerup("heart");
@@ -104,15 +112,15 @@ export class Effects {
         break;
       case "flagTaken":
         this.ring(e.x, e.y, 46, 0.5, TEAM_COLORS[e.side]);
-        this.label(e.x, e.y - 50, vi.ctf.taken, ART.gold, 22);
+        this.label(e, 50, vi.ctf.taken, ART.gold, 22);
         break;
       case "flagDropped":
         this.ring(e.x, e.y, 40, 0.5, TEAM_COLORS[e.side]);
-        this.label(e.x, e.y - 50, vi.ctf.dropped, ART.white, 20);
+        this.label(e, 50, vi.ctf.dropped, ART.white, 20);
         break;
       case "flagReturned":
         this.ring(e.x, e.y, 46, 0.5, TEAM_COLORS[e.side]);
-        this.label(e.x, e.y - 50, vi.ctf.returned, ART.white, 18);
+        this.label(e, 50, vi.ctf.returned, ART.white, 18);
         break;
       case "flagCaptured": {
         const winner = otherTeam(e.side);
@@ -138,10 +146,10 @@ export class Effects {
           for (const t of state.tanks)
             if (t.alive && areFoes(t, taker)) {
               this.ring(t.x, t.y, 34, 0.5, color);
-              if (localIds.includes(t.id)) this.label(t.x, t.y - 24, text, color, 17);
+              if (localIds.includes(t.id)) this.label(t, 24, text, color, 17);
             }
         // Words about everybody else would only hide what matters.
-        if (localIds.includes(e.tank)) this.label(e.x, e.y - 24, text, color, 17);
+        if (localIds.includes(e.tank)) this.label(e, 24, text, color, 17);
         else this.ring(e.x, e.y, 30, 0.35, color);
         break;
       }
@@ -157,8 +165,7 @@ export class Effects {
     const look = { color: small ? ART.white : ART.gold, size: small ? 18 : 30 };
     this.list.push({
       kind: "text",
-      x,
-      y: y - above,
+      ...{ x, y, up: above },
       life,
       max: life,
       text: vi.highlight[kind],
@@ -191,18 +198,19 @@ export class Effects {
   draw(g: Ctx): void {
     for (const f of this.list) {
       const k = f.life / f.max;
+      const { x, y } = this.facing.at(f);
       if (f.kind === "ring") {
         const r = (1 - k) * f.r + 6;
         g.globalAlpha = k;
-        dot(g, f.x, f.y, r, null, 6, ART.white);
-        dot(g, f.x, f.y, r, null, 3, f.color);
+        dot(g, x, y, r, null, 6, ART.white);
+        dot(g, x, y, r, null, 3, f.color);
       } else if (f.kind === "spark") {
         g.globalAlpha = Math.min(1, k * 1.6);
-        dot(g, f.x, f.y, 1.5 + k * 3, f.color, 1.2);
+        dot(g, x, y, 1.5 + k * 3, f.color, 1.2);
       } else if (f.kind === "shape") {
         g.globalAlpha = Math.min(1, k * 2);
         g.save();
-        g.translate(f.x, f.y);
+        g.translate(x, y);
         g.lineJoin = "round";
         if (f.shape === "hearts") traceHeart(g, 8);
         else spikes(g, 0, 0, 5, 9, 4.2, -Math.PI / 2);
@@ -212,7 +220,7 @@ export class Effects {
         const s = (k > 0.75 ? (1 - k) * 4 : 1) * f.r;
         g.globalAlpha = Math.min(1, k * 3);
         g.save();
-        g.translate(f.x, f.y);
+        g.translate(x, y);
         g.scale(s, s);
         g.lineJoin = "round";
         spikes(g, 0, 0, 9, 1.05, 0.66, 0.2);
@@ -230,30 +238,37 @@ export class Effects {
   /** Floating labels, drawn above the name tags. */
   drawLabels(g: Ctx): void {
     for (const f of this.list) {
-      if (f.kind !== "text") continue;
+      if (f.kind !== "text" && f.kind !== "banner") continue;
       const k = f.life / f.max;
       g.globalAlpha = Math.min(1, k * 2);
       // Kept inside the arena: the best shots tend to land near its edge.
-      const size = f.size * this.labelScale;
-      const half = f.text.length * size * 0.3;
-      const x = clamp(f.x, half, ARENA.width - half);
-      const y = Math.max(size, f.y - (1 - k) * 18);
+      const { facing } = this;
+      const at = facing.at(f);
+      const wide = f.text.length * 0.6;
+      const size = Math.min(f.size * this.labelScale, facing.width / wide);
+      const half = (wide * size) / 2;
+      const [from, up] = f.kind === "banner" ? [facing.width / 2, 60 - at.y] : [at.x, -f.up];
+      const x = clamp(from, half, facing.width - half);
+      const y = Math.max(size, at.y + up - (1 - k) * 18);
       drawText(g, f.text, x, y, size, f.color, size * 0.26);
     }
     g.globalAlpha = 1;
   }
 
   /** A word that rises from where something happened. */
-  private label(x: number, y: number, text: string, color: string, size: number): void {
-    this.list.push({ kind: "text", x, y, life: 1.1, max: 1.1, text, color, size });
+  private label(
+    { x, y }: { x: number; y: number },
+    up: number,
+    text: string,
+    color: string,
+    size: number,
+  ): void {
+    this.list.push({ kind: "text", x, y, up, life: 1.1, max: 1.1, text, color, size });
   }
 
   /** Words for everybody, at the top of the arena. */
   private banner(text: string, size: number): void {
-    this.list.push({
-      ...{ kind: "text", x: ARENA.width / 2, y: 60, life: 2, max: 2 },
-      ...{ text, color: ART.white, size },
-    });
+    this.list.push({ kind: "banner", x: 0, y: 0, life: 2, max: 2, text, color: ART.white, size });
   }
 
   /** What flies out of an explosion, by the look of the tank that caused it. */

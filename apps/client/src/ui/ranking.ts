@@ -3,24 +3,32 @@ import {
   type Account,
   type HistoryMatch,
   type LeaderboardRow,
+  type Look,
   type PlayerTotals,
   type Profile,
 } from "@tank/protocol";
 import { vi } from "../i18n/vi.ts";
 import { ApiError, type AccountClient } from "../net/account.ts";
 import { loadLook, saveLook } from "../look-store.ts";
-import { tankPicture } from "../render/art.ts";
+import { heroPicture, tankPicture } from "../render/art.ts";
+import { PLAYERS } from "../theme.ts";
 import { byId, el, img } from "./dom.ts";
 import { googleButton } from "./google.ts";
+import { ICONS } from "./icons.ts";
 import { showScreen } from "./screens.ts";
 import { showWardrobe } from "./wardrobe.ts";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 
+type Home = "menu" | "online";
+
+/** How many of the leaderboard stand on the podium. */
+const PODIUM = 3;
+
 export interface RankingHost {
   accounts: AccountClient;
-  /** Leave these pages. */
-  onExit: () => void;
+  /** Leave these pages, for where they were opened. */
+  onExit: (to: Home) => void;
   /** This device now belongs to another account, or (null) to none. */
   onAccount: (account: Account | null) => void;
 }
@@ -32,11 +40,26 @@ export class Ranking {
   private visit = 0;
   private me: string | null = null;
   private fromBoard = false;
+  private home: Home = "online";
 
   constructor(host: RankingHost) {
     this.host = host;
-    byId("bRanking").addEventListener("click", () => void this.leaderboard());
-    byId("bProfile").addEventListener("click", () => void this.profile(null));
+    for (const id of ["bRankingBack", "bProfileBack"]) byId(id).innerHTML = ICONS.back;
+    byId("bMe").innerHTML = ICONS.person;
+    byId("bRanking").insertAdjacentHTML("afterbegin", ICONS.cup);
+    byId("bProfile").insertAdjacentHTML("afterbegin", ICONS.person);
+    byId("bRanking").addEventListener("click", () => {
+      this.home = "online";
+      void this.leaderboard();
+    });
+    byId("bProfile").addEventListener("click", () => {
+      this.home = "online";
+      void this.profile(null);
+    });
+    byId("bMe").addEventListener("click", () => {
+      this.home = "menu";
+      void this.profile(null);
+    });
     byId("bRankingBack").addEventListener("click", () => {
       this.exit();
     });
@@ -49,7 +72,7 @@ export class Ranking {
 
   private exit(): void {
     this.visit++;
-    this.host.onExit();
+    this.host.onExit(this.home);
   }
 
   private async leaderboard(): Promise<void> {
@@ -61,7 +84,19 @@ export class Ranking {
       if (!current()) return;
       this.me = me?.id ?? null;
       byId("rankingNote").textContent = rows.length ? "" : vi.ranking.empty;
-      byId("board").replaceChildren(...rows.map((row) => this.boardRow(row)));
+      const items = rows.map((row) => this.boardRow(row));
+      byId("board").replaceChildren(
+        ...(rows.length
+          ? [
+              el(
+                "div",
+                { class: "panel" },
+                el("ol", { class: "podium" }, ...items.slice(0, PODIUM)),
+              ),
+            ]
+          : []),
+        ...(rows.length > PODIUM ? [el("ol", { class: "board" }, ...items.slice(PODIUM))] : []),
+      );
     });
   }
 
@@ -76,7 +111,7 @@ export class Ranking {
         row.name,
         el("small", {}, vi.ranking.record(row.wins, row.games)),
       ),
-      el("b", { class: "tag" }, `★ ${row.rating}`),
+      el("b", { class: "pt" }, `★ ${row.rating}`),
     );
     button.addEventListener("click", () => void this.profile(row.id));
     return el("li", {}, button);
@@ -107,6 +142,9 @@ export class Ranking {
       if (!current()) return;
       byId("profileNote").textContent = "";
       this.showProfile(profile);
+      const picture = byId("profilePic");
+      picture.hidden = !own; // how others dress is not part of their profile
+      if (own) this.showOwn({ ...own.look, model: loadLook().model });
       byId("achievementsCard").hidden = false;
       byId("achievements").replaceChildren(...ACHIEVEMENTS.map((a) => goalRow(a, totals)));
       if (own) {
@@ -116,13 +154,20 @@ export class Ranking {
         saveLook(worn);
         byId("looksCard").hidden = false;
         showWardrobe(worn, totals, async (look) => {
-          saveLook((await accounts.dress(look)).look);
+          const { look: now } = await accounts.dress(look);
+          saveLook(now);
+          this.showOwn(now);
         });
       }
       byId("historyCard").hidden = false;
       byId("historyEmpty").hidden = page.matches.length > 0;
       this.addMatches(who, page.matches, page.next);
     });
+  }
+
+  /** The tank of the person at this device. */
+  private showOwn(look: Look): void {
+    byId("profilePic").replaceChildren(img(heroPicture(PLAYERS.p1, look)));
   }
 
   private showProfile({ name, rating, rank, games, wins }: Profile): void {

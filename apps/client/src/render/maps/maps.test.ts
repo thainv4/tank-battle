@@ -1,0 +1,189 @@
+import { ARENA, BRICK_HITS, createMatch, STEEL, type GameConfig, type Maze } from "@tank/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Ctx } from "../shapes.ts";
+import { changedRegion, segmentsOf } from "./bake.ts";
+import { MAPS } from "./index.ts";
+import { createNoise } from "./noise.ts";
+import { Scene } from "./scene.ts";
+import type { MapArt, Segment, View } from "./types.ts";
+
+/** A context that writes down what it is told to draw. */
+function recorder(): { g: Ctx; calls: string[] } {
+  const calls: string[] = [];
+  const note = (name: string, args: unknown[]) => {
+    calls.push(`${name}(${args.map((a) => JSON.stringify(a)).join()})`);
+  };
+  const gradient = {
+    addColorStop: (...args: unknown[]) => {
+      note("stop", args);
+    },
+  };
+  const g = new Proxy<Record<string, unknown>>(
+    {
+      createLinearGradient: () => gradient,
+      createRadialGradient: () => gradient,
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    },
+    {
+      get: (own, name: string) =>
+        own[name] ??
+        ((...args: unknown[]) => {
+          note(name, args);
+        }),
+      set: (_, name: string, value) => {
+        note(name, [value]);
+        return true;
+      },
+    },
+  );
+  return { g: g as unknown as Ctx, calls };
+}
+
+const wall = (left: number): Segment => ({
+  ...{ col: 3, row: 2, flat: true, x: 3 * ARENA.cell, y: 2 * ARENA.cell },
+  left,
+});
+const view: View = {
+  ...{ width: ARENA.width, height: ARENA.height, scale: 0.1, w: 100, h: 70 },
+  ...{ x0: -60, y0: -70, x1: 940, y1: 630 },
+};
+
+beforeEach(() => {
+  const createElement = () => ({ width: 0, height: 0, getContext: () => recorder().g });
+  vi.stubGlobal("document", { createElement });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe.each(Object.entries<MapArt>(MAPS))("map %s", (_, art) => {
+  const drawn = (part: "steel" | "brick", left: number) => {
+    const { g, calls } = recorder();
+    art[part](g, wall(left));
+    return calls.join("\n");
+  };
+
+  it("shows apart steel, whole bricks and cracked ones", () => {
+    const pictures = [drawn("steel", STEEL), drawn("brick", BRICK_HITS), drawn("brick", 1)];
+    expect(new Set(pictures).size).toBe(3);
+    for (const picture of pictures) expect(picture).not.toBe("");
+  });
+
+  it("paints the same thing every time", () => {
+    expect(drawn("steel", STEEL)).toBe(drawn("steel", STEEL));
+    const props = () => {
+      const { g, calls } = recorder();
+      for (const out of [32, 60, 90, 120])
+        art.prop({ x: -out, y: 40, out, broad: 0.3, q: 0.4, k: 0.5 }, view)?.paint(g);
+      return calls;
+    };
+    expect(props().length).toBeGreaterThan(0);
+    expect(props()).toEqual(props());
+  });
+
+  it("keeps its colours within what a screen can show", () => {
+    for (const fine of [0, 0.5, 1])
+      for (const out of [0, 80])
+        for (const part of art.ground(
+          { x: 1, y: 2, fine, broad: 0.7, out, path: 0.5 },
+          createNoise(1),
+          view,
+        )) {
+          expect(part).toBeGreaterThanOrEqual(0);
+          expect(part).toBeLessThanOrEqual(255);
+        }
+  });
+});
+
+describe("noise", () => {
+  it("depends on the seed alone", () => {
+    const points = Array.from({ length: 40 }, (_, i) => [i * 0.37 - 5, i * 1.3] as const);
+    const sample = (seed: number) => points.map(([x, y]) => createNoise(seed).rough(x, y));
+    expect(sample(3)).toEqual(sample(3));
+    expect(sample(3)).not.toEqual(sample(4));
+    for (const n of sample(3)) expect(n >= 0 && n <= 1).toBe(true);
+  });
+});
+
+describe("scene", () => {
+  const config: GameConfig = {
+    rules: "arcade",
+    mode: "ffa",
+    control: "spin",
+    map: "mixed",
+    difficulty: "normal",
+    items: true,
+    bots: 3,
+    humans: [],
+    ghosts: false,
+  };
+  const newMaze = (seed: number): Maze => createMatch(config, 3, seed).game.maze;
+  /** The maze after a hit at its first brick wall. */
+  const hit = (maze: Maze): Maze => {
+    const bricks = [...maze.bricks];
+    const at = bricks.findIndex((n) => n > 0);
+    bricks[at] = (bricks[at] ?? 0) - 1;
+    return { ...maze, bricks };
+  };
+  const setUp = () => {
+    const ground = vi.fn<MapArt["ground"]>((spot, ...rest) => MAPS.jungle.ground(spot, ...rest));
+    const post = vi.fn<MapArt["post"]>();
+    const scene = new Scene({ ...MAPS.jungle, ground, post });
+    scene.setView(view);
+    /** Which of the two pictures were painted since the last call. */
+    const painted = () => {
+      const out = { ground: ground.mock.calls.length > 0, walls: post.mock.calls.length > 0 };
+      ground.mockClear();
+      post.mockClear();
+      return out;
+    };
+    return { scene, painted };
+  };
+
+  it("paints the walls again when a brick is hit, and the ground only for another round", () => {
+    const { scene, painted } = setUp();
+    const maze = newMaze(5);
+    scene.update(maze, 1);
+    expect(painted()).toEqual({ ground: true, walls: true });
+    scene.update(maze, 1);
+    expect(painted()).toEqual({ ground: false, walls: false });
+    scene.update(hit(maze), 1);
+    expect(painted()).toEqual({ ground: false, walls: true });
+    scene.reset();
+    scene.update(hit(maze), 1);
+    expect(painted()).toEqual({ ground: false, walls: false });
+    scene.reset();
+    scene.update(newMaze(6), 2);
+    expect(painted()).toEqual({ ground: true, walls: true });
+  });
+
+  it("paints everything again for another size", () => {
+    const { scene, painted } = setUp();
+    const maze = newMaze(5);
+    scene.update(maze, 1);
+    painted();
+    scene.setView({ ...view, w: 90 });
+    scene.update(maze, 1);
+    expect(painted()).toEqual({ ground: true, walls: true });
+  });
+
+  it("repaints as far as a lamp shines at night, as it may go out", () => {
+    const maze = newMaze(5);
+    const [before, after] = [segmentsOf(maze), segmentsOf(hit(maze))];
+    const day = changedRegion(view, before, after);
+    const night = changedRegion(view, before, after, true);
+    expect(night?.w).toBeGreaterThan(day?.w ?? Infinity);
+    const lamps = Array.from({ length: 50 }, (_, i) => MAPS.lantern.night?.lamp(0, 0, i / 50));
+    expect(lamps.some((lamp) => lamp)).toBe(true);
+    expect(Math.max(...lamps.map((lamp) => lamp?.r ?? 0))).toBeLessThan(120);
+  });
+
+  it("limits the repainting to what is around the wall that was hit", () => {
+    const maze = newMaze(5);
+    const [before, after] = [segmentsOf(maze), segmentsOf(hit(maze))];
+    expect(changedRegion(view, before, before)).toBeNull();
+    const region = changedRegion(view, before, after);
+    expect(region?.w).toBeGreaterThan(0);
+    expect((region?.w ?? 0) * (region?.h ?? 0)).toBeLessThan((view.w * view.h) / 4);
+  });
+});

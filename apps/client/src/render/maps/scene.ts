@@ -7,8 +7,10 @@ import {
   bakeWater,
   changedRegion,
   createSheet,
+  glow,
   segmentsOf,
 } from "./bake.ts";
+import { createNoise } from "./noise.ts";
 import type { MapArt, Segment, View } from "./types.ts";
 
 /** What of a wall can stand in front of a tank, around its corner or upper end. */
@@ -38,11 +40,13 @@ export class Scene {
   private seed = NaN;
   /** Hits left of all bricks when the walls were painted; every shot at one lowers it. */
   private hits = 0;
-  private ground: HTMLCanvasElement | null = null;
+  private ground: ReturnType<typeof bakeGround> | null = null;
+  private noise = createNoise(0);
   private readonly floor = createSheet(1, 1);
   private readonly solids = createSheet(1, 1);
   private water: HTMLCanvasElement | null = null;
   private cloud: HTMLCanvasElement | null = null;
+  private beam: HTMLCanvasElement | null = null;
 
   constructor(art: MapArt) {
     this.art = art;
@@ -79,17 +83,37 @@ export class Scene {
         canvas.width = view.w;
         canvas.height = view.h;
       }
-      this.ground = bakeGround(art, view, this.walls, seed);
+      this.noise = createNoise(seed);
+      this.ground = bakeGround(art, view, this.walls, seed, this.noise);
       bakeWalls(art, view, this.walls, this.ground, layers);
       return;
     }
     this.stale = false;
-    const region = changedRegion(view, before, this.walls);
+    const region = changedRegion(view, before, this.walls, !!art.night);
     if (region) bakeWalls(art, view, this.walls, this.ground, layers, region);
   }
 
   drawFloor(g: Ctx): void {
     this.show(g, this.floor.canvas);
+  }
+
+  /** What moves on the ground. */
+  drawWaves(g: Ctx, time: number): void {
+    if (this.view) this.art.waves?.(g, this.view, time, this.noise);
+  }
+
+  /** At night, a tank lights up what is in front of it. */
+  drawHeadlight(g: Ctx, { x, y, a }: { x: number; y: number; a: number }): void {
+    const { night } = this.art;
+    if (!night) return;
+    this.beam ??= paintGlow(night.firefly);
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.globalAlpha = 0.34;
+    g.globalCompositeOperation = "lighter";
+    g.drawImage(this.beam, 4, -34, 118, 68);
+    g.restore();
   }
 
   drawWalls(g: Ctx): void {
@@ -162,7 +186,12 @@ export class Scene {
   drawAir(g: Ctx, time: number): void {
     const { view, art } = this;
     if (!view) return;
-    this.cloud ??= paintCloud();
+    if (!art.night) this.drawClouds(g, view, time);
+    art.air?.(g, view, time);
+  }
+
+  private drawClouds(g: Ctx, view: View, time: number): void {
+    this.cloud ??= paintGlow(SCENERY.cloud);
     const width = view.x1 - view.x0;
     g.globalAlpha = CLOUD.alpha;
     for (const { x, y } of CLOUDS) {
@@ -171,7 +200,6 @@ export class Scene {
       g.drawImage(this.cloud, view.x0 + at, view.y0 + down, CLOUD.w, CLOUD.h);
     }
     g.globalAlpha = 1;
-    art.air?.(g, view, time);
   }
 
   /** Add all that can be seen to the current path. */
@@ -181,13 +209,10 @@ export class Scene {
   }
 }
 
-function paintCloud(): HTMLCanvasElement {
+function paintGlow(color: string): HTMLCanvasElement {
   const r = 96;
   const { canvas, g } = createSheet(r * 2, r * 2);
-  const fade = g.createRadialGradient(r, r, 0, r, r, r);
-  fade.addColorStop(0, SCENERY.cloud);
-  fade.addColorStop(1, "transparent");
-  g.fillStyle = fade;
+  g.fillStyle = glow(g, r, r, r, color, 1);
   g.fillRect(0, 0, r * 2, r * 2);
   return canvas;
 }

@@ -73,33 +73,58 @@ export function rubble(g: Ctx, { x, y, w, h }: Footprint, color: string, seed: n
   }
 }
 
+/** Tells the walls of a map apart. */
+export const seedOf = (wall: Segment) => wall.col * 7 + wall.row;
 export const isCracked = (wall: Segment) => wall.left < BRICK_HITS;
 
-/** Wooden crates; the middle one is gone once the wall is hit. */
-export function crates(g: Ctx, wall: Segment, color: string): void {
+export interface Fruit {
+  inside: string;
+  colors: readonly [shade: string, peel: string, shine: string];
+}
+
+/** Wooden crates, closed or full of `fruit`; the middle one is gone once the wall is hit. */
+export function crates(g: Ctx, wall: Segment, color: string, fruit?: Fruit): void {
   pieces(wall, 3, (at, i) => {
+    const { x, y, w, h } = at;
     if (isCracked(wall) && i === 1) {
-      rubble(g, at, color, wall.col * 7 + wall.row);
+      rubble(g, at, color, seedOf(wall));
+      if (fruit)
+        for (let j = 0; j < 4; j++)
+          dot(g, x + w * hash(j, wall.row), y + h * hash(wall.col, j), 2.6, fruit.colors[1]);
       return;
     }
-    const { x, y, w, h } = at;
     const tall = TALL + 1;
     const wood = vary(color, hash(i, wall.col, wall.row));
     solid(g, { x: x + 0.6, y, w: w - 1.2, h }, tall, wood, 1.5);
-    // The lid: a sunken panel of three boards with a bar across.
-    const lid = { x: x + 3, y: y - tall + 3, w: w - 6, h: h - 6 };
-    box(g, [lid.x, lid.y, lid.w, lid.h, 1], tone(color, -0.18));
-    const [left, right] = [lid.x + 1, lid.x + lid.w - 1];
-    for (let j = 1; j < 3; j++) {
-      const board = lid.y + (lid.h * j) / 3;
-      polyline(g, [left, board, right, board], tone(color, -0.5), 0.9);
-    }
-    const bar = [left, lid.y + lid.h - 1, right, lid.y + 1];
-    polyline(g, bar, tone(color, -0.45), 3.6);
-    polyline(g, bar, tone(color, 0.22), 2.2);
+    const top = { x: x + 3, y: y - tall + 3, w: w - 6, h: h - 6 };
+    if (fruit) paintFruit(g, top, fruit);
+    else paintLid(g, top, color);
     if (!wall.flat) return;
     const seam = y + h - tall * 0.5;
     polyline(g, [x + 1.5, seam, x + w - 1.5, seam], tone(color, -0.62), 1);
     for (const nail of [3.5, w - 3.5]) dot(g, x + nail, y + h - tall * 0.76, 0.9, SCENERY.nail);
   });
+}
+
+/** A sunken panel of three boards with a bar across. */
+function paintLid(g: Ctx, { x, y, w, h }: Footprint, color: string): void {
+  box(g, [x, y, w, h, 1], tone(color, -0.18));
+  const [left, right] = [x + 1, x + w - 1];
+  for (let j = 1; j < 3; j++) {
+    const board = y + (h * j) / 3;
+    polyline(g, [left, board, right, board], tone(color, -0.5), 0.9);
+  }
+  const bar = [left, y + h - 1, right, y + 1];
+  polyline(g, bar, tone(color, -0.45), 3.6);
+  polyline(g, bar, tone(color, 0.22), 2.2);
+}
+
+function paintFruit(g: Ctx, { x, y, w, h }: Footprint, { inside, colors }: Fruit): void {
+  box(g, [x, y, w, h, 1], inside);
+  for (let j = 0; j < 6; j++) {
+    const [fx, fy] = [x + w * (0.2 + (j % 3) * 0.3), y + h * (j < 3 ? 0.25 : 0.72)];
+    dot(g, fx, fy, 3.1, colors[0]);
+    dot(g, fx - 0.5, fy - 0.6, 2.5, colors[1]);
+    dot(g, fx - 1.2, fy - 1.3, 0.8, colors[2]);
+  }
 }

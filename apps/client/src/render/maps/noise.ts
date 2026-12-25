@@ -47,3 +47,7 @@ export function createNoise(seed: number): Noise {
     soft(x * 9, y * 9) * 0.08;
   return { soft, rough };
 }
+
+/** Large patches of the ground: lakes, shores and cliffs follow them. */
+export const broadAt = (noise: Noise, x: number, y: number): number =>
+  noise.rough(x / 170 + 40, y / 170 + 40);

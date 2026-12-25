@@ -2,7 +2,20 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import html from "../index.html?raw";
-import { ART, BACKDROP, COUNTDOWN, CONFETTI, JUNGLE, PLAYERS, SCENERY, UI } from "./theme.ts";
+import {
+  ART,
+  BACKDROP,
+  CANYON,
+  COUNTDOWN,
+  CONFETTI,
+  ISLAND,
+  JUNGLE,
+  LANTERN,
+  PLAYERS,
+  SCENERY,
+  SNOW,
+  UI,
+} from "./theme.ts";
 
 // Vitest turns a `?raw` CSS import into an empty string, so read the file itself.
 const css = readFileSync(new URL("style.css", import.meta.url), "utf8");
@@ -52,9 +65,11 @@ describe("theme", () => {
   });
 
   it("gives maps colours that can be made lighter and darker", () => {
+    const maps = [JUNGLE, ISLAND, SNOW, CANYON, LANTERN].flatMap((map): string[] =>
+      Object.values<string | readonly string[]>(map).flat(),
+    );
     // `tone` and `ramp` take #rrggbb apart; anything see-through is drawn as it is.
-    for (const color of Object.values(JUNGLE).flat())
-      expect(color).toMatch(/^(#[0-9a-f]{6}|rgba\(\d+,\d+,\d+,\.\d+\))$/);
+    for (const color of maps) expect(color).toMatch(/^(#[0-9a-f]{6}|rgba\(\d+,\d+,\d+,\.\d+\))$/);
   });
 
   it("keeps hex colours out of client code", () => {

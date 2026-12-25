@@ -30,8 +30,8 @@ import { paintTank } from "./tanks.ts";
 import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { Decals } from "./layers.ts";
-import { DEFAULT_MAP, MAPS } from "./maps/index.ts";
 import { Scene } from "./maps/scene.ts";
+import type { MapArt } from "./maps/types.ts";
 import { spotlight } from "./spotlight.ts";
 import { placeNames, type NameSide, type NameTag, type PlacedName } from "./names.ts";
 import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
@@ -96,10 +96,10 @@ export class Renderer {
   /** Where the arena goes; the canvas around it shows the rest of the map. */
   private readonly frame: HTMLElement;
   private readonly g: Ctx;
-  private readonly scene = new Scene(MAPS[DEFAULT_MAP]);
-  private readonly shade = this.scene.art.colors.shade;
+  private readonly scene: Scene;
+  private readonly shade: string;
   private readonly decals = new Decals();
-  private readonly effects = new Effects(this.decals, this.scene.art.colors);
+  private readonly effects: Effects;
   private readonly visuals = new Map<string, TankVisual>();
   private session: GameView | null = null;
   /** Pixels per world unit, and the pixel at which the arena begins. */
@@ -114,12 +114,15 @@ export class Renderer {
   /** Seconds since the player's tank last landed in the middle of a round. */
   private sinceArrival = Infinity;
 
-  constructor(canvas: HTMLCanvasElement, frame: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, frame: HTMLElement, art: MapArt) {
     const g = canvas.getContext("2d");
     if (!g) throw new Error("Canvas 2D is not available");
     this.canvas = canvas;
     this.g = g;
     this.frame = frame;
+    this.scene = new Scene(art);
+    this.shade = art.colors.shade;
+    this.effects = new Effects(this.decals, art.colors);
     const observer = new ResizeObserver(() => {
       this.fit();
     });
@@ -198,6 +201,7 @@ export class Renderer {
     if (shake) this.scene.drawFloor(g); // shows along the edges of the shaken one
     g.setTransform(size, 0, 0, size, x + jitter(), y + jitter());
     this.scene.drawFloor(g);
+    this.scene.drawWaves(g, isCalm() ? 0 : this.clock);
     g.drawImage(this.decals.canvas, 0, 0, W, H);
     this.drawBases();
     this.drawPickups();
@@ -213,6 +217,7 @@ export class Renderer {
     const own = living.filter(({ t }) => this.isOwn(t));
     const { dim, cue } = spotlight(session, this.sinceArrival);
     if (dim > 0) for (const { pose } of own) this.drawPlate(pose, dim);
+    for (const { pose } of living) this.scene.drawHeadlight(g, pose);
     for (const { t, pose } of living.toSorted((a, b) => a.pose.y - b.pose.y)) {
       this.drawTank(t, pose);
       this.scene.drawCover(g, pose);

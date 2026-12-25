@@ -462,7 +462,7 @@ export class Hud {
   private placeFeed(): void {
     if (this.wide.matches) byId("feedDesk").append(byId("feed"));
     else if (this.tall.matches) byId("feedTall").append(byId("feed"));
-    else byId("cv").after(byId("feed"));
+    else byId("arena").after(byId("feed"));
   }
 }
 

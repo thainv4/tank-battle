@@ -34,8 +34,17 @@ export function tree(g: Ctx, x: number, y: number, s: number, q: number, color: 
   crown(4, 0.1, 0.12, -0.3, -0.4, 0.34);
 }
 
-export function rock(g: Ctx, x: number, y: number, s: number, q: number, color: string): void {
-  const face = (k: number, dx: number, dy: number, by: number) => {
+/** `cap`: shade and top of the snow on it. */
+export function rock(
+  g: Ctx,
+  x: number,
+  y: number,
+  s: number,
+  q: number,
+  color: string,
+  cap?: readonly [shade: string, top: string],
+): void {
+  const face = (k: number, dx: number, dy: number, fill: string) => {
     g.beginPath();
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * FULL + q;
@@ -43,12 +52,16 @@ export function rock(g: Ctx, x: number, y: number, s: number, q: number, color: 
       g.lineTo(x + dx * s + Math.cos(a) * r, y + dy * s + Math.sin(a) * r * 0.66);
     }
     g.closePath();
-    g.fillStyle = by ? tone(color, by) : color;
+    g.fillStyle = fill;
     g.fill();
   };
-  for (let i = 0; i < 6; i++) face(1.04 - i * 0.05, 0, -i * 0.1, i ? -0.48 + i * 0.03 : -0.72);
-  face(0.76, 0, -0.52, 0);
-  face(0.5, -0.13, -0.6, 0.27);
+  for (let i = 0; i < 6; i++)
+    face(1.04 - i * 0.05, 0, -i * 0.1, tone(color, i ? -0.48 + i * 0.03 : -0.72));
+  face(0.76, 0, -0.52, color);
+  face(0.5, -0.13, -0.6, tone(color, 0.27));
+  if (!cap) return;
+  face(0.78, 0, -0.56, cap[0]);
+  face(0.6, -0.1, -0.62, cap[1]);
 }
 
 export function fern(g: Ctx, x: number, y: number, s: number, q: number, color: string): void {
@@ -74,6 +87,29 @@ export function statue(g: Ctx, x: number, y: number, s: number): void {
   for (const side of [-0.18, 0.18]) dot(g, x + side * s, y - s * 0.8, s * 0.09, SCENERY.carving);
   box(g, [x - s * 0.24, y - s * 0.52, s * 0.48, s * 0.1, 2], SCENERY.carving);
   ellipse(g, x - s * 0.3, y - s * 1.45, s * 0.24, s * 0.13, SCENERY.moss);
+}
+
+export function boat(g: Ctx, x: number, y: number, s: number, q: number, color: string): void {
+  const hull = (k: number, fill: string) => {
+    g.beginPath();
+    g.moveTo(-s * k, 0);
+    g.quadraticCurveTo(-s * 0.4, -s * 0.52 * k, s * 0.5, -s * 0.36 * k);
+    g.quadraticCurveTo(s * 0.9, -s * 0.2, s * 1.15 * k, 0);
+    g.quadraticCurveTo(s * 0.9, s * 0.2, s * 0.5, s * 0.36 * k);
+    g.quadraticCurveTo(-s * 0.4, s * 0.52 * k, -s * k, 0);
+    g.fillStyle = fill;
+    g.fill();
+  };
+  g.save();
+  g.translate(x, y);
+  g.rotate(q * 1.2 - 0.6);
+  hull(1.05, SCENERY.boatEdge);
+  hull(0.98, color);
+  hull(0.8, SCENERY.boatRim);
+  hull(0.7, SCENERY.boatFloor);
+  for (const at of [-0.35, 0.05, 0.45])
+    box(g, [at * s, -s * 0.31, s * 0.13, s * 0.62, 1], SCENERY.boatSeat);
+  g.restore();
 }
 
 /** Five blades of grass. */

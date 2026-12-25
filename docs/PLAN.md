@@ -290,7 +290,7 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
 - [x] **10.1 Khung vẽ map.** (lớn) Mỗi map là một mục trong `render/maps/`: màu nền, tường thép, tường gạch, cột, cảnh
   xung quanh. Nền vẽ một lần mỗi ván, lớp tường vẽ lại khi gạch nứt hoặc vỡ; cảnh phủ hết màn hình. Làm trước map Đền cổ rừng sâu.
   *Xong khi:* tường gạch và tường thép phân biệt được ở 390px; xe nép sau tường vẫn thấy; 60 khung hình/giây trên máy tính.
-- [ ] **10.2 Bốn map còn lại.** (vừa, cần 10.1) Đảo san hô, Làng tuyết, Hẻm núi đỏ, Phố cổ đêm hội; phần sân sụp theo từng map.
+- [x] **10.2 Bốn map còn lại.** (vừa, cần 10.1) Đảo san hô, Làng tuyết, Hẻm núi đỏ, Phố cổ đêm hội; phần sân sụp theo từng map.
   *Xong khi:* thêm một map chỉ là thêm một mục dữ liệu; đủ bốn thể thức đọc được trên cả năm map.
 - [ ] **10.3 Màu và chữ theo map.** (nhỏ, cần 10.2) `theme.ts` có bộ màu cho từng map, phông Paytone One và Nunito.
   *Xong khi:* `theme.test.ts` kiểm tra cả năm bộ màu; chữ đủ tương phản trên mọi map.

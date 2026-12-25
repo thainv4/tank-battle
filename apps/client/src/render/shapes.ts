@@ -65,7 +65,7 @@ export function dot(
   paint(g, fill, lineWidth, stroke);
 }
 
-export function ellipse(g: Ctx, x: number, y: number, rx: number, ry: number, fill: string): void {
+export function ellipse(g: Ctx, x: number, y: number, rx: number, ry: number, fill: Fill): void {
   g.beginPath();
   g.ellipse(x, y, rx, ry, 0, 0, FULL);
   paint(g, fill);

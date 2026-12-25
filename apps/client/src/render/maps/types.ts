@@ -1,4 +1,5 @@
 import type { Ctx } from "../shapes.ts";
+import type { Noise } from "./noise.ts";
 import type { Rgb } from "./tones.ts";
 
 /** The part of the world on the canvas, in world units, and how many pixels a unit takes. */
@@ -29,8 +30,10 @@ export interface Segment {
   left: number;
 }
 
-/** A point of the ground. All but the distance run from 0 to 1. */
+/** A point of the ground; `fine`, `broad` and `path` run from 0 to 1. */
 export interface Spot {
+  x: number;
+  y: number;
   /** Small patches and large ones. */
   fine: number;
   broad: number;
@@ -40,6 +43,14 @@ export interface Spot {
   path: number;
 }
 
+/** A lamp that shines on the ground and the walls of a map at night. */
+export interface Light {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+}
+
 /** Something that stands around the arena. */
 export interface Prop {
   x: number;
@@ -47,6 +58,9 @@ export interface Prop {
   y: number;
   /** Size of the shadow; 0 for what floats or lies flat. */
   shadow: number;
+  /** Half the width of the shadow, for what is wider than it is deep. */
+  wide?: number;
+  light?: Light;
   paint(g: Ctx): void;
 }
 
@@ -73,7 +87,9 @@ export interface MapColors {
  */
 export interface MapArt {
   colors: MapColors;
-  ground(spot: Spot): Rgb;
+  ground(spot: Spot, noise: Noise, view: View): Rgb;
+  /** What lies on all of the ground, such as paving. */
+  floor?(g: Ctx, view: View): void;
   /** A little something on the ground of the arena; `q` and `k` are random numbers. */
   detail(g: Ctx, x: number, y: number, q: number, k: number): void;
   steel(g: Ctx, wall: Segment): void;
@@ -82,7 +98,15 @@ export interface MapArt {
   post(g: Ctx, x: number, y: number, q: number): void;
   /** How far props keep from each other and from the arena. */
   spacing: { gap: number; near: number };
-  prop(place: Place): Prop | null;
+  prop(place: Place, view: View): Prop | null;
+  /** The sun is down: only lamps are bright. `dark` is what is left of white without one. */
+  night?: {
+    dark: string;
+    firefly: string;
+    lamp: (x: number, y: number, q: number) => Light | null;
+  };
+  /** What moves on the ground, under everything else; `time` in seconds. */
+  waves?(g: Ctx, view: View, time: number, noise: Noise): void;
   /** What drifts through the air; `time` in seconds. */
   air?(g: Ctx, view: View, time: number): void;
 }

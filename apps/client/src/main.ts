@@ -16,6 +16,7 @@ import { loadLook } from "./look-store.ts";
 import { AccountClient } from "./net/account.ts";
 import { API_URL } from "./net/endpoints.ts";
 import { OnlineSession } from "./net/online-session.ts";
+import { DEFAULT_MAP, isMapId, MAPS } from "./render/maps/index.ts";
 import { Renderer } from "./render/renderer.ts";
 import { effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
 import { isCalm, setMotion } from "./motion.ts";
@@ -46,7 +47,7 @@ const BUTTON_SIZES = [0.85, 1, 1.15];
 const controls = new Controls();
 const firstTimes = new FirstTimes(localStorage);
 const sound = new Sound(settings);
-const renderer = new Renderer(byId("cv") as HTMLCanvasElement, byId("arena"));
+const renderer = new Renderer(byId("cv") as HTMLCanvasElement, byId("arena"), MAPS[mapId()]);
 const hud = new Hud();
 const menu = new Menu(settings, changeSettings, startMatch);
 const helpDialog = setUpDialog("help");
@@ -102,6 +103,12 @@ function showSettings(): void {
 function openSettings(): void {
   controls.reset();
   settingsDialog.open();
+}
+
+/** `?map=snow` shows another map, until there is a choice in the menu. */
+function mapId() {
+  const id = params.get("map") ?? "";
+  return isMapId(id) ? id : DEFAULT_MAP;
 }
 
 /** `?seed=5` replays the same match (all rounds); otherwise every match gets a fresh seed. */

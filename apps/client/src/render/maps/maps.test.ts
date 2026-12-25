@@ -71,20 +71,24 @@ describe.each(Object.entries<MapArt>(MAPS))("map %s", (_, art) => {
 
   it("paints the same thing every time", () => {
     expect(drawn("steel", STEEL)).toBe(drawn("steel", STEEL));
-    const place = { x: -90, y: 40, out: 90, broad: 0.3, q: 0.4, k: 0.5 };
-    const prop = () => {
+    const props = () => {
       const { g, calls } = recorder();
-      art.prop(place)?.paint(g);
+      for (const out of [32, 60, 90, 120])
+        art.prop({ x: -out, y: 40, out, broad: 0.3, q: 0.4, k: 0.5 }, view)?.paint(g);
       return calls;
     };
-    expect(prop().length).toBeGreaterThan(0);
-    expect(prop()).toEqual(prop());
+    expect(props().length).toBeGreaterThan(0);
+    expect(props()).toEqual(props());
   });
 
   it("keeps its colours within what a screen can show", () => {
     for (const fine of [0, 0.5, 1])
       for (const out of [0, 80])
-        for (const part of art.ground({ fine, broad: 0.7, out, path: 0.5 })) {
+        for (const part of art.ground(
+          { x: 1, y: 2, fine, broad: 0.7, out, path: 0.5 },
+          createNoise(1),
+          view,
+        )) {
           expect(part).toBeGreaterThanOrEqual(0);
           expect(part).toBeLessThanOrEqual(255);
         }
@@ -122,7 +126,7 @@ describe("scene", () => {
     return { ...maze, bricks };
   };
   const setUp = () => {
-    const ground = vi.fn<MapArt["ground"]>((spot) => MAPS.jungle.ground(spot));
+    const ground = vi.fn<MapArt["ground"]>((spot, ...rest) => MAPS.jungle.ground(spot, ...rest));
     const post = vi.fn<MapArt["post"]>();
     const scene = new Scene({ ...MAPS.jungle, ground, post });
     scene.setView(view);
@@ -161,6 +165,17 @@ describe("scene", () => {
     scene.setView({ ...view, w: 90 });
     scene.update(maze, 1);
     expect(painted()).toEqual({ ground: true, walls: true });
+  });
+
+  it("repaints as far as a lamp shines at night, as it may go out", () => {
+    const maze = newMaze(5);
+    const [before, after] = [segmentsOf(maze), segmentsOf(hit(maze))];
+    const day = changedRegion(view, before, after);
+    const night = changedRegion(view, before, after, true);
+    expect(night?.w).toBeGreaterThan(day?.w ?? Infinity);
+    const lamps = Array.from({ length: 50 }, (_, i) => MAPS.lantern.night?.lamp(0, 0, i / 50));
+    expect(lamps.some((lamp) => lamp)).toBe(true);
+    expect(Math.max(...lamps.map((lamp) => lamp?.r ?? 0))).toBeLessThan(120);
   });
 
   it("limits the repainting to what is around the wall that was hit", () => {

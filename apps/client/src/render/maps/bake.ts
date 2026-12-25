@@ -1,10 +1,10 @@
 import { ARENA, edgeOf, nextRandom, STEEL, type Maze } from "@tank/core";
 import { SCENERY } from "../../theme.ts";
 import type { Ctx } from "../shapes.ts";
-import { createNoise, hash, smooth, type Noise } from "./noise.ts";
+import { broadAt, createNoise, hash, smooth, type Noise } from "./noise.ts";
 import { isCracked } from "./solids.ts";
-import { ramp } from "./tones.ts";
-import type { MapArt, Place, Prop, Segment, View } from "./types.ts";
+import { ramp, rgb } from "./tones.ts";
+import type { Light, MapArt, Place, Prop, Segment, View } from "./types.ts";
 
 const { cell } = ARENA;
 /** World units per pixel of the ground, at least: finer than this does not show. */
@@ -54,8 +54,6 @@ function postsOf(walls: readonly Segment[]): { x: number; y: number; q: number }
 const outside = ({ width, height }: View, x: number, y: number) =>
   Math.hypot(Math.max(-x, 0, x - width), Math.max(-y, 0, y - height));
 
-const broadAt = (noise: Noise, x: number, y: number) => noise.rough(x / 170 + 40, y / 170 + 40);
-
 /** How worn a point of the arena is: most along the lines that lead from cell to cell. */
 function pathsOf(view: View, walls: readonly Segment[], noise: Noise) {
   const closed = new Set(walls.map(({ flat, col, row }) => `${flat ? "h" : "v"}${col},${row}`));
@@ -99,7 +97,7 @@ function paintTerrain(g: Ctx, art: MapArt, view: View, walls: readonly Segment[]
       const fine = (heights[i] = noise.rough(x / 58 + 70, y / 58 + 70));
       const out = outside(view, x, y);
       const path = out ? 0 : pathAt(x, y, fine);
-      const color = art.ground({ fine, broad: broadAt(noise, x, y), out, path });
+      const color = art.ground({ x, y, fine, broad: broadAt(noise, x, y), out, path }, noise, view);
       // Slopes that face the light are brighter.
       const before = row && col ? (heights[i - w - 1] ?? fine) : fine;
       const light = 1 + (fine - before) * 2.6;
@@ -127,7 +125,7 @@ function propsOf(art: MapArt, view: View, seed: number, noise: Noise): Prop[] {
     places.push({ x, y, out, broad, q: nextRandom(rng), k: nextRandom(rng) });
   }
   return places
-    .map((place) => art.prop(place))
+    .map((place) => art.prop(place, view))
     .filter((prop) => prop !== null)
     .sort((a, b) => a.y - b.y);
 }
@@ -138,12 +136,13 @@ export function bakeGround(
   view: View,
   walls: readonly Segment[],
   seed: number,
-): HTMLCanvasElement {
+  noise: Noise,
+): { canvas: HTMLCanvasElement; lights: Light[] } {
   const { canvas, g } = createSheet(view.w, view.h);
-  const noise = createNoise(seed);
   aim(g, view);
   g.lineCap = g.lineJoin = "round";
   paintTerrain(g, art, view, walls, noise);
+  art.floor?.(g, view);
   const rng = { rng: seed };
   for (let i = 0; i < DETAILS; i++) {
     const [x, y] = [nextRandom(rng) * view.width, nextRandom(rng) * view.height];
@@ -153,14 +152,14 @@ export function bakeGround(
   }
   const props = propsOf(art, view, seed, noise);
   g.fillStyle = art.colors.shade;
-  for (const { x, y, shadow } of props) {
+  for (const { x, y, shadow, wide = shadow } of props) {
     if (!shadow) continue;
     g.beginPath();
-    g.ellipse(x + shadow * 0.68, y + shadow * 0.1, shadow * 1.25, shadow * 0.62, 0.25, 0, 7);
+    g.ellipse(x + shadow * 0.68, y + shadow * 0.1, wide * 1.25, shadow * 0.62, 0.25, 0, 7);
     g.fill();
   }
   for (const prop of props) prop.paint(g);
-  return canvas;
+  return { canvas, lights: props.flatMap(({ light }) => light ?? []) };
 }
 
 /** A part of the canvas, in whole pixels. */
@@ -173,12 +172,15 @@ export interface Region {
 
 /** Room around a wall that its posts, shadow and shade can take, in world units. */
 const REACH = 44;
+/** The same at night, when a lamp may go out with its post. */
+const NIGHT_REACH = 120;
 
 /** Where the picture changes from one set of walls to the next; null: nowhere. */
 export function changedRegion(
   view: View,
   before: readonly Segment[],
   after: readonly Segment[],
+  night = false,
 ): Region | null {
   const keyOf = ({ col, row, flat, left }: Segment) => `${col},${row},${flat},${left}`;
   const [old, now] = [new Set(before.map(keyOf)), new Set(after.map(keyOf))];
@@ -187,12 +189,13 @@ export function changedRegion(
     ...after.filter((s) => !old.has(keyOf(s))),
   ];
   if (!changed.length) return null;
+  const reach = night ? NIGHT_REACH : REACH;
   const pixel = (at: number, from: number, most: number) =>
     Math.max(0, Math.min(most, Math.round((at - from) * view.scale)));
-  const left = Math.min(...changed.map((s) => s.x)) - REACH;
-  const top = Math.min(...changed.map((s) => s.y)) - REACH;
-  const right = Math.max(...changed.map((s) => (s.flat ? s.x + cell : s.x))) + REACH;
-  const bottom = Math.max(...changed.map((s) => (s.flat ? s.y : s.y + cell))) + REACH;
+  const left = Math.min(...changed.map((s) => s.x)) - reach;
+  const top = Math.min(...changed.map((s) => s.y)) - reach;
+  const right = Math.max(...changed.map((s) => (s.flat ? s.x + cell : s.x))) + reach;
+  const bottom = Math.max(...changed.map((s) => (s.flat ? s.y : s.y + cell))) + reach;
   const x = pixel(left, view.x0, view.w);
   const y = pixel(top, view.y0, view.h);
   return { x, y, w: pixel(right, view.x0, view.w) - x, h: pixel(bottom, view.y0, view.h) - y };
@@ -219,7 +222,7 @@ export function bakeWalls(
   art: MapArt,
   view: View,
   walls: readonly Segment[],
-  ground: HTMLCanvasElement,
+  ground: { canvas: HTMLCanvasElement; lights: readonly Light[] },
   { floor, solids }: { floor: Ctx; solids: Ctx },
   region: Region = { x: 0, y: 0, w: view.w, h: view.h },
 ): void {
@@ -238,7 +241,7 @@ export function bakeWalls(
     g.rect(left, top, w, h);
     g.clip();
   }
-  floor.drawImage(ground, left, top, w, h, left, top, w, h);
+  floor.drawImage(ground.canvas, left, top, w, h, left, top, w, h);
 
   // Shade close to the walls.
   aimShadow();
@@ -301,7 +304,66 @@ export function bakeWalls(
     })),
   ].sort((a, b) => a.y - b.y);
   for (const part of parts) part.paint();
+  if (art.night) {
+    const { lamp } = art.night;
+    const lights = [...ground.lights, ...posts.flatMap(({ x, y, q }) => lamp(x, y, q) ?? [])];
+    darken({ floor, solids }, view, region, art.night.dark, lights);
+  }
   for (const g of [floor, solids]) g.restore();
+}
+
+/** Take the light away from both pictures, except around the lamps. */
+function darken(
+  { floor, solids }: { floor: Ctx; solids: Ctx },
+  view: View,
+  { x: left, y: top, w, h }: Region,
+  dark: string,
+  lights: readonly Light[],
+): void {
+  // Half the size will do: there is nothing sharp in it.
+  const { canvas, g } = createSheet(w / 2, h / 2);
+  g.fillStyle = dark;
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  const scale = view.scale / 2;
+  aim(g, { ...view, scale, x0: view.x0 + left / view.scale, y0: view.y0 + top / view.scale });
+  g.globalCompositeOperation = "lighter";
+  for (const { x, y, r, color } of lights) {
+    g.fillStyle = glow(g, x, y, r, color, 0.8);
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // On the walls, only where there is a wall, and a little less than on the ground.
+  const mask = createSheet(w, h);
+  mask.g.drawImage(canvas, 0, 0, w, h);
+  mask.g.globalCompositeOperation = "destination-in";
+  mask.g.drawImage(solids.canvas, left, top, w, h, 0, 0, w, h);
+  for (const [target, picture, alpha] of [
+    [floor, canvas, 1],
+    [solids, mask.canvas, 0.7],
+  ] as const) {
+    target.save();
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    target.globalAlpha = alpha;
+    target.globalCompositeOperation = "multiply";
+    target.drawImage(picture, left, top, w, h);
+    target.restore();
+  }
+}
+
+/** Light that fades out towards `r`; `strength` in the middle. */
+export function glow(
+  g: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  strength: number,
+): CanvasGradient {
+  const fade = g.createRadialGradient(x, y, 0, x, y, r);
+  const at = (alpha: number) => `rgba(${rgb(color).join()},${alpha})`;
+  fade.addColorStop(0, at(strength));
+  fade.addColorStop(0.45, at(strength * 0.38));
+  fade.addColorStop(1, at(0));
+  return fade;
 }
 
 const TILE = 220;

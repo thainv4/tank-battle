@@ -125,8 +125,11 @@ jobs:
             trap 'docker logout ghcr.io >/dev/null' EXIT
             cd '$DIR'
             export IMAGES='$IMAGES' TAG='$TAG'
-            docker compose -f deploy/compose.yaml pull web game api migrate
-            docker compose -f deploy/compose.yaml up -d --no-build --wait --wait-timeout 300
+            # With -f, Compose skips the server's own override file (it adds phaohoa.thainv.cloud to Caddy).
+            files='-f deploy/compose.yaml'
+            if [ -f deploy/compose.override.yaml ]; then files=\"\$files -f deploy/compose.override.yaml\"; fi
+            docker compose \$files pull web game api migrate
+            docker compose \$files up -d --no-build --wait --wait-timeout 300
             docker image prune -af --filter until=168h >/dev/null"
 
       - name: Ask the live services

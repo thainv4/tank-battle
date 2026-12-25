@@ -69,12 +69,10 @@ test("a round finishes even if nobody drives, and the button starts the next", a
 test("once the player is out, the rest can be skipped, and the result shows everybody", async ({
   page,
 }) => {
-  await page.goto("/?debug&seed=8"); // idle hands do not last long in this one
+  await page.goto("/?debug&seed=56"); // idle hands do not last long in this one, but the bots do
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   const skip = page.getByRole("button", { name: "Bỏ qua" });
   await expect(skip).toBeHidden();
-  await page.locator("#bSpeed").click();
-  await page.locator("#bSpeed").click();
   await skip.click({ timeout: 40_000 });
   await expect(page.locator("#over")).toBeVisible();
   await expect(skip).toBeHidden();
@@ -216,7 +214,7 @@ test("phones held upright suggest turning them, until told not to", async ({ pag
 });
 
 test("everything to start a match with is in sight without scrolling", async ({ page }) => {
-  for (const id of ["bStart", "bOnline", "bDaily", "bCustom", "bSettings", "bHelp"])
+  for (const id of ["bStart", "bOnline", "bCustom", "bSettings", "bHelp"])
     await expect(page.locator(`#${id}`), id).toBeInViewport({ ratio: 1 });
   const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
   expect(scrollWidth).toBe(clientWidth);

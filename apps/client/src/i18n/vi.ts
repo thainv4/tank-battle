@@ -169,27 +169,6 @@ export const vi = {
     newMatch: "Trận mới",
   },
 
-  daily: {
-    info: (date: string, map: string) =>
-      `Ngày ${date} · Bản đồ ${map.toLowerCase()}. 5 ván với 5 máy, ai cũng gặp đúng những ván này. Thắng ván được 3 điểm, hạ mỗi xe được 1 điểm; bằng điểm thì ai xong nhanh hơn xếp trên.`,
-    empty: "Hôm nay chưa có ai chơi. Mở hàng nhé!",
-    row: (wins: number, of: number, kills: number, time: string) =>
-      `Thắng ${wins}/${of} ván · hạ ${kills} xe · ${time}`,
-    points: (n: number) => `${n} điểm`,
-    detail: (points: number, wins: number, kills: number) =>
-      `${points} điểm: thắng ${wins} ván, hạ ${kills} xe.`,
-    rank: (n: number) => `Hạng ${n} hôm nay!`,
-    best: (points: number, rank: number) => `Điểm cao nhất vẫn là ${points}, hạng ${rank}.`,
-    left: (n: number) => (n ? `Còn ${n} lượt nộp.` : "Hết lượt nộp hôm nay."),
-    sending: "Đang gửi điểm…",
-    failed: "Chưa gửi được điểm, thử lại nhé.",
-    refused: "Máy chủ không nhận kết quả này: có thể đã sang ngày mới.",
-    noneLeft: "Hôm nay bạn đã hết lượt nộp điểm.",
-    title: "Xong thử thách!",
-    board: "Bảng xếp hạng",
-    retry: "Gửi lại",
-  },
-
   achievements: {
     kills10: "Tập bắn: hạ 10 xe",
     kills50: "Xạ thủ: hạ 50 xe",

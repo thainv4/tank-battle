@@ -238,7 +238,7 @@ Số đo trước khi làm (6 bot, kiểu `spin`, 500 ván mỗi bản đồ, se
   Bot vào giữa ván ở ô xa người chơi và có báo trước; một loại bot xuất hiện nhiều lần nên cần id riêng. Tắt
   vòng bo. Kỷ lục lưu trên máy. Chỉ offline, vì snapshot online cần danh sách xe cố định trong ván.
   *Xong khi:* mô phỏng 200 lượt không lỗi, đợt sau khó hơn đợt trước; kỷ lục còn sau khi tải lại trang.
-- [x] **7.5 Thử thách hằng ngày.** (lớn, cần 7.1) API phát cấu hình và seed theo ngày (giờ Việt Nam): 5 ván với
+- [x] ~~**7.5 Thử thách hằng ngày.**~~ (đã gỡ bỏ hoàn toàn ngày 25/12/2026, cả client, API và bảng điểm) (lớn, cần 7.1) API phát cấu hình và seed theo ngày (giờ Việt Nam): 5 ván với
   5 bot, điểm = ván thắng × 3 + số xe hạ, bằng điểm thì ai xong nhanh hơn xếp trên. Client nộp bản ghi; API tự
   chạy lại bằng cấu hình của mình rồi tính điểm, giới hạn độ dài bản ghi và số lần nộp. Mỗi người giữ điểm cao nhất.
   *Xong khi:* bản ghi bị sửa hoặc sai ngày bị từ chối; bảng xếp hạng ngày dùng được ở 390px.

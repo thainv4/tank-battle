@@ -533,7 +533,6 @@ button:focus-visible {
 }
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-top: 12px;
 }
@@ -2268,9 +2267,6 @@ html[data-hand="right"] .ctrl {
 }
 /* "5/5" says enough where the buttons need the room. */
 @media (max-width: 480px) {
-  .rd.of #roundLabel {
-    display: none;
-  }
   .ctf .hud .rd {
     padding: 0 4px;
     font-size: 16px;

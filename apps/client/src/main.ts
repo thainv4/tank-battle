@@ -8,7 +8,7 @@ import "./style.css";
 import { Sound } from "./audio/sound.ts";
 import { Highlights } from "./game/highlights.ts";
 import { Session } from "./game/session.ts";
-import { DAILY, parseRoomCode } from "@tank/protocol";
+import { parseRoomCode } from "@tank/protocol";
 import { vibrate } from "./haptics.ts";
 import { bindKeyboard, bindTouch } from "./input/bind.ts";
 import { Controls } from "./input/controls.ts";
@@ -17,7 +17,7 @@ import { AccountClient } from "./net/account.ts";
 import { API_URL } from "./net/endpoints.ts";
 import { OnlineSession } from "./net/online-session.ts";
 import { Renderer } from "./render/renderer.ts";
-import { DEFAULTS, effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
+import { effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
 import { isCalm, setMotion } from "./motion.ts";
 import { isDialogOpen, setUpDialog } from "./ui/dialog.ts";
 import { byId } from "./ui/dom.ts";
@@ -25,7 +25,6 @@ import { FirstTimes } from "./ui/first-time.ts";
 import { Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
 import { Online } from "./ui/online.ts";
-import { DailyPage } from "./ui/daily.ts";
 import { Progress } from "./ui/progress.ts";
 import { Ranking } from "./ui/ranking.ts";
 import { showScreen } from "./ui/screens.ts";
@@ -62,19 +61,6 @@ const online = new Online({
   onSession: startOnline,
   onPing: (ms) => {
     hud.setPing(ms);
-  },
-});
-const daily = new DailyPage({
-  accounts,
-  onStart: ({ config, seed }) => {
-    playing = { ...DEFAULTS, mode: "solo", control: config.control };
-    begin(new Session(playing, seed, { config, rounds: DAILY.rounds }));
-  },
-  onExit: () => {
-    showScreen("menu");
-  },
-  onVerdict: (text, state) => {
-    if (local()?.finished) hud.setVerdict(text, state);
   },
 });
 new Ranking({
@@ -183,13 +169,7 @@ const click = (id: string, action: () => void) => {
 };
 for (const id of ["bMenu", "bMenu2", "bBack"]) click(id, backToMenu);
 click("bNext", () => {
-  const own = local();
-  if (!own?.finished) own?.nextRound();
-  else if (daily.waiting) void daily.submit();
-  else {
-    backToMenu();
-    void daily.open();
-  }
+  local()?.nextRound();
 });
 click("bOnline", () => {
   online.enter();
@@ -278,8 +258,6 @@ function frame(now: number): void {
     const events = advance(session, now, dt);
     renderer.handle(events);
     hud.handle(events);
-    if (events.some((e) => e.type === "roundOver") && local()?.finished)
-      daily.finish(local() as Session);
     sound.update(events, session);
     const lesson = firstTimes.watch(events, session);
     if (lesson) hud.explain(lesson);

@@ -32,7 +32,6 @@ import {
   teamPicture,
 } from "../render/art.ts";
 import { byId, el, img, key } from "./dom.ts";
-import type { Handing } from "./daily.ts";
 import type { Lesson } from "./first-time.ts";
 import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
 import { ICONS } from "./icons.ts";
@@ -216,13 +215,8 @@ export class Hud {
     this.score = "";
     byId("game").classList.toggle("ctf", ctf);
     byId("game").classList.toggle("survival", !!survival);
-    byId("roundLabel").parentElement?.classList.toggle("of", !!session.roundLimit);
     byId("roundLabel").textContent = survival ? vi.survival.wave : ctf ? vi.ctf.score : vi.round;
-    byId("round").textContent = survival
-      ? "1"
-      : session.roundLimit
-        ? `${session.match.round}/${session.roundLimit}`
-        : String(session.match.round);
+    byId("round").textContent = survival ? "1" : String(session.match.round);
     byId("feed").replaceChildren();
     byId("lesson").hidden = true;
     this.vitals.reset();
@@ -299,18 +293,6 @@ export class Hud {
             el("b", { class: "kl", title: vi.kills }, String(t.kills)),
           ]),
     );
-  }
-
-  /** The end of a daily challenge: what became of it, and what the button does. */
-  setVerdict(text: string, state: Handing): void {
-    byId("overTitle").textContent = vi.daily.title;
-    byId("overSub").textContent = text;
-    byId("bNext").textContent = state === "retry" ? vi.daily.retry : vi.daily.board;
-    this.lockNext(state === "sending");
-  }
-
-  private lockNext(locked: boolean): void {
-    (byId("bNext") as HTMLButtonElement).disabled = locked;
   }
 
   private keepRun(session: GameView): Run {
@@ -464,7 +446,6 @@ export class Hud {
     byId("overSub").textContent = [detail, ...(this.online ? [next] : [])]
       .filter(Boolean)
       .join(" · ");
-    this.lockNext(false);
     byId("bNext").textContent = run
       ? vi.survival.again
       : champion

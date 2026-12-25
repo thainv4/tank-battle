@@ -1,5 +1,4 @@
 import { hashState, replayMatch } from "@tank/core";
-import { dailyConfig, DailyTally } from "@tank/protocol";
 import { isDecided } from "./highlights.ts";
 import { expect, test } from "vitest";
 import { DEFAULTS, type Settings } from "../settings.ts";
@@ -139,23 +138,6 @@ test("with flags, being destroyed is neither fast-forwarded nor the end", () => 
   expect(isDecided(s.state)).toBe(false);
   play(s, 4);
   expect(s.humansDown).toBe(false);
-});
-
-test("a challenge ends after its last round, and its record gives the same score", () => {
-  const challenge = { config: dailyConfig("2026-12-24"), rounds: 2 };
-  const s = new Session({ ...DEFAULTS, mode: "solo" }, 7, challenge);
-  const tally = new DailyTally();
-  for (let i = 0; i < 60 * 400 && !s.finished; i++) {
-    const input = { move: i % 90 < 30, fire: i % 25 === 0, item: false };
-    tally.watch(s.advance(1 / 60, () => ({ p1: input })));
-    if (s.phase === "over") s.nextRound(); // does nothing after the last one
-  }
-  expect([s.finished, tally.rounds]).toEqual([true, 2]);
-  const hash = hashState(s.state);
-  s.nextRound();
-  expect(hashState(s.state)).toBe(hash);
-  const { match } = replayMatch(s.record);
-  expect(hashState(match.game)).toBe(hash);
 });
 
 test("the deciding shot plays in slow motion, unless that is switched off or fast-forwarded", () => {

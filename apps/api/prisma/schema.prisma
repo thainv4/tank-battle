@@ -22,7 +22,6 @@ model User {
   rating    Rating?
   sessions  Session[]
   matches   MatchPlayer[]
-  daily     DailyResult[]
 }
 
 /// Standing in rated matches.
@@ -81,22 +80,4 @@ model MatchPlayer {
 
   @@index([matchId])
   @@index([userId, id(sort: Desc)])
-}
-
-/// Best run of a person in the challenge of one day.
-model DailyResult {
-  /// The date in Vietnam, like "2026-12-24".
-  day      String @db.Char(10)
-  userId   String @db.Uuid
-  /// Runs handed in, good or bad.
-  attempts Int    @default(0)
-  points   Int    @default(0)
-  wins     Int    @default(0)
-  kills    Int    @default(0)
-  /// Length of the run; null before the first one that counts.
-  ticks    Int?
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([day, userId])
-  @@index([day, points(sort: Desc), ticks])
 }

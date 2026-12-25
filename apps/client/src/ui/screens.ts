@@ -1,6 +1,6 @@
 import { byId } from "./dom.ts";
 
-const SCREENS = ["menu", "online", "lobby", "ranking", "profile", "daily", "game"] as const;
+const SCREENS = ["menu", "online", "lobby", "ranking", "profile", "game"] as const;
 export type Screen = (typeof SCREENS)[number];
 
 /** Show one of the page's sections and hide the others. */

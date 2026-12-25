@@ -3,7 +3,6 @@ import {
   DT,
   nextRound,
   MatchRecorder,
-  type GameConfig,
   type GameState,
   type MatchEvent,
   type MatchRecord,
@@ -50,28 +49,14 @@ export class Session implements GameView {
   private readonly recorder: MatchRecorder;
   /** Happened outside `advance`, which has yet to report it. */
   private pending: SessionEvent[] = [];
-  /** Rounds to play, whoever wins them; null = as the settings say. */
-  readonly roundLimit: number | null;
 
-  /** `challenge`: a set-up that comes from elsewhere, for a fixed number of rounds. */
-  constructor(
-    settings: Settings,
-    seed: number,
-    challenge?: { config: GameConfig; rounds: number },
-  ) {
-    this.roundLimit = challenge?.rounds ?? null;
-    const config = challenge?.config ?? toGameConfig(settings);
-    this.recorder = new MatchRecorder(config, settings.target, seed, HASH_EVERY);
+  constructor(settings: Settings, seed: number) {
+    this.recorder = new MatchRecorder(toGameConfig(settings), settings.target, seed, HASH_EVERY);
     this.match = this.recorder.match;
   }
 
   get record(): MatchRecord {
     return this.recorder.record;
-  }
-
-  /** The last round of a challenge is over. */
-  get finished(): boolean {
-    return this.phase === "over" && this.roundLimit !== null && this.match.round >= this.roundLimit;
   }
 
   get state(): GameState {
@@ -126,7 +111,6 @@ export class Session implements GameView {
 
   /** Move on to the next round, or to a new match once this one is decided. */
   nextRound(): void {
-    if (this.finished) return;
     nextRound(this.match);
     this.settle();
   }

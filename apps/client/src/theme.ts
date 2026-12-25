@@ -90,8 +90,11 @@ export const SCENERY = {
   boatSeat: "#d6a469",
 } as const;
 
-/** What each map is painted with. Ramps go from the darkest to the lightest. */
+/**
+ * What each map is painted with. `ui` colours the menu and the match around it: white and `accent`
+ * are written on `panel`, `onAccent` on `accent`. style.css starts with those of the jungle. Ramps go from the darkest to the lightest. */
 export const JUNGLE = {
+  ui: { panel: "#12372c", accent: "#ffd24a", onAccent: "#3b2a00" },
   /** Shadows thrown on the ground. */
   shade: "rgba(12,38,42,.46)",
   /** Water where the arena has fallen away: deep, light and the line along its edge. */
@@ -125,6 +128,7 @@ export const JUNGLE = {
 } as const;
 
 export const ISLAND = {
+  ui: { panel: "#0b4a63", accent: "#ffcf4d", onAccent: "#3f2600" },
   shade: "rgba(96,62,40,.36)",
   water: ["#0f86a8", "#1fb0c4", "#c9fbf4"],
   dust: "#fff0c4",
@@ -169,6 +173,7 @@ export const ISLAND = {
 } as const;
 
 export const SNOW = {
+  ui: { panel: "#1d3b63", accent: "#ffd24a", onAccent: "#3b2a00" },
   shade: "rgba(58,92,150,.36)",
   water: ["#1c4f86", "#2f7db4", "#d6f4ff"],
   dust: "#ffffff",
@@ -210,6 +215,7 @@ export const SNOW = {
 } as const;
 
 export const CANYON = {
+  ui: { panel: "#4a1d1c", accent: "#ffb63d", onAccent: "#3b1500" },
   shade: "rgba(88,24,40,.42)",
   water: ["#3a1020", "#6b1f22", "#ff8a3c"],
   dust: "#f3cf98",
@@ -243,6 +249,7 @@ export const CANYON = {
 } as const;
 
 export const LANTERN = {
+  ui: { panel: "#2a1742", accent: "#ffb23e", onAccent: "#3d1500" },
   shade: "rgba(20,8,46,.5)",
   water: ["#0b1238", "#182a63", "#ffb45e"],
   dust: "#c9b6d8",

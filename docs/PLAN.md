@@ -292,7 +292,7 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   *Xong khi:* tường gạch và tường thép phân biệt được ở 390px; xe nép sau tường vẫn thấy; 60 khung hình/giây trên máy tính.
 - [x] **10.2 Bốn map còn lại.** (vừa, cần 10.1) Đảo san hô, Làng tuyết, Hẻm núi đỏ, Phố cổ đêm hội; phần sân sụp theo từng map.
   *Xong khi:* thêm một map chỉ là thêm một mục dữ liệu; đủ bốn thể thức đọc được trên cả năm map.
-- [ ] **10.3 Màu và chữ theo map.** (nhỏ, cần 10.2) `theme.ts` có bộ màu cho từng map, phông Paytone One và Nunito.
+- [x] **10.3 Màu và chữ theo map.** (nhỏ, cần 10.2) `theme.ts` có bộ màu cho từng map, phông Paytone One và Nunito.
   *Xong khi:* `theme.test.ts` kiểm tra cả năm bộ màu; chữ đủ tương phản trên mọi map.
 - [ ] **10.4 Menu mới.** (vừa, cần 10.3) Chọn map bằng ảnh, xe máy đấu nhau phía sau, thể thức, xe và nút “Bắt đầu”.
   Hộp “Tuỳ chỉnh trận” giữ đủ: kiểu điều khiển, số người chơi, mật độ tường (tên mới của “Bản đồ”), số xe AI, độ khó AI, vật phẩm, thắng trước.

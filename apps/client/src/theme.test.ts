@@ -49,7 +49,7 @@ describe("theme", () => {
 
   it("has no colour in :root that theme.ts does not know", () => {
     const declared = [...rootBlock.matchAll(/--([\w-]+):\s*(#[0-9a-f]+);/gi)];
-    const known = new Set(Object.keys(UI).map(kebab));
+    const known = new Set([UI, JUNGLE.ui].flatMap((group) => Object.keys(group).map(kebab)));
     for (const [, name] of declared) expect(known, `--${name ?? ""}`).toContain(name);
   });
 
@@ -64,12 +64,9 @@ describe("theme", () => {
     expect(html).toContain(`name="theme-color" content="${UI.sky}"`);
   });
 
-  it("gives maps colours that can be made lighter and darker", () => {
-    const maps = [JUNGLE, ISLAND, SNOW, CANYON, LANTERN].flatMap((map): string[] =>
-      Object.values<string | readonly string[]>(map).flat(),
-    );
-    // `tone` and `ramp` take #rrggbb apart; anything see-through is drawn as it is.
-    for (const color of maps) expect(color).toMatch(/^(#[0-9a-f]{6}|rgba\(\d+,\d+,\d+,\.\d+\))$/);
+  it("starts with the colours of the first map", () => {
+    for (const [name, value] of Object.entries(JUNGLE.ui))
+      expect(rootBlock).toContain(`--${kebab(name)}: ${value};`);
   });
 
   it("keeps hex colours out of client code", () => {
@@ -78,3 +75,34 @@ describe("theme", () => {
       expect(text.match(/["'`]#(?:[0-9a-f]{6}|[0-9a-f]{3})["'`]/gi), path).toBeNull();
   });
 });
+
+describe.each(Object.entries({ JUNGLE, ISLAND, SNOW, CANYON, LANTERN }))("map %s", (_, colors) => {
+  const { ui, ...art } = colors;
+
+  it("has colours that can be made lighter and darker", () => {
+    // `tone` and `ramp` take #rrggbb apart; anything see-through is drawn as it is.
+    for (const color of Object.values<string | readonly string[]>(art).flat())
+      expect(color).toMatch(/^(#[0-9a-f]{6}|rgba\(\d+,\d+,\d+,\.\d+\))$/);
+  });
+
+  it("has words that are easy to read", () => {
+    // 4.5 is what WCAG asks of small text; the panels do better, as they are read in a hurry.
+    expect(contrast(UI.white, ui.panel)).toBeGreaterThan(7);
+    expect(contrast(ui.accent, ui.panel)).toBeGreaterThan(4.5);
+    expect(contrast(ui.onAccent, ui.accent)).toBeGreaterThan(7);
+  });
+});
+
+/** How much two colours differ in brightness, from 1 to 21, as WCAG counts it. */
+function contrast(a: string, b: string): number {
+  const light = (color: string) => {
+    const full = color.length === 4 ? color.replace(/[0-9a-f]/gi, "$&$&") : color;
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+      const c = parseInt(full.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [low = 0, high = 0] = [light(a), light(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}

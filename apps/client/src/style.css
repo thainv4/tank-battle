@@ -18,9 +18,15 @@
   --grass: #cdf27c;
   --me: #fff0b0;
   --champ: #fff7d1;
+  /* Those of the map in play, set by map-colors.ts. */
+  --panel: #12372c;
+  --accent: #ffd24a;
+  --on-accent: #3b2a00;
   /* Size of the touch buttons, set by main.ts. */
   --k: 1;
-  --f: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --f: "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+  /* Headings, buttons and numbers. It has one weight only. */
+  --d: "Paytone One", "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -35,6 +41,7 @@ body {
   color: var(--ink);
   font-family: var(--f);
   font-weight: 700;
+  font-synthesis-weight: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -45,6 +52,19 @@ button {
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
+}
+h1,
+h2,
+h3,
+.btn,
+.go,
+.ib,
+.rb,
+.hud .rd,
+.time,
+.model,
+.bigcode {
+  font-family: var(--d);
 }
 button:focus-visible {
   outline: 3px solid var(--white);

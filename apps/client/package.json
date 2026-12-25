@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@colyseus/sdk": "^0.18.10",
-    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/paytone-one": "^5.3.1",
     "@tank/core": "workspace:*",
     "@tank/protocol": "workspace:*"
   },

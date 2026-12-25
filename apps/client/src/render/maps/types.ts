@@ -75,6 +75,7 @@ export interface Place {
 }
 
 export interface MapColors {
+  ui: { panel: string; accent: string; onAccent: string };
   shade: string;
   water: readonly [deep: string, light: string, edge: string];
   dust: string;

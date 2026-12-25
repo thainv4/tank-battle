@@ -473,7 +473,7 @@ test("quick taps and pinches do not zoom a match, and its buttons still work", a
 
   await page.getByRole("button", { name: "Bắt đầu" }).tap();
   await waitForPlay(page);
-  await page.locator("#cv").tap();
+  await page.locator("#arena").tap();
   await page.locator("#fire").tap();
   await page.locator(".time").tap();
   expect((await tapsBlocked())?.slice(-3)).toEqual([true, true, true]);

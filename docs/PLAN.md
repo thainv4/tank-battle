@@ -282,6 +282,28 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Không là
 - [x] **9.6 Bỏ qua** phần còn lại của ván khi đã bị hạ (chơi offline).
 - [x] **9.7 Màn kết thúc ván.** Bảng xếp hạng ván, danh hiệu, tiến độ thành tích sau trận online.
 
+## Phase 10 — Giao diện mới và năm map
+
+Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu để làm theo là bản demo đã duyệt ngày 25/12/2026:
+<https://claude.ai/artifact/SWfTzpPsqim3QLvATb5BTZ>. Map chỉ là hình ảnh, chọn trên từng máy, không gửi qua mạng.
+
+- [ ] **10.1 Khung vẽ map.** (lớn) Mỗi map là một mục trong `render/maps/`: màu nền, tường thép, tường gạch, cột, cảnh
+  xung quanh. Nền vẽ một lần mỗi ván, lớp tường vẽ lại khi gạch nứt hoặc vỡ; cảnh phủ hết màn hình. Làm trước map Đền cổ rừng sâu.
+  *Xong khi:* tường gạch và tường thép phân biệt được ở 390px; xe nép sau tường vẫn thấy; 60 khung hình/giây trên máy tính.
+- [ ] **10.2 Bốn map còn lại.** (vừa, cần 10.1) Đảo san hô, Làng tuyết, Hẻm núi đỏ, Phố cổ đêm hội; phần sân sụp theo từng map.
+  *Xong khi:* thêm một map chỉ là thêm một mục dữ liệu; đủ bốn thể thức đọc được trên cả năm map.
+- [ ] **10.3 Màu và chữ theo map.** (nhỏ, cần 10.2) `theme.ts` có bộ màu cho từng map, phông Paytone One và Nunito.
+  *Xong khi:* `theme.test.ts` kiểm tra cả năm bộ màu; chữ đủ tương phản trên mọi map.
+- [ ] **10.4 Menu mới.** (vừa, cần 10.3) Chọn map bằng ảnh, xe máy đấu nhau phía sau, thể thức, xe và nút “Bắt đầu”.
+  Hộp “Tuỳ chỉnh trận” giữ đủ: kiểu điều khiển, số người chơi, mật độ tường (tên mới của “Bản đồ”), số xe AI, độ khó AI, vật phẩm, thắng trước.
+  *Xong khi:* nút “Bắt đầu” thấy ngay không cần cuộn trên mọi cấu hình E2E; lựa chọn cũ của người chơi không mất.
+- [ ] **10.5 Màn trong trận.** (vừa, cần 10.3) Thanh trên, nút chạm, tạm dừng, kết quả ván; giữ bảng tin hạ xe, tim và vòng đếm
+  ngược hiệu ứng, lời giải thích vật phẩm và viền đỏ khi trúng đạn.
+- [ ] **10.6 Sân xoay dọc trên điện thoại.** (vừa, cần 10.1) Cầm dọc thì sân quay 90°; `free` trừ đi góc quay khi đọc hướng.
+  *Xong khi:* đẩy cần hướng nào xe đi hướng đó, ở cả hai chiều cầm máy.
+- [ ] **10.7 Các màn còn lại.** (vừa, cần 10.3) Online, phòng chờ, bảng xếp hạng, hồ sơ, cài đặt, cách chơi.
+  *Xong khi:* không màn nào còn kiểu cũ; không cuộn ngang ở 390px.
+
 ---
 
 ## Cách giao việc cho Claude Code

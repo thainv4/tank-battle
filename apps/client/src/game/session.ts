@@ -3,6 +3,7 @@ import {
   DT,
   nextRound,
   MatchRecorder,
+  type GameConfig,
   type GameState,
   type MatchEvent,
   type MatchRecord,
@@ -50,8 +51,8 @@ export class Session implements GameView {
   /** Happened outside `advance`, which has yet to report it. */
   private pending: SessionEvent[] = [];
 
-  constructor(settings: Settings, seed: number) {
-    this.recorder = new MatchRecorder(toGameConfig(settings), settings.target, seed, HASH_EVERY);
+  constructor(settings: Settings, seed: number, config: GameConfig = toGameConfig(settings)) {
+    this.recorder = new MatchRecorder(config, settings.target, seed, HASH_EVERY);
     this.match = this.recorder.match;
   }
 

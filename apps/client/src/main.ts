@@ -8,6 +8,7 @@ import "./style.css";
 import { Sound } from "./audio/sound.ts";
 import { Highlights } from "./game/highlights.ts";
 import { Session } from "./game/session.ts";
+import { Showcase } from "./game/showcase.ts";
 import { parseRoomCode } from "@tank/protocol";
 import { vibrate } from "./haptics.ts";
 import { bindKeyboard, bindTouch } from "./input/bind.ts";
@@ -16,7 +17,7 @@ import { loadLook } from "./look-store.ts";
 import { AccountClient } from "./net/account.ts";
 import { API_URL } from "./net/endpoints.ts";
 import { OnlineSession } from "./net/online-session.ts";
-import { DEFAULT_MAP, isMapId, MAPS } from "./render/maps/index.ts";
+import { MAPS } from "./render/maps/index.ts";
 import { Renderer } from "./render/renderer.ts";
 import { effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
 import { isCalm, setMotion } from "./motion.ts";
@@ -29,7 +30,7 @@ import { Menu } from "./ui/menu.ts";
 import { Online } from "./ui/online.ts";
 import { Progress } from "./ui/progress.ts";
 import { Ranking } from "./ui/ranking.ts";
-import { showScreen } from "./ui/screens.ts";
+import { currentScreen, showScreen } from "./ui/screens.ts";
 import { SettingsDialog } from "./ui/settings-dialog.ts";
 import { vi } from "./i18n/vi.ts";
 
@@ -40,6 +41,8 @@ let settings = loadSettings();
 /** What the running match is played with. */
 let playing = settings;
 let session: Session | OnlineSession | null = null;
+/** What goes on behind the menu. */
+let showcase: Showcase | null = null;
 let speed = 1;
 let highlights = new Highlights();
 /** Size of the touch buttons per level of the settings. */
@@ -48,8 +51,7 @@ const BUTTON_SIZES = [0.85, 1, 1.15];
 const controls = new Controls();
 const firstTimes = new FirstTimes(localStorage);
 const sound = new Sound(settings);
-const renderer = new Renderer(byId("cv") as HTMLCanvasElement, byId("arena"), MAPS[mapId()]);
-wearMap(MAPS[mapId()].colors);
+const renderer = new Renderer(byId("cv") as HTMLCanvasElement, MAPS[settings.scene]);
 const hud = new Hud();
 const menu = new Menu(settings, changeSettings, startMatch);
 const helpDialog = setUpDialog("help");
@@ -85,7 +87,9 @@ function applySettings(next: Settings): void {
 
 /** Somebody pressed something, which is also a chance to start the sound. */
 function changeSettings(next: Settings): void {
+  const { map } = settings;
   applySettings(next);
+  if (showcase && next.map !== map) openMenu();
   sound.unlock();
 }
 
@@ -94,6 +98,8 @@ function showSettings(): void {
   menu.update(settings);
   settingsDialog.update(settings);
   hud.setSound(settings.sound);
+  renderer.setMap(MAPS[settings.scene]);
+  wearMap(MAPS[settings.scene].colors);
   setMotion(settings.motion);
   const own = local();
   if (own) own.slowMotion = !isCalm();
@@ -105,12 +111,6 @@ function showSettings(): void {
 function openSettings(): void {
   controls.reset();
   settingsDialog.open();
-}
-
-/** `?map=snow` shows another map, until there is a choice in the menu. */
-function mapId() {
-  const id = params.get("map") ?? "";
-  return isMapId(id) ? id : DEFAULT_MAP;
 }
 
 /** `?seed=5` replays the same match (all rounds); otherwise every match gets a fresh seed. */
@@ -126,6 +126,7 @@ function startMatch(): void {
 
 function begin(next: Session): void {
   controls.reset();
+  showcase = null;
   session = next;
   // The first person at this device is the one with the account.
   session.looks = { p1: loadLook() };
@@ -134,12 +135,13 @@ function begin(next: Session): void {
   highlights = new Highlights();
   renderer.attach(session);
   hud.attach(session, playing);
-  showScreen("game");
+  openGame();
 }
 
 /** A match on the server begins, or (null) is over: `Online` then shows the lobby. */
 function startOnline(next: OnlineSession | null): void {
   controls.reset();
+  showcase = null;
   session = next;
   highlights = new Highlights();
   renderer.attach(next);
@@ -149,7 +151,21 @@ function startOnline(next: OnlineSession | null): void {
   }
   progress.begin();
   hud.attach(next, { mode: "solo", control: next.state.config.control }, true);
+  openGame();
+}
+
+function openGame(): void {
   showScreen("game");
+  renderer.setFrame(byId("arena"));
+}
+
+/** The start page, with bots at war behind it. */
+function openMenu(): void {
+  showScreen("menu");
+  showcase = new Showcase(settings.map, matchSeed());
+  renderer.setFrame(byId("preview"));
+  renderer.attach(showcase.session);
+  renderer.handle(showcase.start());
 }
 
 function backToMenu(): void {
@@ -158,9 +174,8 @@ function backToMenu(): void {
     return;
   }
   session = null;
-  renderer.attach(null);
   menu.update(settings);
-  showScreen("menu");
+  openMenu();
 }
 
 function setPaused(paused: boolean): void {
@@ -279,8 +294,20 @@ function frame(now: number): void {
     renderer.update(Math.min(dt, 0.1));
     renderer.draw();
     hud.update();
-  } else sound.update([], null);
+  } else {
+    sound.update([], null);
+    if (showcase && currentScreen() === "menu") show(showcase, dt);
+  }
   requestAnimationFrame(frame);
+}
+
+function show(bots: Showcase, dt: number): void {
+  // For people who want less movement it is a picture.
+  if (!isCalm()) {
+    renderer.handle(bots.advance(dt));
+    renderer.update(Math.min(dt, 0.1));
+  }
+  renderer.draw();
 }
 requestAnimationFrame(frame);
 
@@ -288,7 +315,10 @@ const invitation = params.get("room");
 if (invitation !== null) {
   online.enter(parseRoomCode(invitation));
   history.replaceState(null, "", location.pathname);
-} else void online.resume();
+} else {
+  openMenu();
+  void online.resume();
+}
 
 // Read-only window into the game for end-to-end tests and debugging.
 if (params.has("debug")) Object.assign(window, { tankDebug: () => session });

@@ -31,7 +31,7 @@ import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { Decals } from "./layers.ts";
 import { Scene } from "./maps/scene.ts";
-import type { MapArt } from "./maps/types.ts";
+import type { MapArt, View } from "./maps/types.ts";
 import { spotlight } from "./spotlight.ts";
 import { placeNames, type NameSide, type NameTag, type PlacedName } from "./names.ts";
 import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
@@ -94,12 +94,15 @@ function traceRing(g: Ctx, outer: number, inner: number): void {
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   /** Where the arena goes; the canvas around it shows the rest of the map. */
-  private readonly frame: HTMLElement;
+  private frame: HTMLElement | null = null;
+  private readonly observer = new ResizeObserver(() => {
+    this.fit();
+  });
   private readonly g: Ctx;
-  private readonly scene: Scene;
-  private readonly shade: string;
+  private scene: Scene;
+  private view: View | null = null;
   private readonly decals = new Decals();
-  private readonly effects: Effects;
+  private effects: Effects;
   private readonly visuals = new Map<string, TankVisual>();
   private session: GameView | null = null;
   /** Pixels per world unit, and the pixel at which the arena begins. */
@@ -114,21 +117,35 @@ export class Renderer {
   /** Seconds since the player's tank last landed in the middle of a round. */
   private sinceArrival = Infinity;
 
-  constructor(canvas: HTMLCanvasElement, frame: HTMLElement, art: MapArt) {
+  constructor(canvas: HTMLCanvasElement, art: MapArt) {
     const g = canvas.getContext("2d");
     if (!g) throw new Error("Canvas 2D is not available");
     this.canvas = canvas;
     this.g = g;
-    this.frame = frame;
     this.scene = new Scene(art);
-    this.shade = art.colors.shade;
     this.effects = new Effects(this.decals, art.colors);
-    const observer = new ResizeObserver(() => {
-      this.fit();
-    });
+  }
+
+  setMap(art: MapArt): void {
+    if (art === this.scene.art) return;
+    const { labelScale } = this.effects;
+    this.scene = new Scene(art);
+    this.effects = new Effects(this.decals, art.colors);
+    this.effects.labelScale = labelScale;
+    if (this.view) this.scene.setView(this.view);
+  }
+
+  /** Draw the arena where `frame` is, an element of the screen that is shown now. */
+  setFrame(frame: HTMLElement): void {
+    this.frame = frame;
+    this.observer.disconnect();
     // The frame also moves when what is next to it grows or shrinks.
-    const around = canvas.parentElement?.children ?? [];
-    for (const node of [...around, frame]) observer.observe(node);
+    const around = frame.closest("section")?.children ?? [];
+    for (const node of [this.canvas, ...around, frame]) this.observer.observe(node);
+  }
+
+  private get shade(): string {
+    return this.scene.art.colors.shade;
   }
 
   attach(session: GameView | null): void {
@@ -246,8 +263,8 @@ export class Renderer {
   private fit(): void {
     const { canvas } = this;
     const all = canvas.getBoundingClientRect();
-    const frame = this.frame.getBoundingClientRect();
-    if (!all.width || !frame.width) return; // hidden
+    const frame = this.frame?.getBoundingClientRect();
+    if (!all.width || !frame?.width) return; // hidden
     const most = Math.sqrt(MAX.pixels / (all.width * all.height));
     const ratio = Math.min(devicePixelRatio || 1, MAX.ratio, most);
     const [w, h] = [Math.round(all.width * ratio), Math.round(all.height * ratio)];
@@ -264,10 +281,11 @@ export class Renderer {
     this.origin = { x, y };
     this.cssScale = frame.width / W;
     this.effects.labelScale = this.cssScale < SMALL ? 1.5 : 1;
-    this.scene.setView({
+    this.view = {
       ...{ width: W, height: H, scale, w, h },
       ...{ x0: -x / scale, y0: -y / scale, x1: (w - x) / scale, y1: (h - y) / scale },
-    });
+    };
+    this.scene.setView(this.view);
     this.draw();
   }
 

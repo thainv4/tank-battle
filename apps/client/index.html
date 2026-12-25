@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-screen="menu">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -9,6 +9,7 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body>
+    <canvas id="cv" aria-hidden="true"></canvas>
     <div class="scene" aria-hidden="true">
       <svg class="sun" viewBox="0 0 150 150">
         <circle cx="75" cy="75" r="75" fill="#ffe672" opacity=".55" />
@@ -60,38 +61,40 @@
     </div>
     <div class="wrap">
       <section id="menu">
-        <div class="corner">
+        <header class="top">
+          <h1>Đại chiến xe tăng</h1>
+          <button class="btn" id="bOnline" aria-label="Chơi online">
+            <span>Chơi online</span>
+          </button>
           <button class="ib" id="bHelp" title="Cách chơi" aria-label="Cách chơi">?</button>
           <button class="ib" id="bSettings" title="Cài đặt" aria-label="Cài đặt"></button>
-        </div>
-        <div class="hero">
-          <h1 class="title">
-            <svg class="logo" viewBox="0 0 234 104" role="img" aria-label="Đại chiến xe tăng">
-              <use href="#logo" />
-            </svg>
-          </h1>
-          <div class="picker" id="picker">
-            <button class="ib" id="bPrevModel" aria-label="Mẫu xe trước">‹</button>
-            <div class="big" id="heroPic" aria-hidden="true"></div>
-            <button class="ib" id="bNextModel" aria-label="Mẫu xe sau">›</button>
+        </header>
+        <div class="view"><div id="preview"></div></div>
+        <div class="place">
+          <div role="status">
+            <h2 id="mapName"></h2>
+            <p id="mapNote"></p>
           </div>
-          <div class="model ol" id="modelName" role="status"></div>
-          <div class="dots" id="models" role="group" aria-label="Mẫu xe"></div>
+          <p class="version"></p>
         </div>
         <div class="panel setup">
-          <div class="formats" id="formats" role="group" aria-label="Thể thức"></div>
+          <div class="maps" id="maps" role="group" aria-label="Map"></div>
           <div class="summary">
             <p id="summary"></p>
-            <button class="btn alt" id="bCustom">Tuỳ chỉnh</button>
+            <button class="btn" id="bCustom">Tuỳ chỉnh trận</button>
           </div>
-          <div class="start">
-            <button class="go" id="bStart"><span class="ol">Bắt đầu</span></button>
+          <div class="formats" id="formats" role="group" aria-label="Thể thức"></div>
+          <div class="picker" id="picker">
+            <button class="ib" id="bPrevModel" aria-label="Mẫu xe trước">‹</button>
+            <div class="hero" id="heroPic" aria-hidden="true"></div>
+            <div class="model">
+              <p id="modelName" role="status"></p>
+              <div class="dots" id="models" role="group" aria-label="Mẫu xe"></div>
+            </div>
+            <button class="ib" id="bNextModel" aria-label="Mẫu xe sau">›</button>
           </div>
-          <div class="pair">
-            <button class="btn" id="bOnline">Chơi online</button>
-          </div>
+          <button class="go" id="bStart">Bắt đầu</button>
         </div>
-        <p class="version"></p>
       </section>
 
       <section class="sheet" id="online" hidden>
@@ -208,7 +211,6 @@
       </section>
 
       <section id="game" hidden>
-        <canvas id="cv"></canvas>
         <svg class="logo" viewBox="0 0 234 104" aria-hidden="true"><use href="#logo" /></svg>
         <div class="hud">
           <div class="panel rd"><span id="roundLabel">Ván</span> <span id="round">1</span></div>

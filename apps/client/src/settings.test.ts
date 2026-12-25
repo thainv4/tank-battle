@@ -35,6 +35,16 @@ test("settings stored before there were any for the device keep what they had", 
   expect(parseSettings(JSON.stringify(own))).toEqual(own);
 });
 
+test("the look of the map is stored next to the density of its walls, which kept its old name", () => {
+  const old = '{"map":"open","target":5}';
+  expect(parseSettings(old)).toEqual({ ...DEFAULTS, map: "open", target: 5 });
+  const snowy = { ...DEFAULTS, map: "open", scene: "snow" } as const;
+  expect(parseSettings(JSON.stringify(snowy))).toEqual(snowy);
+  for (const scene of ["moon", "toString", 3, null])
+    expect(parseSettings(JSON.stringify({ scene }))).toEqual(DEFAULTS);
+  expect(toGameConfig(snowy)).toEqual(toGameConfig({ ...DEFAULTS, map: "open" }));
+});
+
 test("the summary names what matters, and only that", () => {
   expect(describeMatch(DEFAULTS)).toBe("Xoay liên tục · Cân bằng · 6 xe AI · AI vừa");
   expect(describeMatch({ ...DEFAULTS, bots: 0, mode: "duo", items: false, target: 3 })).toBe(

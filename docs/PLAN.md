@@ -294,7 +294,7 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   *Xong khi:* thêm một map chỉ là thêm một mục dữ liệu; đủ bốn thể thức đọc được trên cả năm map.
 - [x] **10.3 Màu và chữ theo map.** (nhỏ, cần 10.2) `theme.ts` có bộ màu cho từng map, phông Paytone One và Nunito.
   *Xong khi:* `theme.test.ts` kiểm tra cả năm bộ màu; chữ đủ tương phản trên mọi map.
-- [ ] **10.4 Menu mới.** (vừa, cần 10.3) Chọn map bằng ảnh, xe máy đấu nhau phía sau, thể thức, xe và nút “Bắt đầu”.
+- [x] **10.4 Menu mới.** (vừa, cần 10.3) Chọn map bằng ảnh, xe máy đấu nhau phía sau, thể thức, xe và nút “Bắt đầu”.
   Hộp “Tuỳ chỉnh trận” giữ đủ: kiểu điều khiển, số người chơi, mật độ tường (tên mới của “Bản đồ”), số xe AI, độ khó AI, vật phẩm, thắng trước.
   *Xong khi:* nút “Bắt đầu” thấy ngay không cần cuộn trên mọi cấu hình E2E; lựa chọn cũ của người chơi không mất.
 - [ ] **10.5 Màn trong trận.** (vừa, cần 10.3) Thanh trên, nút chạm, tạm dừng, kết quả ván; giữ bảng tin hạ xe, tim và vòng đếm

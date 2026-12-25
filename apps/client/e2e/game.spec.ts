@@ -222,6 +222,47 @@ test("everything to start a match with is in sight without scrolling", async ({ 
   await expect(page.locator("#help")).toContainText("Tường gạch");
 });
 
+test("a map is chosen by its picture, and what was stored before there was a choice still counts", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    localStorage.setItem("tank.settings.v1", '{"map":"open","bots":3,"format":"teams"}');
+  });
+  await page.reload();
+  const maps = page.getByRole("group", { name: "Map" }).getByRole("button");
+  await expect(maps).toHaveCount(5);
+  await expect(maps.locator("img")).toHaveCount(5);
+  await expect(maps.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#summary")).toContainText("Thoáng");
+  const accent = () =>
+    page.evaluate(() => document.documentElement.style.getPropertyValue("--accent"));
+  const before = await accent();
+  await page.getByRole("button", { name: "Hẻm núi đỏ" }).click();
+  await expect(page.locator("#mapName")).toHaveText("Hẻm núi đỏ");
+  expect(await accent()).not.toBe(before);
+  await page.reload();
+  const chosen = page.getByRole("button", { name: "Hẻm núi đỏ" });
+  await expect(chosen).toHaveAttribute("aria-pressed", "true");
+  await expect(chosen).toBeInViewport({ ratio: 0.9 });
+  await expect(page.locator("#summary")).toContainText("Thoáng");
+});
+
+test("bots fight behind the menu, unless less movement is wanted", async ({ page }) => {
+  // The page says nothing about them to scripts, so look at the picture.
+  const picture = () =>
+    page.evaluate(() => (document.getElementById("cv") as HTMLCanvasElement).toDataURL());
+  const moves = async () => {
+    const before = await picture();
+    await page.waitForTimeout(500);
+    return (await picture()) !== before;
+  };
+  expect(await page.evaluate(() => window.tankDebug())).toBeNull();
+  expect(await moves()).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(100);
+  expect(await moves()).toBe(false);
+});
+
 test("the arrows and a swipe change the model", async ({ page }) => {
   const name = page.locator("#modelName");
   await page.locator("#bNextModel").click();
@@ -310,7 +351,7 @@ test("capture the flag: the score is on screen, and the round ends with it", asy
   test.setTimeout(150_000);
   await pick(page, "Cướp cờ 2v2");
   await page.locator("#bCustom").click();
-  await expect(page.locator("#opts").getByText("Bản đồ", { exact: true })).toBeVisible();
+  await expect(page.locator("#opts").getByText("Mật độ tường", { exact: true })).toBeVisible();
   await expect(page.locator("#opts").getByText("Thắng trước")).toBeHidden();
   await page.locator("#custom").getByRole("button", { name: "Xong" }).click();
   await page.getByRole("button", { name: "Bắt đầu" }).click();

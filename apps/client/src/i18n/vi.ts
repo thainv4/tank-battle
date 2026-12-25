@@ -1,5 +1,6 @@
 import type { AchievementId, Look, LookSlot } from "@tank/protocol";
 import type { Award } from "../game/standings.ts";
+import type { MapId } from "../render/maps/index.ts";
 import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
 
 /** Every piece of player-facing text. */
@@ -37,7 +38,7 @@ export const vi = {
     format: "Thể thức",
     control: "Kiểu điều khiển",
     mode: "Số người chơi",
-    map: "Bản đồ",
+    map: "Mật độ tường",
     bots: "Số xe AI",
     difficulty: "Độ khó AI",
     items: "Vật phẩm",
@@ -72,6 +73,13 @@ export const vi = {
     noItems: "Không vật phẩm",
     target: (n: number) => `Thắng trước ${n} ván`,
   },
+  scene: {
+    jungle: { name: "Đền cổ rừng sâu", note: "Đá phủ rêu, thùng gỗ phá được" },
+    island: { name: "Đảo san hô", note: "Đá biển, thùng rượu phá được" },
+    snow: { name: "Làng tuyết", note: "Đá phủ tuyết, khối băng phá được" },
+    canyon: { name: "Hẻm núi đỏ", note: "Sa thạch, bao cát phá được" },
+    lantern: { name: "Phố cổ đêm hội", note: "Tường mái ngói, sạp cam phá được" },
+  } satisfies Record<MapId, { name: string; note: string }>,
   map: { maze: "Mê cung", mixed: "Cân bằng", open: "Thoáng" },
   difficulty: { easy: "Dễ", normal: "Vừa", hard: "Khó" },
   on: "Bật",

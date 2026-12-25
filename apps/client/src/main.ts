@@ -266,6 +266,7 @@ document.addEventListener("visibilitychange", () => {
 
 const IDLE = { move: false, fire: false, item: false };
 function advance(game: Session | OnlineSession, now: number, dt: number) {
+  controls.turn = renderer.turn;
   if (game instanceof OnlineSession) {
     const { control } = game.state.config;
     return game.advance(now, dt, () => controls.read("solo", control).p1 ?? IDLE);

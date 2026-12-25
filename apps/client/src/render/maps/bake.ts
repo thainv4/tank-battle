@@ -32,12 +32,18 @@ export function aim(g: Ctx, { scale, x0, y0 }: View): void {
   g.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
 }
 
-export function segmentsOf(maze: Maze): Segment[] {
+/** The walls as they are seen; `standing`: with the arena turned, as in facing.ts. */
+export function segmentsOf(maze: Maze, standing = false): Segment[] {
+  const cols = ARENA.width / cell;
   return maze.walls.map((w) => {
     const col = Math.round((w.x + ARENA.wall / 2) / cell);
     const row = Math.round((w.y + ARENA.wall / 2) / cell);
     const left = maze.bricks[edgeOf(w)] ?? STEEL;
-    return { col, row, flat: w.w > w.h, x: col * cell, y: row * cell, left };
+    const flat = w.w > w.h;
+    const seen = standing
+      ? { col: row, row: cols - col - Number(flat), flat: !flat }
+      : { col, row, flat };
+    return { ...seen, x: seen.col * cell, y: seen.row * cell, left };
   });
 }
 

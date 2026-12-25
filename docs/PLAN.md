@@ -299,7 +299,7 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   *Xong khi:* nút “Bắt đầu” thấy ngay không cần cuộn trên mọi cấu hình E2E; lựa chọn cũ của người chơi không mất.
 - [x] **10.5 Màn trong trận.** (vừa, cần 10.3) Thanh trên, nút chạm, tạm dừng, kết quả ván; giữ bảng tin hạ xe, tim và vòng đếm
   ngược hiệu ứng, lời giải thích vật phẩm và viền đỏ khi trúng đạn.
-- [ ] **10.6 Sân xoay dọc trên điện thoại.** (vừa, cần 10.1) Cầm dọc thì sân quay 90°; `free` trừ đi góc quay khi đọc hướng.
+- [x] **10.6 Sân xoay dọc trên điện thoại.** (vừa, cần 10.1) Cầm dọc thì sân quay 90°; `free` trừ đi góc quay khi đọc hướng.
   *Xong khi:* đẩy cần hướng nào xe đi hướng đó, ở cả hai chiều cầm máy.
 - [ ] **10.7 Các màn còn lại.** (vừa, cần 10.3) Online, phòng chờ, bảng xếp hạng, hồ sơ (kèm nút Hồ sơ ở menu). Cài đặt và cách chơi đã đổi ở 10.4.
   *Xong khi:* không màn nào còn kiểu cũ; không cuộn ngang ở 390px.

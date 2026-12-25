@@ -71,7 +71,7 @@ export class Scene {
     if (!this.stale && hits === this.hits) return;
     this.hits = hits;
     const before = this.walls;
-    this.walls = segmentsOf(maze);
+    this.walls = segmentsOf(maze, view.height > view.width);
     const layers = { floor: this.floor.g, solids: this.solids.g };
     // Walls only ever go: the same round, unless there is one that was not there before.
     const known = new Set(before.map(placeOf));

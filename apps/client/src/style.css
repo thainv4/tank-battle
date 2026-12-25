@@ -1419,9 +1419,7 @@ html[data-screen="game"] {
 }
 /* Words right on top of the map, whatever is under them. */
 #hint,
-#deskKeys,
-.turn,
-.turn button {
+#deskKeys {
   -webkit-text-stroke: 4px var(--ink);
   paint-order: stroke fill;
   stroke-linejoin: round;
@@ -1505,23 +1503,8 @@ html[data-screen="game"] {
   line-height: 1.35;
 }
 #deskKeys,
-#held,
-.turn {
+#held {
   display: none;
-}
-.turn {
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 15px;
-}
-.turn button {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 17px;
 }
 
 /* ---------- Tạm dừng và kết quả ---------- */
@@ -1796,73 +1779,115 @@ html[data-hand="right"] .ctrl {
     inset: -7px -3.5px;
   }
 }
-/* Phones: the arena goes from edge to edge. */
+/* Phones held upright: the arena stands (see facing.ts) and takes all the height there is. */
 @media (max-width: 599px) and (orientation: portrait) {
   html[data-screen="game"] .wrap {
     padding: max(6px, env(safe-area-inset-top)) 0 max(6px, env(safe-area-inset-bottom));
   }
   #game {
-    min-height: calc(
-      100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom))
-    );
+    --gap: 5px;
+    /* The two round buttons, and what is not arena: bar, buttons, paddings and gaps. */
+    --big: min(142px * var(--k), 40vw);
+    --res: calc(127px + var(--big));
+    --h: calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)));
+    grid-template-areas: "hud" "stage" "ctrl";
+    grid-template-rows: auto 1fr auto;
+    min-height: var(--h);
   }
-  .hud,
-  .ctrl,
-  .foot {
+  .hud {
     padding-inline: 8px;
+    gap: 5px 7px;
   }
-  .stage {
-    padding: 14px 7px 7px;
-  }
-  .turn {
-    display: flex;
-  }
-  .foot {
-    font-size: 14px;
-  }
-}
-@media (max-width: 599px) and (max-height: 759px) and (orientation: portrait) {
-  #hint {
-    display: none;
-  }
-  .vitals {
-    min-height: 36px;
-  }
-  .hearts span {
-    font-size: 29px;
-  }
-  .effects span {
-    width: 34px;
+  .chip {
     height: 34px;
   }
-  .effects img {
-    width: 21px;
+  .stage {
+    align-self: start;
+    width: min(100%, calc((var(--h) - var(--res)) / 1.5714 + 12px));
+    padding: 13px 6px 6px;
   }
-}
-@media (max-width: 599px) and (min-height: 760px) and (orientation: portrait) {
-  #feedSlot {
-    display: block;
-    height: 32px;
-    margin-bottom: 4px;
+  #arena {
+    aspect-ratio: 560/880;
   }
-  #feed div {
-    font-size: 13px;
-  }
-}
-@media (max-width: 599px) and (max-height: 620px) and (orientation: portrait) {
-  #game {
-    --gap: 5px;
+  .ctrl {
+    height: calc(var(--big) + 4px);
+    padding: 0 8px 4px;
   }
   .mv,
-  .joy {
-    width: calc(116px * var(--k));
-    height: calc(116px * var(--k));
+  .joy,
+  .fire {
+    width: var(--big);
+    height: var(--big);
+  }
+  .fire {
+    width: calc(var(--big) * 0.9);
+    height: calc(var(--big) * 0.9);
+  }
+  /* Between the thumbs: lives and effects above, the item below. */
+  .foot {
+    grid-area: ctrl;
+    align-self: start;
+    width: 100px;
+    pointer-events: none;
+  }
+  .vitals {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+  }
+  .hearts {
+    gap: 1px;
+  }
+  .hearts span {
+    font-size: 23px;
+    -webkit-text-stroke-width: 4px;
+  }
+  .effects {
+    gap: 2px;
+  }
+  .effects span {
+    width: 28px;
+    height: 28px;
+  }
+  .effects img {
+    width: 17px;
+  }
+  .itm {
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    transform: translateX(-50%);
+  }
+  .itm.on {
+    transform: translateX(-50%) scale(0.95);
+  }
+  #feed {
+    top: 2px;
+  }
+  /* On the arena, for the first seconds only. */
+  #hint {
+    position: fixed;
+    inset: 32% 24px auto;
+    font-size: 15px;
+  }
+}
+/* Less height than most: also with the bars of a browser around the page. */
+@media (max-width: 599px) and (max-height: 759px) and (orientation: portrait) {
+  #game {
+    --big: min(116px * var(--k), 40vw);
+  }
+  .mv {
     font-size: calc(34px * var(--k));
   }
   .fire {
-    width: calc(108px * var(--k));
-    height: calc(108px * var(--k));
-    font-size: calc(27px * var(--k));
+    font-size: calc(26px * var(--k));
+  }
+  .itm {
+    width: calc(52px * var(--k));
+    height: calc(52px * var(--k));
+  }
+  .itm img {
+    width: 34px;
   }
 }
 /* Tablets held upright */
@@ -2326,17 +2351,6 @@ html[data-hand="right"] .ctrl {
   .chip .av {
     width: 23px;
   }
-  .mv,
-  .joy {
-    width: calc(114px * var(--k));
-    height: calc(114px * var(--k));
-    font-size: calc(36px * var(--k));
-  }
-  .fire {
-    width: calc(108px * var(--k));
-    height: calc(108px * var(--k));
-    font-size: calc(27px * var(--k));
-  }
   .hud .plate {
     padding: 0 6px;
     font-size: 15px;
@@ -2350,9 +2364,6 @@ html[data-hand="right"] .ctrl {
   .hud,
   .hud .tools {
     gap: 5px;
-  }
-  .turn {
-    font-size: 13px;
   }
 }
 html[data-calm] *,

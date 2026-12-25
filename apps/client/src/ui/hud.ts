@@ -36,25 +36,22 @@ import type { Lesson } from "./first-time.ts";
 import { keyHints, tipFor, type ModeAndControl } from "./help.ts";
 import { ICONS } from "./icons.ts";
 import { Vitals } from "./vitals.ts";
-import { hideTurnTip, turnTipHidden } from "./turn-tip.ts";
 
 const FEED_LIMIT = 4;
 const FEED_TIME = 4500;
 /** Milliseconds. */
 const HURT_TIME = 500;
 const LESSON_TIME = 3500;
+/** Seconds into the first round until the words about the controls go. */
+const HINT_TIME = 6;
 const BOT_TAGS = new Map(BOTS.map((b) => [b.id, b.tag]));
 /** Same condition as the desktop layout in style.css. */
 const DESKTOP = "(min-width:900px) and (min-height:501px) and (pointer:fine)";
-
-/** Phones held upright with room to spare, also as in style.css. */
-const TALL = "(max-width:599px) and (min-height:760px) and (orientation:portrait)";
 
 /** Everything around the canvas during a match: clock, team list, feed, overlays. */
 export class Hud {
   private readonly chips = new Map<string, { node: HTMLElement; signature: string }>();
   private readonly wide = matchMedia(DESKTOP);
-  private readonly tall = matchMedia(TALL);
   private readonly vitals = new Vitals();
   private readonly feats = new Feats();
   private heldSignature = "";
@@ -79,16 +76,10 @@ export class Hud {
         return piece;
       }),
     );
-    byId("turnText").textContent = vi.tip.turn;
-    byId("bTurn").addEventListener("click", () => {
-      hideTurnTip();
-      byId("turn").hidden = true;
-    });
     this.placeFeed();
-    for (const query of [this.wide, this.tall])
-      query.addEventListener("change", () => {
-        this.placeFeed();
-      });
+    this.wide.addEventListener("change", () => {
+      this.placeFeed();
+    });
   }
 
   /** `online`: the match runs on a server, which does not pause, speed up or wait. */
@@ -105,7 +96,6 @@ export class Hud {
     byId("joy").hidden = !free;
     byId("moveBtn").hidden = free;
     byId("hint").textContent = tipFor(settings);
-    byId("turn").hidden = !solo || turnTipHidden();
     byId("deskKeys").replaceChildren(...keyHints(settings, online).flat());
   }
 
@@ -162,6 +152,8 @@ export class Hud {
     }
     for (const t of session.state.tanks) this.updateChip(session, t);
     this.vitals.update(session);
+    // By then everybody knows.
+    byId("hint").hidden = session.match.round > 1 || time > HINT_TIME;
     byId("bSkip").hidden = !session.canSkip;
     const { survival } = session.state;
     if (survival) {
@@ -219,8 +211,6 @@ export class Hud {
     byId("lesson").hidden = true;
     this.vitals.reset();
     this.feats.clear();
-    // By then everybody knows.
-    byId("hint").hidden = session.match.round > 1;
     byId("note").hidden = true;
     byId("over").hidden = true;
     this.chips.clear();
@@ -455,9 +445,9 @@ export class Hud {
     byId("over").hidden = false;
   }
 
-  /** The feed goes below the arena where there is room, or else on its frame. */
+  /** The feed goes below the arena on desktop, elsewhere on its frame. */
   private placeFeed(): void {
-    if (this.wide.matches || this.tall.matches) byId("feedSlot").append(byId("feed"));
+    if (this.wide.matches) byId("feedSlot").append(byId("feed"));
     else byId("arena").after(byId("feed"));
   }
 }

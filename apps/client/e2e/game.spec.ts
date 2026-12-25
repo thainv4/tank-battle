@@ -7,6 +7,7 @@ interface DebugTank {
   cooldown: number;
   x: number;
   y: number;
+  a: number;
 }
 interface DebugSession {
   phase: string;
@@ -195,22 +196,40 @@ test("two players drive independently from one keyboard", async ({ page, isMobil
   await expect(page.locator("#ctrl")).toBeHidden();
 });
 
-test("phones held upright suggest turning them, until told not to", async ({ page }) => {
-  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  const start = async () => {
-    await pick(page, "1 người");
-    await page.getByRole("button", { name: "Bắt đầu" }).click();
+test("the arena stands on upright phones, and the stick still points where the tank goes", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "needs a stick");
+  await pick(page, "Lái tự do");
+  await pick(page, "1"); // without any the round is over at once
+  await pick(page, "Dễ");
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  /** Push to the right until the gun points at `angle`, which is how the game counts it. */
+  const pushRight = async (angle: number) => {
+    const box = await page.locator("#joy").boundingBox();
+    if (!box) throw new Error("no stick");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + box.width / 2, y, { steps: 3 });
+    await page.waitForFunction((to) => {
+      const a = window.tankDebug()?.state.tanks[0]?.a ?? NaN;
+      return Math.cos(a - to) > 0.99;
+    }, angle);
+    await page.mouse.up();
   };
-  const tip = page.getByText("Xoay ngang máy");
-  await start();
-  await expect(tip).toBeVisible({ visible: width < 600 && height > width });
-  if (!(await tip.isVisible())) return;
-  await page.getByRole("button", { name: "Ẩn gợi ý xoay máy" }).click();
-  await expect(tip).toBeHidden();
-  await page.reload();
-  await start();
-  await expect(page.locator("#cv")).toBeVisible();
-  await expect(tip).toBeHidden();
+  const stands = () =>
+    page.evaluate(() => {
+      const r = document.getElementById("arena")?.getBoundingClientRect() ?? new DOMRect();
+      return r.height > r.width;
+    });
+  expect(await stands()).toBe(true);
+  await pushRight(Math.PI / 2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(await stands()).toBe(false);
+  await pushRight(0);
 });
 
 test("everything to start a match with is in sight without scrolling", async ({ page }) => {
@@ -390,7 +409,7 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
   );
   expect(problems).toEqual([]);
   // The thumbs do not hide the arena, everything fits on the screen, and the arena is as wide as
-  // the shape of the screen allows.
+  // the shape of the screen allows, or as high where it stands.
   const layout = await page.evaluate(() => {
     const rect = (id: string) => document.getElementById(id)?.getBoundingClientRect();
     const arena = rect("arena");
@@ -403,11 +422,12 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
       );
     });
     const scroll = [d.scrollWidth - d.clientWidth, d.scrollHeight - d.clientHeight];
-    return { hidden, scroll, share: (arena?.width ?? 0) / innerWidth };
+    const [w, h] = [(arena?.width ?? 0) / innerWidth, (arena?.height ?? 0) / innerHeight];
+    return { hidden, scroll, share: innerWidth > innerHeight ? w : h };
   });
   expect(layout).toMatchObject({ hidden: [], scroll: [0, 0] });
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  expect(layout.share).toBeGreaterThan(width > height ? 0.64 : 0.93);
+  expect(layout.share).toBeGreaterThan(width > height ? 0.64 : 0.65);
   const over = page.locator("#over");
   while (!(await over.isVisible())) {
     try {

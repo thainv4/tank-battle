@@ -1,37 +1,45 @@
 import type { Look } from "@tank/protocol";
 import { paintTrack } from "./art.ts";
-import { ARENA } from "@tank/core";
 import { SCENERY } from "../theme.ts";
+import { LYING, type Facing } from "./facing.ts";
 import { ellipse, spikes, type Ctx } from "./shapes.ts";
 
-const { width: W, height: H } = ARENA;
 /** Decal resolution: independent of the screen so that a resize keeps the marks. */
 const DECAL_SCALE = 2;
 
-/** An off-screen canvas in world coordinates. */
-export class Layer {
-  readonly canvas = document.createElement("canvas");
-  readonly g: Ctx;
-
-  constructor() {
-    const g = this.canvas.getContext("2d");
-    if (!g) throw new Error("Canvas 2D is not available");
-    this.g = g;
-  }
-
-  /** Resize (which also clears) and map world units onto pixels. */
-  reset(scale: number): void {
-    this.canvas.width = Math.round(W * scale);
-    this.canvas.height = Math.round(H * scale);
-    this.g.setTransform(scale, 0, 0, scale, 0, 0);
-    this.g.lineCap = this.g.lineJoin = "round";
-  }
-}
-
 /** Marks that stay on the ground for the whole round: tracks and scorches. */
-export class Decals extends Layer {
-  clear(): void {
-    this.reset(DECAL_SCALE);
+export class Decals {
+  /** As it is seen: turning the picture again in every frame would take too long on phones. */
+  canvas = document.createElement("canvas");
+  /** Draws in the coordinates of the game. */
+  private facing = LYING;
+  private g = this.clear();
+
+  clear(): Ctx {
+    const { canvas } = this;
+    const { width, height, matrix } = this.facing;
+    canvas.width = Math.round(width * DECAL_SCALE);
+    canvas.height = Math.round(height * DECAL_SCALE);
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("Canvas 2D is not available");
+    g.setTransform(DECAL_SCALE, 0, 0, DECAL_SCALE, 0, 0);
+    g.transform(...matrix);
+    g.lineCap = g.lineJoin = "round";
+    return g;
+  }
+
+  /** The phone was turned: so are the marks. */
+  face(facing: Facing): void {
+    if (facing === this.facing) return;
+    const { canvas: old, facing: before } = this;
+    this.canvas = document.createElement("canvas");
+    this.facing = facing;
+    this.g = this.clear();
+    this.g.save();
+    const { a, b, c, d, e, f } = new DOMMatrix(before.matrix).inverse();
+    this.g.transform(a, b, c, d, e, f);
+    this.g.drawImage(old, 0, 0, before.width, before.height);
+    this.g.restore();
   }
 
   track(x: number, y: number, angle: number, style: Look["track"] = "plain"): void {

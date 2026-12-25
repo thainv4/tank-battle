@@ -20,7 +20,7 @@ import {
 } from "@tank/core";
 import type { Highlight } from "../game/highlights.ts";
 import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
-import { poseKey, type GameView } from "../game/view.ts";
+import { poseKey, type GameView, type Pose } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
 import { isCalm } from "../motion.ts";
 import { ART, COUNTDOWN, TEAM_COLORS } from "../theme.ts";
@@ -29,6 +29,7 @@ import { paintFlag, paintPowerup, paintTeam, traceHeart } from "./art.ts";
 import { paintTank } from "./tanks.ts";
 import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
+import { LYING, STANDING, type Facing } from "./facing.ts";
 import { Decals } from "./layers.ts";
 import { Scene } from "./maps/scene.ts";
 import type { MapArt, View } from "./maps/types.ts";
@@ -37,7 +38,6 @@ import { placeNames, type NameSide, type NameTag, type PlacedName } from "./name
 import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
 import { drawText, fontOf } from "./text.ts";
 
-const { width: W, height: H } = ARENA;
 /** Limits of what is drawn, for screens with very many pixels. */
 const MAX = { ratio: 2, pixels: 4.2e6 };
 /** Tanks are drawn slightly larger than their hit circle. */
@@ -78,16 +78,19 @@ function freshVisual({ x, y }: Tank): TankVisual {
 }
 
 /** What is left of the arena inside the outer `rings` rings. */
-function ringRect(rings: number): [x: number, y: number, w: number, h: number] {
+function ringRect(
+  { width, height }: Facing,
+  rings: number,
+): [x: number, y: number, w: number, h: number] {
   const edge = rings * ARENA.cell;
-  return [edge, edge, W - 2 * edge, H - 2 * edge];
+  return [edge, edge, width - 2 * edge, height - 2 * edge];
 }
 
 /** Trace the ground between two of these rectangles; fill it with the "evenodd" rule. */
-function traceRing(g: Ctx, outer: number, inner: number): void {
+function traceRing(g: Ctx, facing: Facing, outer: number, inner: number): void {
   g.beginPath();
-  g.rect(...ringRect(outer));
-  g.rect(...ringRect(inner));
+  g.rect(...ringRect(facing, outer));
+  g.rect(...ringRect(facing, inner));
 }
 
 /** Draws a session on a canvas. Reads the state, never changes it. */
@@ -101,6 +104,7 @@ export class Renderer {
   private readonly g: Ctx;
   private scene: Scene;
   private view: View | null = null;
+  private facing = LYING;
   private readonly decals = new Decals();
   private effects: Effects;
   private readonly visuals = new Map<string, TankVisual>();
@@ -128,10 +132,10 @@ export class Renderer {
 
   setMap(art: MapArt): void {
     if (art === this.scene.art) return;
-    const { labelScale } = this.effects;
+    const { labelScale, facing } = this.effects;
     this.scene = new Scene(art);
     this.effects = new Effects(this.decals, art.colors);
-    this.effects.labelScale = labelScale;
+    Object.assign(this.effects, { labelScale, facing });
     if (this.view) this.scene.setView(this.view);
   }
 
@@ -142,6 +146,11 @@ export class Renderer {
     // The frame also moves when what is next to it grows or shrinks.
     const around = frame.closest("section")?.children ?? [];
     for (const node of [this.canvas, ...around, frame]) this.observer.observe(node);
+  }
+
+  /** What the screen adds to every angle of the game. */
+  get turn(): number {
+    return this.facing.turn;
   }
 
   private get shade(): string {
@@ -209,17 +218,18 @@ export class Renderer {
 
     this.scene.update(state.maze, session.match.round);
     // In quickly, out slowly, and always around the focus so that the map keeps filling the view.
-    const { focus, origin } = this;
+    const { focus, origin, facing } = this;
+    const middle = facing.at(focus);
     const zoom = 1 + ZOOM.by * Math.sin(Math.PI * (focus.left / ZOOM.time) ** 2);
     const size = scale * zoom;
-    const x = origin.x + focus.x * (scale - size);
-    const y = origin.y + focus.y * (scale - size);
+    const x = origin.x + middle.x * (scale - size);
+    const y = origin.y + middle.y * (scale - size);
     g.setTransform(size, 0, 0, size, x, y);
     if (shake) this.scene.drawFloor(g); // shows along the edges of the shaken one
     g.setTransform(size, 0, 0, size, x + jitter(), y + jitter());
     this.scene.drawFloor(g);
     this.scene.drawWaves(g, isCalm() ? 0 : this.clock);
-    g.drawImage(this.decals.canvas, 0, 0, W, H);
+    g.drawImage(this.decals.canvas, 0, 0, facing.width, facing.height);
     this.drawBases();
     this.drawPickups();
     this.drawMines();
@@ -268,7 +278,8 @@ export class Renderer {
     const most = Math.sqrt(MAX.pixels / (all.width * all.height));
     const ratio = Math.min(devicePixelRatio || 1, MAX.ratio, most);
     const [w, h] = [Math.round(all.width * ratio), Math.round(all.height * ratio)];
-    const scale = (frame.width * ratio) / W;
+    const facing = frame.height > frame.width ? STANDING : LYING;
+    const scale = (frame.width * ratio) / facing.width;
     const [x, y] = [(frame.left - all.left) * ratio, (frame.top - all.top) * ratio];
     const { origin } = this;
     const same =
@@ -279,10 +290,12 @@ export class Renderer {
     [canvas.width, canvas.height] = [w, h];
     this.scale = scale;
     this.origin = { x, y };
-    this.cssScale = frame.width / W;
+    this.facing = this.effects.facing = facing;
+    this.decals.face(facing);
+    this.cssScale = frame.width / facing.width;
     this.effects.labelScale = this.cssScale < SMALL ? 1.5 : 1;
     this.view = {
-      ...{ width: W, height: H, scale, w, h },
+      ...{ width: facing.width, height: facing.height, scale, w, h },
       ...{ x0: -x / scale, y0: -y / scale, x1: (w - x) / scale, y1: (h - y) / scale },
     };
     this.scene.setView(this.view);
@@ -302,7 +315,12 @@ export class Renderer {
 
   private poseOf(t: Tank) {
     const s = this.session;
-    return interpolate(s?.previous.get(poseKey.tank(t.id)), t, s?.alpha ?? 1);
+    return this.seen(interpolate(s?.previous.get(poseKey.tank(t.id)), t, s?.alpha ?? 1));
+  }
+
+  /** Where and at which angle something is on the screen. */
+  private seen(pose: Pose): Pose {
+    return { ...this.facing.at(pose), a: pose.a + this.facing.turn };
   }
 
   /** On/off signal at `hz` toggles per second. */
@@ -319,7 +337,7 @@ export class Renderer {
     const closed = closedRings(zone, time);
     const unsafe = unsafeRings(zone, time);
     if (unsafe > closed) {
-      traceRing(g, closed, unsafe);
+      traceRing(g, this.facing, closed, unsafe);
       g.globalAlpha = this.blink(5) ? 0.5 : 0.25;
       g.fillStyle = ART.mineArmed;
       g.fill("evenodd");
@@ -331,7 +349,9 @@ export class Renderer {
   /** Where a tank is about to land: a ring that closes in, in the colour of the tank. */
   private drawArrivals(): void {
     const { g } = this;
-    for (const { x, y, left, color, botId } of this.session?.state.survival?.arrivals ?? []) {
+    for (const arrival of this.session?.state.survival?.arrivals ?? []) {
+      const { left, color, botId } = arrival;
+      const { x, y } = this.facing.at(arrival);
       const danger = botId !== null;
       g.globalAlpha = danger && this.blink(6) ? 0.35 : 0.8;
       dot(g, x, y, 24, danger ? ART.mineArmed : color, 3);
@@ -347,7 +367,7 @@ export class Renderer {
     const { g } = this;
     if (!this.session?.state.ctf) return;
     for (const side of TEAMS) {
-      const { x, y } = baseOf(side);
+      const { x, y } = this.facing.at(baseOf(side));
       g.globalAlpha = 0.35;
       dot(g, x, y, CTF.reach, TEAM_COLORS[side]);
       g.globalAlpha = 1;
@@ -370,7 +390,7 @@ export class Renderer {
     for (const side of TEAMS) {
       const flag = ctf.flags[side];
       const thief = living.find(({ t }) => t.id === flag.carrier)?.pose;
-      const { x, y } = thief ?? flag;
+      const { x, y } = thief ?? this.facing.at(flag);
       if (!thief && !isHome(flag)) {
         dot(g, x, y, 17, this.shade);
         g.lineCap = "round";
@@ -381,7 +401,7 @@ export class Renderer {
       }
       g.save();
       // Near the top the cloth would leave the picture.
-      g.translate(clamp(x, 4, W - 30), Math.max(38, y));
+      g.translate(clamp(x, 4, this.facing.width - 30), Math.max(38, y));
       paintFlag(g, side, isCalm() ? 0 : Math.sin(this.clock * 5) * 2);
       g.restore();
     }
@@ -390,10 +410,11 @@ export class Renderer {
   private drawPickups(): void {
     const { g } = this;
     for (const p of this.session?.state.pickups ?? []) {
-      ellipse(g, p.x + 1, p.y + 17, 15, 5, this.shade);
+      const { x, y } = this.facing.at(p);
+      ellipse(g, x + 1, y + 17, 15, 5, this.shade);
       if (p.age > PICKUP.maxAge - PICKUP_WARNING && this.blink(8)) g.globalAlpha = 0.4;
       g.save();
-      g.translate(p.x, p.y + Math.sin(this.clock * 3 + p.x) * 2);
+      g.translate(x, y + Math.sin(this.clock * 3 + p.x) * 2);
       // A box dropped by a ghost grows until it can be taken.
       const size = 1.15 * (1 - clamp(-p.age / GHOST.boxDelay, 0, 0.8));
       g.scale(size, size);
@@ -406,8 +427,9 @@ export class Renderer {
   private drawMines(): void {
     const { g } = this;
     for (const m of this.session?.state.mines ?? []) {
+      const { x, y } = this.facing.at(m);
       g.save();
-      g.translate(m.x, m.y);
+      g.translate(x, y);
       ellipse(g, 1, 5, 13, 9, this.shade);
       for (let i = 0; i < 6; i++) {
         box(g, [-2, -13, 4, 6, 1.8], ART.steel, 1.4);
@@ -426,6 +448,10 @@ export class Renderer {
   private drawBullets(): void {
     const { g, session } = this;
     if (!session) return;
+    const smoke = (x: number, y: number, i: number) => {
+      const at = this.facing.at({ x, y });
+      dot(g, at.x, at.y, 3 - i * 0.7, `rgba(255,255,255,${0.95 - i * 0.22})`);
+    };
     for (const b of session.state.bullets) {
       const { x, y } = interpolate(
         session.previous.get(poseKey.bullet(b.id)),
@@ -433,17 +459,11 @@ export class Renderer {
         session.alpha,
       );
       [0.03, 0.055, 0.078].forEach((lag, i) => {
-        if (b.age > lag)
-          dot(
-            g,
-            x - b.vx * lag,
-            y - b.vy * lag,
-            3 - i * 0.7,
-            `rgba(255,255,255,${0.95 - i * 0.22})`,
-          );
+        if (b.age > lag) smoke(x - b.vx * lag, y - b.vy * lag, i);
       });
-      dot(g, x, y, 4.2, OUTLINE, 1.5, ART.white);
-      dot(g, x - 1.3, y - 1.4, 1.2, ART.white);
+      const at = this.facing.at({ x, y });
+      dot(g, at.x, at.y, 4.2, OUTLINE, 1.5, ART.white);
+      dot(g, at.x - 1.3, at.y - 1.4, 1.2, ART.white);
     }
   }
 
@@ -452,7 +472,9 @@ export class Renderer {
     if (!session) return;
     const missile = powerup("missile").color;
     for (const m of session.state.missiles) {
-      const pose = interpolate(session.previous.get(poseKey.missile(m.id)), m, session.alpha);
+      const pose = this.seen(
+        interpolate(session.previous.get(poseKey.missile(m.id)), m, session.alpha),
+      );
       const flame = 4 + Math.sin(this.clock * 40) * 2.5;
       g.save();
       g.translate(pose.x, pose.y);
@@ -529,7 +551,7 @@ export class Renderer {
     drawText(
       g,
       text,
-      clamp(pose.x, half, W - half),
+      clamp(pose.x, half, this.facing.width - half),
       pose.y + up * far + size * 0.08,
       size,
       ART.white,
@@ -604,7 +626,7 @@ export class Renderer {
     paintTank(g, t.color, { dead: true, ...this.lookOf(t) });
     g.restore();
     const at = { x: pose.x, y };
-    const place = placeNames([this.tagOf(t, at)], ARENA).get(t.id);
+    const place = placeNames([this.tagOf(t, at)], this.facing).get(t.id);
     if (place) this.drawName(t, at, place);
     g.globalAlpha = 1;
   }
@@ -631,7 +653,7 @@ export class Renderer {
     const max = this.session ? maxLives(this.session.state.config) : 1;
     if (!t.alive || max <= 1) return;
     const half = ((max - 1) * HEART.step) / 2;
-    const left = clamp(x, half + HEART.step, W - half - HEART.step) - half;
+    const left = clamp(x, half + HEART.step, this.facing.width - half - HEART.step) - half;
     for (let i = 0; i < max; i++) {
       g.save();
       g.translate(left + i * HEART.step, y + (nameBelow ? -HEART.gap : HEART.gap));
@@ -667,7 +689,7 @@ export class Renderer {
     const { g } = this;
     const placed = placeNames(
       living.map(({ t, pose }) => this.tagOf(t, pose)),
-      ARENA,
+      this.facing,
       this.nameSides,
     );
     this.nameSides.clear();
@@ -711,7 +733,8 @@ export class Renderer {
     const k = (left % COUNT_BEAT) / COUNT_BEAT;
     g.globalAlpha = Math.min(1, 0.3 + k * 1.4);
     const color = COUNTDOWN[n - 1] ?? ART.white;
-    drawText(g, String(n), W / 2, H / 2 + 12, 150 + (1 - k) * 46, color, 26);
+    const { width, height } = this.facing;
+    drawText(g, String(n), width / 2, height / 2 + 12, 150 + (1 - k) * 46, color, 26);
     g.globalAlpha = 1;
   }
 }

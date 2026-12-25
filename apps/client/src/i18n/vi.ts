@@ -87,10 +87,10 @@ export const vi = {
   endless: "Vô hạn",
   rounds: (n: number) => `${n} ván`,
   how: {
-    spin: "Xe luôn tự xoay tròn. Giữ nút Đi để chạy thẳng, thả ra xe lại xoay. Canh lúc nòng chỉ vào địch rồi bắn!",
+    spin: "Xe luôn tự xoay tròn. Giữ nút Đi để chạy thẳng, thả ra xe lại xoay. Giữ nút Bắn để ngắm: xe xoay chậm lại một nửa, thả tay thì đạn bay ra!",
     spinrev:
-      "Xe luôn tự xoay và đổi chiều sau mỗi lần đi. Giữ nút Đi để chạy thẳng, canh nòng rồi bắn!",
-    free: "Lái xe đi mọi hướng. Trên điện thoại dùng cần bên trái, đẩy nhẹ để xoay tại chỗ.",
+      "Xe luôn tự xoay và đổi chiều sau mỗi lần đi. Giữ nút Đi để chạy thẳng. Giữ nút Bắn để ngắm: xe xoay chậm lại một nửa, thả tay thì đạn bay ra!",
+    free: "Lái xe đi mọi hướng. Trên điện thoại dùng cần bên trái, đẩy nhẹ để xoay tại chỗ. Giữ nút Bắn để ngắm: xe xoay chậm lại một nửa, thả tay thì đạn bay ra!",
   },
   survivalRules:
     "Tường gạch vỡ sau 2 phát, tường thép thì không. Bạn có 3 mạng, các đợt máy đông dần và bắn nhanh dần. Vòng đỏ nhấp nháy là chỗ xe sắp đáp xuống!",
@@ -127,14 +127,14 @@ export const vi = {
     drive: "Lái",
     go: "Đi",
     goStraight: "Đi thẳng",
-    fire: "Bắn",
+    fire: "Giữ để ngắm, thả để bắn",
     item: "Vật phẩm",
     pause: "Tạm dừng",
   },
   tip: {
     duo: "Hai người chơi cần dùng chung một bàn phím.",
-    soloFree: "Đẩy cần để lái, đẩy nhẹ để xoay tại chỗ. Đạn chạm tường là mất.",
-    soloSpin: "Giữ ĐI để chạy, thả ra xe lại xoay. Đạn chạm tường là mất, canh rồi hãy bắn!",
+    soloFree: "Đẩy cần để lái, đẩy nhẹ để xoay tại chỗ. Giữ BẮN để ngắm, thả ra để bắn.",
+    soloSpin: "Giữ ĐI để chạy, thả ra xe lại xoay. Giữ BẮN để ngắm (xoay chậm), thả ra để bắn!",
   },
 
   livesLeft: (n: number) => `Còn ${n} mạng`,

@@ -33,6 +33,11 @@ export interface Ruleset {
   readonly bricks: number;
   /** Hits a tank takes in one round until it blows up; in `survival` it is always one. */
   readonly lives: number;
+  /**
+   * Factor on the turning of a tank that aims: the fire button is held, and the shot leaves when it
+   * is let go. null = no aiming, holding the button shoots as fast as the gun reloads.
+   */
+  readonly aimTurn: number | null;
   /** What can be in a box. */
   readonly powerups: readonly PowerupId[];
   readonly pickups: PickupRules;
@@ -56,6 +61,7 @@ export interface Ruleset {
 
 const CLASSIC: Ruleset = {
   lives: 1,
+  aimTurn: null,
   bricks: 0,
   powerups: ["shield", "rapid", "speed", "mine", "missile"],
   pickups: {
@@ -73,6 +79,7 @@ export const RULES: Record<RulesId, Ruleset> = {
   classic: CLASSIC,
   arcade: {
     lives: 3,
+    aimTurn: 0.5,
     bricks: 0.6,
     powerups: [...CLASSIC.powerups, "scatter", "reverse", "spinner", "lock", "heart"],
     pickups: {

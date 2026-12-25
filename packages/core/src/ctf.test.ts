@@ -174,8 +174,8 @@ test("a bot drives on at once for somebody who leaves", () => {
 test("a recorded match with somebody leaving replays the same", () => {
   const humans = [human("a", "A"), human("x", "B")];
   const rec = new MatchRecorder(config({ humans, bots: 2, items: true }), 1, 3);
-  const go = { move: true, fire: true, item: false };
   for (let i = 0; i < 6000; i++) {
+    const go = { move: true, fire: i % 30 < 10, item: false };
     rec.step({ a: go, x: go });
     if (i === 1500) rec.drop("a");
   }

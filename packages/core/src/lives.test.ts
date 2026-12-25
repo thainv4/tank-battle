@@ -76,6 +76,7 @@ describe("three lives", () => {
     b.x = a.x + 50;
     a.buffs.scatter = 6;
     step(s, { a: { move: false, fire: true, item: false } });
+    step(s);
     expect(types(run(s, 0.5)).filter((t) => t === "tankHit")).toHaveLength(1);
     expect(b.lives).toBe(2);
   });

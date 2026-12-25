@@ -157,7 +157,7 @@ export class OnlineSession implements GameView {
       state,
       me: init.tanks.findIndex((t) => t.id === this.me),
       predictor: new Predictor(
-        init.control,
+        state.config,
         decodeMaze(init.maze, ARENA.cols),
         this.rounds.at(-1)?.predictor,
       ),
@@ -319,7 +319,7 @@ function blankTank(t: RoundInit["tanks"][number]): Tank {
       spin: 1,
       moving: false,
     },
-    ...{ item: null, itemHeld: false, buffs: noBuffs() },
+    ...{ item: null, itemHeld: false, aiming: false, buffs: noBuffs() },
     // Only bots on the server have a use for this.
     memory: {
       ...{ think: 0, side: 1, lastX: 0, lastY: 0, check: 0, wander: 0, wanderAngle: 0 },

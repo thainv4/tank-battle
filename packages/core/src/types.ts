@@ -39,6 +39,7 @@ export interface GameConfig {
 export interface TankInput {
   /** Drive forward. */
   move: boolean;
+  /** Shoot; under rules with `aimTurn` holding it aims, and the shot leaves on the falling edge. */
   fire: boolean;
   /** Use the held item; acts on the rising edge. */
   item: boolean;
@@ -101,6 +102,8 @@ export interface Tank {
   moving: boolean;
   item: { type: ItemId; count: number } | null;
   itemHeld: boolean;
+  /** Holds the fire button to aim, see `Ruleset.aimTurn`. */
+  aiming: boolean;
   /** Remaining seconds per buff. */
   buffs: Buffs;
   memory: BotMemory;

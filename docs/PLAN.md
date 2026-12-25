@@ -304,6 +304,13 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
 - [x] **10.7 Các màn còn lại.** (vừa, cần 10.3) Online, phòng chờ, bảng xếp hạng, hồ sơ (kèm nút Hồ sơ ở menu). Cài đặt và cách chơi đã đổi ở 10.4.
   *Xong khi:* không màn nào còn kiểu cũ; không cuộn ngang ở 390px.
 
+## Phase 11 — Cách bắn mới
+
+- [x] **11.1 Giữ để ngắm, thả để bắn.** (vừa) Giữ nút Bắn thì xe xoay chậm còn một nửa và chưa có đạn; thả tay mới bắn.
+  Thông số `aimTurn` trong `data/rules.ts`: `arcade` là 0,5; `classic` là `null`, vẫn giống prototype. Bot theo cùng luật,
+  chúng bấm rồi thả ngay. Áp dụng cho cả ba kiểu điều khiển. Tăng `RULES_VERSION` lên 15.
+  *Xong khi:* giữ nút không có đạn, thả ra đúng một phát; chơi online xe mình không giật khi ngắm; cân bằng bot không lệch.
+
 ---
 
 ## Cách giao việc cho Claude Code

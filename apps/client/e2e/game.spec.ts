@@ -4,6 +4,7 @@ import manifest from "../package.json" with { type: "json" };
 interface DebugTank {
   id: string;
   moving: boolean;
+  aiming: boolean;
   cooldown: number;
   x: number;
   y: number;
@@ -441,6 +442,27 @@ test("a whole round can be played with the thumbs", async ({ page, isMobile }) =
   await expect(page.locator("#overTitle")).not.toBeEmpty();
   await page.getByRole("button", { name: "Ván tiếp theo" }).tap();
   await expect(page.locator("#round")).toHaveText("2");
+});
+
+test("holding the fire button aims, letting go shoots", async ({ page, isMobile }) => {
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await waitForPlay(page);
+  // The gun reloads only after a shot.
+  const hasShot = () =>
+    page.evaluate(() => (window.tankDebug()?.state.tanks[0]?.cooldown ?? 0) > 0);
+  if (isMobile) {
+    const box = await page.locator("#fire").boundingBox();
+    if (!box) throw new Error("no fire button");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+  } else await page.keyboard.down("Space");
+  await page.waitForFunction(() => window.tankDebug()?.state.tanks[0]?.aiming);
+  await page.waitForTimeout(500);
+  expect(await hasShot()).toBe(false);
+  const shot = page.waitForFunction(() => (window.tankDebug()?.state.tanks[0]?.cooldown ?? 0) > 0);
+  if (isMobile) await page.mouse.up();
+  else await page.keyboard.up("Space");
+  await shot;
 });
 
 test("quick taps and pinches do not zoom a match, and its buttons still work", async ({

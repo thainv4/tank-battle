@@ -1,13 +1,16 @@
 import {
   damageWall,
   predictTank,
-  type ControlMode,
+  type GameConfig,
   type Maze,
   type Tank,
   type TankInput,
 } from "@tank/core";
 import type { Snapshot, TimedInput } from "@tank/protocol";
 import type { Pose } from "../game/view.ts";
+
+/** The part of the settings that decides how a tank moves. */
+type Handling = Pick<GameConfig, "control" | "rules">;
 
 const IDLE: TankInput = { move: false, fire: false, item: false };
 /** Furthest look into the future, in ticks. Beyond that the connection is too poor to guess. */
@@ -22,7 +25,7 @@ const SNAP = 60;
  * reacts at once. Every snapshot is the new truth; inputs sent since are played again on top.
  */
 export class Predictor {
-  private readonly control: ControlMode;
+  private readonly handling: Handling;
   /** Of its own: here a wall falls with the newest snapshot, on the screen a moment later. */
   readonly maze: Maze;
   /** Inputs the server had not confirmed yet, plus the last confirmed one. */
@@ -32,8 +35,8 @@ export class Predictor {
   private now = 0;
 
   /** `before`: the predictor of the previous round; buttons stay held from one to the next. */
-  constructor(control: ControlMode, maze: Maze, before?: Predictor) {
-    this.control = control;
+  constructor(handling: Handling, maze: Maze, before?: Predictor) {
+    this.handling = handling;
     this.maze = maze;
     if (before) this.sent = [...before.sent];
   }
@@ -96,7 +99,7 @@ export class Predictor {
       // The server applies one waiting input per tick as well.
       if ((waiting[0]?.tick ?? Infinity) <= i) held = waiting.shift()?.input ?? held;
       last = { x: t.x, y: t.y, a: t.a };
-      if (i > base.from) predictTank(t, held, this.control, this.maze.walls);
+      if (i > base.from) predictTank(t, held, this.handling, this.maze.walls);
     }
     if (end <= base.tick) return { x: t.x, y: t.y, a: t.a };
     const part = end - Math.floor(end) || 1;

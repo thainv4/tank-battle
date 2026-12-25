@@ -173,6 +173,8 @@ test("a player's buttons reach the server and are acknowledged", async () => {
   await vi.waitFor(() => {
     expect(a.snapshots.at(-1)?.[4]).toEqual([0, 7]);
   });
+  // The shot leaves when the button is let go.
+  b.room.send(C2S.input, encodeInput({ seq: 8, tick: 0, input: { ...input, fire: false } }));
   await vi.waitFor(() => {
     expect(a.events.some(([, e]) => e.type === "shoot" && e.tank === "p2")).toBe(true);
   });

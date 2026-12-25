@@ -274,6 +274,67 @@ describe("weapons", () => {
   });
 });
 
+describe("aiming", () => {
+  const aim = press({ fire: true });
+  const shots = (events: GameEvent[]) => events.filter((e) => e.type === "shoot").length;
+
+  test.each<ControlMode>(["spin", "spinrev"])("%s: holding fire halves the rotation", (control) => {
+    const { s, a } = duel({ rules: "arcade", control });
+    run(s, 60, { p1: aim });
+    expect(a.a).toBeCloseTo(TANK.spinRate / 2, 6);
+    run(s, 30);
+    expect(a.a).toBeCloseTo(TANK.spinRate, 6);
+  });
+
+  test("free: holding fire halves the turning", () => {
+    const { s, a } = duel({ rules: "arcade", control: "free" });
+    run(s, 30, { p1: { ...aim, angle: 3 } });
+    expect(a.a).toBeCloseTo(TANK.turnRate / 4, 6);
+  });
+
+  test("nothing leaves the gun until the button is let go, then exactly one shot", () => {
+    const { s, a } = duel({ rules: "arcade" });
+    expect(shots(run(s, 90, { p1: aim }))).toBe(0);
+    expect(shots(step(s))).toBe(1);
+    const [bullet] = s.bullets;
+    expect(Math.atan2(bullet?.vy ?? 0, bullet?.vx ?? 0)).toBeCloseTo(a.a, 6);
+    expect(shots(run(s, 60))).toBe(0);
+  });
+
+  test("a tap of one step shoots, but not while the gun reloads", () => {
+    const { s } = duel({ rules: "arcade" });
+    const tap = () => shots([...step(s, { p1: aim }), ...step(s)]);
+    expect([tap(), tap()]).toEqual([1, 0]);
+    run(s, Math.ceil(BULLET.cooldown / DT));
+    expect(tap()).toBe(1);
+  });
+
+  test("a tank destroyed while aiming does not shoot when it is back", () => {
+    const { s, a } = duel({ rules: "arcade" });
+    a.lives = 1;
+    step(s, { p1: aim });
+    s.mines.push({ id: 900, x: a.x, y: a.y, owner: "p2", age: 2, dead: false });
+    step(s, { p1: aim });
+    expect([a.alive, a.aiming]).toEqual([false, false]);
+    Object.assign(a, { alive: true, lives: 3 });
+    expect(shots(step(s))).toBe(0);
+  });
+
+  test("the classic rules shoot at once and turn as ever", () => {
+    const { s, a } = duel();
+    expect(shots(step(s, { p1: aim }))).toBe(1);
+    run(s, 59, { p1: aim });
+    expect(a.a).toBeCloseTo(TANK.spinRate, 6);
+  });
+
+  test.each<ControlMode>(["spin", "free"])("%s: bots shoot under these rules too", (control) => {
+    const s = createGame(config({ rules: "arcade", control, humans: [], bots: 6 }), 3);
+    let n = 0;
+    for (let i = 0; i < 1200; i++) n += shots(step(s, withBots(s)));
+    expect(n).toBeGreaterThan(5);
+  });
+});
+
 describe("power-ups", () => {
   test.each(POWERUPS)("$id has its effect when picked up", (def) => {
     const { s, a, b } = duel({ rules: "arcade", items: true });
@@ -348,16 +409,20 @@ describe("power-ups", () => {
       ...(["spinrev", "free"] as const).map((c) => [c, "speed", false] as const),
       ...(["spin", "spinrev", "free"] as const).map((c) => [c, "speed", true] as const),
     ]) {
-      const { s, a, b } = duel({ control });
+      const { s, a, b } = duel({ control, rules: "arcade" });
+      a.lives = b.lives = 99;
       s.tanks.push({ ...structuredClone(b), id: "p3", side: "p3", y: 500 }); // keeps the round open
       if (ghost) Object.assign(a, { alive: false, ghost: true });
       a.item = { type: "lock", count: 1 };
       a.buffs[buff] = 0.5;
       const twin = structuredClone(a);
       for (let i = 0; i < 200; i++) {
-        const input = press({ move: i % 50 > 35, item: i > 60 && i < 70, angle: i / 40 });
+        const input = press({
+          ...{ move: i % 50 > 35, fire: i % 30 > 20 },
+          ...{ item: i > 60 && i < 70, angle: i / 40 },
+        });
         step(s, { p1: input });
-        predictTank(twin, input, control, s.maze.walls);
+        predictTank(twin, input, s.config, s.maze.walls);
         expect([twin.x, twin.y, twin.a, twin.item]).toEqual([a.x, a.y, a.a, a.item]);
       }
     }

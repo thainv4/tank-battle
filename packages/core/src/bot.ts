@@ -69,12 +69,15 @@ export function botInput(
     m.lastY = tank.y;
   }
 
-  if (free) return { move: m.thrust, fire: m.fire, item, angle: m.angle };
+  const canAim = RULES[state.config.rules].aimTurn !== null;
+  /** Where shots leave when the button is let go, a bot taps it once the gun is ready. */
+  const trigger = (wanted: boolean) => wanted && (!canAim || (!tank.aiming && tank.cooldown <= 0));
+  if (free) return { move: m.thrust, fire: trigger(m.fire), item, angle: m.angle };
   // Spin controls: a bot can only drive or fire while its rotation happens to line up.
   const off = m.angle === null ? Infinity : Math.abs(angleDiff(m.angle, tank.a));
   return {
     move: m.thrust && off < (tank.moving ? T.keepDriveAngle : T.startDriveAngle),
-    fire: m.aim && off < m.aimTolerance,
+    fire: trigger(m.aim && off < m.aimTolerance),
     item,
   };
 }

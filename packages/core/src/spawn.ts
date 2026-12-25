@@ -70,6 +70,7 @@ export function createTank(
     moving: false,
     item: null,
     itemHeld: false,
+    aiming: false,
     buffs: noBuffs(),
     memory: {
       think,

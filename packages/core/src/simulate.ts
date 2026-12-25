@@ -15,7 +15,7 @@ import {
   SPINNER_BOOST,
   type PowerupId,
 } from "./data/powerups.ts";
-import { RULES } from "./data/rules.ts";
+import { RULES, type RulesId } from "./data/rules.ts";
 import { BULLET, GHOST, MINE, MISSILE, TANK } from "./data/tank.ts";
 import { canTake, heal, maxLives } from "./lives.ts";
 import { angleDiff, atan2, clamp, cos, distance, sin } from "./math.ts";
@@ -178,15 +178,18 @@ function stepTank(state: GameState, t: Tank, raw: TankInput, events: GameEvent[]
   t.cooldown -= DT;
   countBuffs(t);
 
-  drive(t, input, state.config.control, state.maze.walls);
-  if (input.fire) fire(state, t, events);
+  const { control, rules } = state.config;
+  drive(t, input, control, state.maze.walls, turnFactor(rules, input));
+  const canAim = RULES[rules].aimTurn !== null;
+  if (canAim ? t.aiming && !input.fire : input.fire) fire(state, t, events);
+  t.aiming = canAim && input.fire;
 }
 
 /** A ghost turns and flies like a tank, but through walls, and its item button drops a box. */
 function stepGhost(state: GameState, t: Tank, raw: TankInput, events: GameEvent[]): void {
   const input = sanitizeInput(raw);
   t.cooldown -= DT;
-  drive(t, input, state.config.control, []);
+  drive(t, input, state.config.control, [], 1);
   if (input.item && !t.itemHeld) dropBox(state, t, events);
   t.itemHeld = input.item;
 }
@@ -215,24 +218,30 @@ function countBuffs(t: Tank): void {
   for (const id of BUFF_IDS) if (t.buffs[id] > 0) t.buffs[id] -= DT;
 }
 
+/** How much of its usual turning a living tank does with these buttons. */
+function turnFactor(rules: RulesId, input: TankInput): number {
+  return input.fire ? (RULES[rules].aimTurn ?? 1) : 1;
+}
+
 /** The part of a step that moves a tank: turn or drive, then keep it out of the walls. */
 function drive(
   t: Tank,
   input: Required<TankInput>,
   control: ControlMode,
   walls: readonly Wall[],
+  turning: number,
 ): void {
   const stepLength = t.ghost
     ? GHOST.speed
     : TANK.speed * (personalityOf(t)?.spd ?? 1) * (t.buffs.speed > 0 ? SPEED_BOOST : 1);
   if (control !== "free") {
     if (input.move) advance(t, stepLength * DT);
-    else if (t.buffs.locked <= 0) t.a += t.spin * spinRate(t) * DT;
+    else if (t.buffs.locked <= 0) t.a += t.spin * spinRate(t) * turning * DT;
     if (t.moving && !input.move && control === "spinrev") t.spin *= -1;
     t.moving = input.move;
   } else if (input.angle !== null) {
     const off = angleDiff(input.angle, t.a);
-    const maxTurn = TANK.turnRate * DT;
+    const maxTurn = TANK.turnRate * turning * DT;
     t.a += clamp(off, -maxTurn, maxTurn);
     if (input.move) {
       const grip = Math.abs(off) < TANK.driveAngle ? 1 - Math.abs(off) / TANK.driveAngle : 0;
@@ -257,7 +266,7 @@ function spinRate(t: Tank): number {
 export function predictTank(
   t: Tank,
   input: TankInput,
-  control: ControlMode,
+  { control, rules }: Pick<GameConfig, "control" | "rules">,
   walls: readonly Wall[],
 ): void {
   if (!t.alive && !t.ghost) return;
@@ -267,7 +276,7 @@ export function predictTank(
     countBuffs(t);
   }
   t.itemHeld = clean.item;
-  drive(t, clean, control, walls);
+  drive(t, clean, control, walls, t.alive ? turnFactor(rules, clean) : 1);
 }
 
 function advance(t: Tank, length: number): void {
@@ -448,6 +457,8 @@ function destroy(
 ): void {
   t.alive = false;
   t.lives = 0;
+  // Whoever comes back does not finish the shot of before.
+  t.aiming = false;
   const { ghosts, items } = state.config;
   // With flags around, everybody comes back.
   if (ghosts && items && !state.ctf && t.botId === null && cause !== "forfeit") {

@@ -68,8 +68,6 @@ export class Hud {
   private livesNode = el("div", { class: "chip lives" });
 
   constructor() {
-    byId("hStar").replaceWith(img(starPicture(), "", vi.roundWins));
-    byId("hBoom").replaceWith(img(boomPicture(), "", vi.kills));
     byId("bBack").innerHTML = ICONS.menu;
     byId("bGear").innerHTML = ICONS.gear;
     byId("conf").replaceChildren(
@@ -233,7 +231,7 @@ export class Hud {
       this.chips.set(t.id, {
         node: el("div", {
           class: session.localIds.includes(t.id) ? "chip me" : "chip",
-          title: tagOf(t),
+          title: [t.name, tagOf(t)].filter(Boolean).join(": "),
         }),
         signature: "",
       });
@@ -265,33 +263,32 @@ export class Hud {
     chip.signature = signature;
     chip.node.classList.toggle("dead", !t.alive);
     chip.node.replaceChildren(
-      img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]), "av"),
+      img(tankPicture(t.color, !t.alive, 4, session.looks[t.id]), "av", t.name),
       ...(isTeamId(t.side) ? [img(teamPicture(t.side), "tm", vi.teams[t.side])] : []),
-      el("span", { class: "nm" }, t.name),
-      ...(max > 1
-        ? [
-            el(
-              "span",
-              { class: "hp", title: vi.livesLeft(t.lives) },
-              "♥".repeat(t.lives),
-              el("i", {}, "♥".repeat(max - t.lives)),
-            ),
-          ]
-        : []),
       el(
         "span",
         { class: "ef" },
         ...carried.map((side) => img(flagPicture(side), "", vi.ctf.flag(side))),
         ...effects.map((p) => img(powerupPicture(p.id), "", p.label)),
       ),
-      // One long round: only the tanks destroyed count, on every screen size.
-      ...(session.state.survival || ctf
-        ? [img(boomPicture(), "st", vi.kills), el("b", { title: vi.kills }, String(t.kills))]
-        : [
-            img(starPicture(), "st"),
-            el("b", { title: vi.roundWins }, String(wins)),
-            el("b", { class: "kl", title: vi.kills }, String(t.kills)),
-          ]),
+      el(
+        "span",
+        { class: "nums" },
+        ...(max > 1
+          ? [
+              el(
+                "span",
+                { title: vi.livesLeft(t.lives) },
+                el("i", {}, "♥"),
+                String(t.alive ? t.lives : 0),
+              ),
+            ]
+          : []),
+        // One long round: the tanks destroyed are what counts.
+        session.state.survival || ctf
+          ? el("span", { title: vi.kills }, img(boomPicture()), String(t.kills))
+          : el("span", { title: vi.roundWins }, img(starPicture()), String(wins)),
+      ),
     );
   }
 
@@ -458,10 +455,9 @@ export class Hud {
     byId("over").hidden = false;
   }
 
-  /** The feed sits in the side column on desktop, below a tall phone's arena, or on its frame. */
+  /** The feed goes below the arena where there is room, or else on its frame. */
   private placeFeed(): void {
-    if (this.wide.matches) byId("feedDesk").append(byId("feed"));
-    else if (this.tall.matches) byId("feedTall").append(byId("feed"));
+    if (this.wide.matches || this.tall.matches) byId("feedSlot").append(byId("feed"));
     else byId("arena").after(byId("feed"));
   }
 }

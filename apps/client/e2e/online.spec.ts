@@ -42,7 +42,7 @@ test("two friends meet by room code, play, and survive a reload", async ({ page,
   // Like a reload, but the page has taken `debug` out of its address meanwhile.
   await other.goto("/?debug");
   await expect(other.locator("#game")).toBeVisible();
-  await expect(other.locator(".chip.me")).toContainText("Lan");
+  await expect(other.locator(".chip.me").getByRole("img", { name: "Lan" })).toBeVisible();
   // The server says who is moving, so this only passes if it listens to the new page.
   await other.keyboard.down("KeyW");
   await other.waitForFunction(() =>

@@ -21,12 +21,8 @@ export const UI = {
   red2: "#c4203a",
   org: "#ff7a45",
   org2: "#cf4a1c",
-  wood: "#f0a55b",
-  wood2: "#a65f2a",
-  woodHi: "#ffd9a3",
   grass: "#cdf27c",
   me: "#fff0b0",
-  champ: "#fff7d1",
 } as const;
 
 /** Colours of things drawn on the canvas (and their pictures in the HTML). */

@@ -44,18 +44,6 @@
             <circle cx="24" cy="1" r="19" />
             <rect x="-45" y="2" width="88" height="19" rx="9.500" />
           </g>
-          <symbol id="logo" viewBox="0 0 234 104">
-            <g
-              font-family="'Paytone One',sans-serif"
-              text-anchor="middle"
-              stroke="#25324d"
-              stroke-linejoin="round"
-              paint-order="stroke"
-            >
-              <text x="117" y="32" font-size="27" fill="#fff" stroke-width="8">ĐẠI CHIẾN</text>
-              <text x="117" y="85" font-size="51" fill="#ffd23c" stroke-width="11">XE TĂNG</text>
-            </g>
-          </symbol>
         </defs>
       </svg>
     </div>
@@ -211,11 +199,11 @@
       </section>
 
       <section id="game" hidden>
-        <svg class="logo" viewBox="0 0 234 104" aria-hidden="true"><use href="#logo" /></svg>
         <div class="hud">
-          <div class="panel rd"><span id="roundLabel">Ván</span> <span id="round">1</span></div>
-          <div class="panel time"><span class="ol" id="time">00:00.0</span></div>
-          <div class="panel ping" id="ping" hidden></div>
+          <div class="plate rd"><span id="roundLabel">Ván</span> <span id="round">1</span></div>
+          <div class="chips" id="chips"></div>
+          <div class="plate time" id="time">00:00.0</div>
+          <div class="plate ping" id="ping" hidden></div>
           <div class="tools">
             <button class="ib" id="bPause" title="Tạm dừng (P)" aria-label="Tạm dừng"></button>
             <button class="ib" id="bSpeed" title="Tốc độ mô phỏng" aria-label="Tốc độ mô phỏng">
@@ -226,13 +214,6 @@
             <button class="ib" id="bBack" title="Về menu" aria-label="Về menu"></button>
           </div>
         </div>
-        <div class="side">
-          <div class="panel team">
-            <h2>Đội xe<i id="hStar"></i><i id="hBoom"></i></h2>
-            <div class="chips" id="chips"></div>
-          </div>
-          <div id="feedDesk"></div>
-        </div>
         <div class="stage" id="stage">
           <div id="arena"></div>
           <div id="hurt" aria-hidden="true"></div>
@@ -240,52 +221,52 @@
           <div id="lesson" role="status" hidden></div>
           <div class="notes">
             <div id="note" hidden></div>
-            <button class="btn" id="bSkip" hidden>Bỏ qua</button>
-          </div>
-          <div class="ov" id="over" hidden>
-            <div class="conf" id="conf" hidden></div>
-            <div class="box result">
-              <div class="verdict">
-                <div class="pic" id="overPic"></div>
-                <h2 id="overTitle"></h2>
-                <p id="overSub"></p>
-              </div>
-              <ol class="rows" id="overRows"></ol>
-              <div class="btns">
-                <button class="btn" id="bNext">Ván tiếp theo</button
-                ><button class="btn alt" id="bMenu">Về menu</button>
-              </div>
-            </div>
-          </div>
-          <div class="ov" id="pause" hidden>
-            <div class="box">
-              <h2>Tạm dừng</h2>
-              <p>Xe đang nghỉ, bạn cũng nghỉ chút nhé.</p>
-              <div class="btns">
-                <button class="btn" id="bResume">Tiếp tục</button
-                ><button class="btn alt" id="bSettings2">Cài đặt</button
-                ><button class="btn alt" id="bMenu2">Về menu</button>
-              </div>
-              <p class="version"></p>
-            </div>
+            <button class="btn main" id="bSkip" hidden>Bỏ qua</button>
           </div>
         </div>
         <div class="ctrl" id="ctrl">
           <div class="joy" id="joy"><div class="knob" id="knob"></div></div>
-          <button class="rb mv" id="moveBtn" hidden><span class="ol">ĐI</span></button>
+          <button class="rb mv" id="moveBtn" hidden>ĐI</button>
           <button class="rb itm" id="itemBtn" aria-label="Dùng vật phẩm" hidden></button>
-          <button class="rb fire" id="fire"><span class="ol">BẮN</span></button>
+          <button class="rb fire" id="fire">BẮN</button>
         </div>
         <div class="foot">
           <div class="vitals" id="vitals" hidden></div>
-          <div id="feedTall"></div>
+          <div class="keys" id="deskKeys"></div>
+          <div id="feedSlot"></div>
           <p id="hint"></p>
           <div class="turn" id="turn" hidden>
             <span id="turnText"></span>
             <button id="bTurn" aria-label="Ẩn gợi ý xoay máy">✕</button>
           </div>
-          <div class="keys" id="deskKeys"></div>
-          <div class="panel" id="held" hidden></div>
+          <div class="plate" id="held" hidden></div>
+        </div>
+        <div class="ov" id="over" hidden>
+          <div class="conf" id="conf" hidden></div>
+          <div class="box result">
+            <div class="verdict">
+              <div class="pic" id="overPic"></div>
+              <h2 id="overTitle"></h2>
+              <p id="overSub"></p>
+            </div>
+            <ol class="rows" id="overRows"></ol>
+            <div class="btns">
+              <button class="btn main" id="bNext">Ván tiếp theo</button
+              ><button class="btn" id="bMenu">Về menu</button>
+            </div>
+          </div>
+        </div>
+        <div class="ov" id="pause" hidden>
+          <div class="box">
+            <h2>Tạm dừng</h2>
+            <p>Xe đang nghỉ, bạn cũng nghỉ chút nhé.</p>
+            <div class="btns">
+              <button class="btn main" id="bResume">Tiếp tục</button
+              ><button class="btn" id="bSettings2">Cài đặt</button
+              ><button class="btn" id="bMenu2">Về menu</button>
+            </div>
+            <p class="version"></p>
+          </div>
         </div>
       </section>
     </div>

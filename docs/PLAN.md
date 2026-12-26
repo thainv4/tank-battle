@@ -138,6 +138,7 @@ server gửi snapshot nén 20 Hz bằng message riêng (không dùng `@colyseus/
 - [x] **4.3** Game server gửi kết quả trận qua endpoint nội bộ (token dịch vụ); tính Elo.
 - [x] **4.4** Trang bảng xếp hạng, hồ sơ, lịch sử trận ở client.
   *Xong khi:* các trang dùng được trên điện thoại 390px và iPad (như 2.8).
+- [x] **4.5** Trang chính sách quyền riêng tư (`privacy.html`), có link ở menu và hồ sơ; Google cần nó để mở đăng nhập cho mọi người.
 
 ## Phase 5 — Mở rộng tuỳ chọn
 

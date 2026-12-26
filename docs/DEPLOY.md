@@ -102,6 +102,11 @@ Trình duyệt lưu đăng nhập riêng cho từng tên miền, nên người c
    tra đăng nhập bằng nó) và biến `GOOGLE_CLIENT_ID` trên GitHub (mã này được đóng vào trang game
    lúc build). Rồi chạy lại workflow (*Run workflow*).
 
+4. Để mọi người đăng nhập được: *Google Auth Platform* → *Branding*, điền trang chủ `https://<tên miền>` và
+   chính sách quyền riêng tư `https://<tên miền>/privacy.html`; rồi *Audience* → **Publish app**.
+
+Đổi những gì game lưu về người chơi thì sửa cả `apps/client/public/privacy.html`.
+
 Để trống thì game chỉ có tài khoản khách.
 
 ## Trông coi

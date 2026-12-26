@@ -16,6 +16,8 @@ import type { Option, Value } from "./ui/options.ts";
 export type Mode = "solo" | "duo";
 /** `auto`: as the system says. */
 export type Motion = "auto" | "full" | "less";
+/** `auto`: all of it, until the device proves too slow for that. */
+export type Graphics = "auto" | "high" | "low";
 /** Where the button to drive is. */
 export type Hand = "left" | "right";
 export interface Settings {
@@ -38,6 +40,10 @@ export interface Settings {
   music: number;
   vibration: boolean;
   motion: Motion;
+  /** Lights and shadows are for `high` only. */
+  graphics: Graphics;
+  /** Rain, snow and the like, whatever the map has. */
+  weather: boolean;
   /** Size of the touch buttons: 0 = small, 1 = medium, 2 = large. */
   buttons: number;
   hand: Hand;
@@ -58,11 +64,14 @@ export const DEFAULTS: Settings = {
   music: 1,
   vibration: true,
   motion: "auto",
+  graphics: "auto",
+  weather: true,
   buttons: 1,
   hand: "left",
 };
 
-type DeviceKey = "effects" | "music" | "vibration" | "motion" | "buttons" | "hand";
+type DeviceKey =
+  ("effects" | "music" | "vibration" | "motion") | ("graphics" | "weather" | "buttons" | "hand");
 type MatchKey = Exclude<keyof Settings, DeviceKey | "scene" | "sound">;
 
 const onOff: Option["choices"] = [
@@ -106,6 +115,8 @@ export const DEVICE_OPTIONS: Option<DeviceKey>[] = [
   { key: "music", label: vi.settings.music, choices: levels(vi.volume) },
   { key: "vibration", label: vi.settings.vibration, choices: onOff },
   { key: "motion", label: vi.settings.motion, choices: Object.entries(vi.motion) },
+  { key: "graphics", label: vi.settings.graphics, choices: Object.entries(vi.graphics) },
+  { key: "weather", label: vi.settings.weather, choices: onOff },
   { key: "buttons", label: vi.settings.buttons, choices: levels(vi.buttonSizes) },
   { key: "hand", label: vi.settings.hand, choices: Object.entries(vi.hand) },
 ];

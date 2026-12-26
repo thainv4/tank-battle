@@ -52,17 +52,48 @@ export const ART = {
   steel: "#98a2bd",
   mineArmed: UI.red,
   mineIdle: "#8c2a3a",
-  shieldGlow: "rgba(127,212,255,.28)",
+  /** The glass of a shield: where it shines, in the middle, at the edge. */
+  dome: ["rgba(220,245,255,.4)", "rgba(110,200,255,.16)", "rgba(90,190,255,.55)"],
   /** The plate under the player's own tank, and the dark around it when a round begins. */
   ownPlate: "rgba(255,255,255,.55)",
   dimmed: "rgba(37,50,77,.55)",
 } as const;
 
+/** What burns, smokes and flies about. Lists go from the first moment to the last. */
+export const BLAST = {
+  fire: ["#fff6c9", "#ffd84a", "#ff9a2e", "#ee5a2a", "#8d3b3c", "#5b5060", "#6f6674"],
+  smoke: ["#7d7583", "#958d99", "#aaa3ad"],
+  /** From a tank on its last life. */
+  soot: ["#4c4553", "#5f5867", "#77707f"],
+  /** The dark line around a cloud, and around a piece of wreckage. */
+  rim: "#3a2a3c",
+  edge: "#2b2440",
+  spark: "#ffcf6a",
+  sparkHi: "#fff0b8",
+  wave: "#fff6dd",
+  flash: "#fff1c0",
+  /** What is left of a tank besides its own colour, and of a mine. */
+  metal: ["#59627f", "#c3cde0"],
+  /** From the outside in. */
+  muzzle: ["#ff8a2e", "#ffe27a", "#ffffff"],
+  shell: ["#ffffff", "#2b2440", "#ffcf4a"],
+  shade: "rgba(20,18,40,.3)",
+  /** The burnt ground: in the middle, half way out, at the edge; and the streaks on it. */
+  burnt: ["rgba(24,16,24,.62)", "rgba(34,22,30,.36)", "rgba(40,28,36,0)"],
+  streak: "rgba(24,16,24,.3)",
+} as const;
+
+/** The light of what burns or shines. */
+export const GLOW = {
+  headlight: "#fff0c0",
+  shell: "#ffd08a",
+  missile: "#ff9a5a",
+  fire: "#ffb060",
+} as const;
+
 /** Marks on the ground that every map shares. */
 export const SCENERY = {
   track: "rgba(40,24,40,.2)",
-  scorch: "rgba(40,28,36,.28)",
-  scorchCore: "rgba(30,20,28,.42)",
   /** Darkens the corners of the screen, so that the arena stands out. */
   vignette: "rgba(10,10,40,.34)",
   cloud: "#10183c",
@@ -88,6 +119,10 @@ export const JUNGLE = {
   ui: { panel: "#12372c", accent: "#ffd24a", onAccent: "#3b2a00" },
   /** Shadows thrown on the ground. */
   shade: "rgba(12,38,42,.46)",
+  /** What a low sun leaves of white in the shade, and the colour of its beams. */
+  sky: "#7f8bb4",
+  sunbeam: "#ffe2a0",
+  rain: ["#d6efff", "#dff4ff"],
   /** Water where the arena has fallen away: deep, light and the line along its edge. */
   water: ["#0d3b3a", "#15605a", "#3f9f86"],
   /** What flies off a brick wall: dust and splinters. */
@@ -121,6 +156,10 @@ export const JUNGLE = {
 export const ISLAND = {
   ui: { panel: "#0b4a63", accent: "#ffcf4d", onAccent: "#3f2600" },
   shade: "rgba(96,62,40,.36)",
+  sky: "#a58fb4",
+  sunbeam: "#ffd9a0",
+  gust: "#fffbe8",
+  glitter: "#ffffff",
   water: ["#0f86a8", "#1fb0c4", "#c9fbf4"],
   dust: "#fff0c4",
   chip: "#b5723c",
@@ -166,6 +205,8 @@ export const ISLAND = {
 export const SNOW = {
   ui: { panel: "#1d3b63", accent: "#ffd24a", onAccent: "#3b2a00" },
   shade: "rgba(58,92,150,.36)",
+  sky: "#7f93cc",
+  sunbeam: "#ffd6c0",
   water: ["#1c4f86", "#2f7db4", "#d6f4ff"],
   dust: "#ffffff",
   chip: "#a6e2f7",
@@ -208,6 +249,10 @@ export const SNOW = {
 export const CANYON = {
   ui: { panel: "#4a1d1c", accent: "#ffb63d", onAccent: "#3b1500" },
   shade: "rgba(88,24,40,.42)",
+  sky: "#a07a9c",
+  sunbeam: "#ffcf90",
+  storm: "#f2c58a",
+  tumbleweed: ["#5d3a25", "#c49a55"],
   water: ["#3a1020", "#6b1f22", "#ff8a3c"],
   dust: "#f3cf98",
   chip: "#dcc08a",
@@ -242,6 +287,10 @@ export const CANYON = {
 export const LANTERN = {
   ui: { panel: "#2a1742", accent: "#ffb23e", onAccent: "#3d1500" },
   shade: "rgba(20,8,46,.5)",
+  sky: "#9a90c4",
+  sunbeam: "#ffb27a",
+  rocket: "#ffe3a0",
+  fireworks: ["#ffcf5a", "#ff6f9c", "#7fe3ff", "#b48cff", "#8dffb0"],
   water: ["#0b1238", "#182a63", "#ffb45e"],
   dust: "#c9b6d8",
   chip: "#c58a4a",

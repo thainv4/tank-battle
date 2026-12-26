@@ -31,7 +31,11 @@ test("settings stored before there were any for the device keep what they had", 
   expect(parseSettings('{"motion":"wild","buttons":9,"hand":"foot","vibration":1}')).toEqual(
     DEFAULTS,
   );
-  const own = { ...DEFAULTS, motion: "less", buttons: 2, hand: "right", vibration: false } as const;
+  expect(parseSettings('{"graphics":"ultra","weather":"snow"}')).toEqual(DEFAULTS);
+  const own = {
+    ...{ ...DEFAULTS, motion: "less", buttons: 2, hand: "right", vibration: false },
+    ...{ graphics: "low", weather: false },
+  } as const;
   expect(parseSettings(JSON.stringify(own))).toEqual(own);
 });
 

@@ -5,6 +5,7 @@ import { boat, rock, tuft } from "./scenery.ts";
 import { isCracked, pieces, rubble, seedOf, solid, TALL } from "./solids.ts";
 import { mix, ramp, rgb, vary } from "./tones.ts";
 import type { MapArt, Prop, View } from "./types.ts";
+import { breeze } from "./weather.ts";
 
 const FULL = Math.PI * 2;
 const sand = ramp(C.sand);
@@ -18,6 +19,8 @@ const seaward = (out: number, broad: number) => out + (broad - 0.5) * 60;
 /** Coral rock that holds, and barrels that do not, on a beach with the sea all around. */
 export const island: MapArt = {
   colors: C,
+  light: { beams: 6, shine: 0.5 },
+  weather: breeze(C.gust, C.glitter),
   spacing: { gap: 36, near: 22 },
 
   ground({ fine, broad, out, path }) {

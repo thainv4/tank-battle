@@ -47,12 +47,15 @@ export const vi = {
     music: "Nhạc nền",
     vibration: "Rung",
     motion: "Chuyển động",
+    graphics: "Đồ hoạ",
+    weather: "Thời tiết",
     buttons: "Cỡ nút bấm",
     hand: "Nút Đi ở bên",
   },
   /** From silent to loud. */
   volume: ["Không", "Nhỏ", "To"],
   motion: { auto: "Theo máy", full: "Đủ", less: "Ít" },
+  graphics: { auto: "Theo máy", high: "Đẹp", low: "Nhẹ" },
   buttonSizes: ["Nhỏ", "Vừa", "To"],
   hand: { left: "Trái", right: "Phải" },
   format: {

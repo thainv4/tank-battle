@@ -77,9 +77,22 @@ export interface Place {
 export interface MapColors {
   ui: { panel: string; accent: string; onAccent: string };
   shade: string;
+  /** What a low sun leaves of white in the shade, and the colour of its beams. */
+  sky: string;
+  sunbeam: string;
   water: readonly [deep: string, light: string, edge: string];
   dust: string;
   chip: string;
+}
+
+/** What the sky has in store; `time` in seconds. The same time gives the same picture. */
+export interface Weather {
+  /** On the ground, under the tanks. */
+  ground?(g: Ctx, view: View, time: number): void;
+  /** In the air, over everything but names. */
+  sky(g: Ctx, view: View, time: number): void;
+  /** What of it shines on the arena; `strength` from 0 to 1. */
+  lights?(view: View, time: number): (Light & { strength: number })[];
 }
 
 /**
@@ -108,6 +121,9 @@ export interface MapArt {
   };
   /** What moves on the ground, under everything else; `time` in seconds. */
   waves?(g: Ctx, view: View, time: number, noise: Noise): void;
+  /** Beams of sun on the ground, and how much a blast may outshine it: little where it is white. */
+  light: { beams: number; shine: number };
+  weather: Weather;
   /** What drifts through the air; `time` in seconds. */
   air?(g: Ctx, view: View, time: number): void;
 }

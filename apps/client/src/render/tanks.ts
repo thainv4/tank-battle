@@ -1,241 +1,32 @@
 import type { Look } from "@tank/protocol";
 import { ART } from "../theme.ts";
-import { colorDistance, readableOn, trimFor } from "./color.ts";
-import { box, dot, lines, OUTLINE, paint, shade, spikes, tint, type Ctx } from "./shapes.ts";
+import { colorDistance, trimFor } from "./color.ts";
+import { tone } from "./maps/tones.ts";
+import {
+  isEmblem,
+  paintEmblem,
+  paintPattern,
+  plate,
+  SPOTS,
+  trace,
+  TREAD_GAP,
+  type Painter,
+  type Pattern,
+  type Point,
+  type TankPose,
+} from "./model.ts";
+import { box, dot, lines, OUTLINE, paint, shade, tint, type Ctx } from "./shapes.ts";
+import { paintBurns, Stand, type Layer, type Trace } from "./solid.ts";
+import { steel } from "./steel.ts";
 
-export interface TankPose {
-  dead?: boolean;
-  /** Muzzle flash with recoil. */
-  flash?: boolean;
-  look?: Look;
-  /** Distance driven, animates the tracks. */
-  tread?: number;
-}
+/** Marks of lost lives on the back of an animal. */
+const BURNS = [
+  [-9, 3.6, 3],
+  [-5, -5.6, 2.8],
+  [-12, -2.4, 2.4],
+  [-2, 6.2, 2.4],
+] as const;
 
-type Painter = (g: Ctx, color: string, pose: TankPose) => void;
-
-const TREAD_GAP = 4.6;
-
-type Point = readonly [x: number, y: number];
-const HULL: readonly Point[] = [
-  [-15, -10],
-  [9, -10],
-  [16, -5.5],
-  [16, 5.5],
-  [9, 10],
-  [-15, 10],
-];
-const TURRET: readonly Point[] = [
-  [-9, -5],
-  [-5.8, -8.3],
-  [3.4, -8.3],
-  [9.6, -3.7],
-  [9.6, 3.7],
-  [3.4, 8.3],
-  [-5.8, 8.3],
-  [-9, 5],
-];
-const TURRET_TOP = TURRET.map(([x, y]): Point => [x * 0.85, y * 0.85]);
-/** The sloping plate at the front, and the gilded edge of it. */
-const GLACIS: readonly Point[] = [
-  [9.4, -8.4],
-  [14.8, -4.9],
-  [14.8, 4.9],
-  [9.4, 8.4],
-];
-const NOSE: readonly Point[] = [
-  [12.6, -6.3],
-  [14.8, -4.9],
-  [14.8, 4.9],
-  [12.6, 6.3],
-];
-/** The lit side of the turret top. */
-const TURRET_LIGHT: readonly Point[] = [
-  [-12, -12],
-  [14, -12],
-  [14, -2.6],
-  [4, -5.3],
-  [-12, -5.3],
-];
-const HATCH_X = -1.6;
-
-function trace(g: Ctx, points: readonly Point[]): void {
-  g.beginPath();
-  for (const [x, y] of points) g.lineTo(x, y);
-  g.closePath();
-}
-
-function plate(g: Ctx, points: readonly Point[], fill: string, lineWidth = 0): void {
-  trace(g, points);
-  paint(g, fill, lineWidth);
-}
-
-const steel: Painter = (g, color, pose) => {
-  const recoil = pose.flash ? 3.5 : 0;
-  const offset = (pose.tread ?? 0) % TREAD_GAP;
-  const pattern = pose.look?.pattern ?? "plain";
-  const emblem = isEmblem(pattern);
-  const trim = trimFor(color);
-  const dark = shade(color, 0.72);
-  const light = tint(color, 0.38);
-  // The white rim that lifts the tank off the grass.
-  box(g, [-16.5, -15.5, 32, 31, 4], ART.white, 5.5, ART.white);
-  trace(g, HULL);
-  paint(g, ART.white, 5.5, ART.white);
-  box(g, [8 - recoil, -3.4, 18, 6.8, 2], ART.white, 5.5, ART.white);
-  box(g, [-18.6, -6.6, 5, 13.2, 2], ART.white, 5, ART.white);
-
-  // Exhausts and tracks.
-  for (const y of [-6.4, 2.6]) {
-    box(g, [-18.8, y, 6, 3.8, 1.4], ART.exhaust, 1.7);
-    lines(g, [[-17.2, y + 1.2, -17.2, y + 2.6]], OUTLINE, 1.3);
-  }
-  for (const y of [-15.5, 7.5]) {
-    box(g, [-16.5, y, 32, 8, 3.4], ART.tread, 2);
-    for (let x = -14.6 + offset; x < 14.4; x += TREAD_GAP)
-      lines(g, [[x, y + 1.8, x, y + 6.2]], ART.treadLine, 1.6);
-  }
-
-  // Hull.
-  plate(g, HULL, dark, 2);
-  box(g, [-13.8, -8.8, 22.4, 17.6, 0], color);
-  paintPattern(g, pattern, color, () => {
-    g.beginPath();
-    g.rect(-13.8, -8.8, 22.4, 17.6);
-  });
-  plate(g, GLACIS, light);
-  plate(g, NOSE, trim);
-  for (const y of [-12.8, 9.2]) {
-    box(g, [-13.4, y, 24.4, 3.6, 1.6], ART.armour, 1.6);
-    lines(g, [[-8.6, y + 1.4, 5.4, y + 1.4]], ART.white, 1.1);
-    for (const x of [-11.4, 8.8]) dot(g, x, y + 1.8, 0.8, OUTLINE);
-  }
-  for (const side of [-1, 1]) {
-    box(g, [-14.6, side * 6.9 - 1.4, 2.4, 2.8, 0.8], ART.tailLight, 1);
-    dot(g, 11.8, side * 5.7, 1.9, ART.headLight, 1.2);
-  }
-  box(g, [-11.6, -4.6, 4.6, 9.2, 1.2], ART.tread, 1.6);
-  for (const y of [-2.4, 0, 2.4]) lines(g, [[-10.6, y, -9, y]], ART.treadLine, 1);
-
-  // Gun.
-  box(g, [8 - recoil, -2.9, 14, 5.8, 1.2], color, 1.9);
-  lines(g, [[14 - recoil, -1, 18 - recoil, -1]], tint(color, 0.62), 1.5);
-  box(g, [9.6 - recoil, -3.7, 3.4, 7.4, 1.2], trim, 1.6);
-  box(g, [19.6 - recoil, -4.4, 6.2, 8.8, 2], ART.armour, 1.9);
-  lines(g, [[22.7 - recoil, -2.1, 22.7 - recoil, 2.1]], OUTLINE, 1.5);
-
-  // Turret.
-  plate(g, TURRET, dark, 2);
-  plate(g, TURRET_TOP, color);
-  g.save();
-  trace(g, TURRET_TOP);
-  g.clip();
-  plate(g, TURRET_LIGHT, light);
-  g.restore();
-  paintPattern(g, pattern, color, () => {
-    trace(g, TURRET_TOP);
-  });
-  for (const y of [-5.6, 5.6]) dot(g, -4.6, y, 0.75, shade(color, 0.5));
-  if (emblem) paintEmblem(g, pattern, trim, HATCH_X);
-  else if (!pose.dead) {
-    dot(g, HATCH_X, 0, 4.3, trim, 1.7);
-    dot(g, HATCH_X, 0, 2.7, tint(trim, 0.45));
-    lines(g, [[-2.8, -0.9, -1.9, -1.6]], ART.white, 1.1);
-  }
-  box(g, [4.7, -2.1, 2.4, 4.2, 0.9], OUTLINE);
-
-  if (pose.dead)
-    lines(
-      g,
-      [
-        [-6, -5, 4, 5],
-        [4, -5, -6, 5],
-      ],
-      OUTLINE,
-      2.8,
-    );
-};
-
-const CROWN: readonly Point[] = [
-  [3.8, -5],
-  [-3.4, -5.8],
-  [-0.4, -2.5],
-  [-4.6, 0],
-  [-0.4, 2.5],
-  [-3.4, 5.8],
-  [3.8, 5],
-];
-
-type Pattern = Look["pattern"];
-type Emblem = Extract<Pattern, "star" | "crown">;
-const isEmblem = (pattern: Pattern): pattern is Emblem => pattern === "star" || pattern === "crown";
-
-/** A star or a crown on the back of the tank, around `x`. */
-function paintEmblem(g: Ctx, pattern: Emblem, color: string, x: number): void {
-  if (pattern === "star") spikes(g, x, 0, 5, 6, 2.8, Math.PI / 2);
-  else
-    trace(
-      g,
-      CROWN.map(([dx, y]): Point => [x + dx, y]),
-    );
-  paint(g, color, 1.5);
-}
-
-/** Within `area` only, and nothing for emblems; thin enough to leave the colour of the tank in charge. */
-function paintPattern(
-  g: Ctx,
-  pattern: Pattern,
-  color: string,
-  area: () => void,
-  spots = SPOTS,
-): void {
-  if (pattern === "plain" || isEmblem(pattern)) return;
-  const ink = readableOn(color);
-  g.save();
-  area();
-  g.clip();
-  g.globalAlpha *= 0.65;
-  if (pattern === "stripes")
-    for (let x = -17; x < 12; x += 5.5) lines(g, [[x, 9, x + 6, -9]], ink, 2);
-  else if (pattern === "zigzag")
-    for (const x of [-10.5, -5, 4, 8.5])
-      lines(
-        g,
-        [
-          [x, -9, x - 2.5, -4.5],
-          [x - 2.5, -4.5, x, 0],
-          [x, 0, x - 2.5, 4.5],
-          [x - 2.5, 4.5, x, 9],
-        ],
-        ink,
-        1.7,
-      );
-  else for (const [x, y, r] of spots[pattern]) dot(g, x, y, r, ink);
-  g.restore();
-}
-
-const SPOTS: Record<"dots" | "camo", readonly (readonly [x: number, y: number, r: number])[]> = {
-  dots: [-1, 1].flatMap((side) => [
-    [-11.5, side * 6.6, 1.9] as const,
-    [-6.6, side * 2.6, 1.6] as const,
-    [-1.6, side * 6, 1.6] as const,
-    [3.3, side * 4.4, 1.7] as const,
-    [7, side * 7.4, 1.7] as const,
-  ]),
-  camo: [
-    [-11, -7, 3.4],
-    [-12, 6, 2.8],
-    [-7, 3, 2.4],
-    [-3, -6.2, 2.8],
-    [2, 6, 2.8],
-    [4.6, -4, 2.2],
-    [7.6, 7.6, 2.4],
-  ],
-};
-
-/* ---------- Animals ---------- */
-
-type Trace = () => void;
 /** Dots all over, as every animal hides another part of its back. */
 const ANIMAL_SPOTS: typeof SPOTS = {
   camo: SPOTS.camo,
@@ -245,6 +36,9 @@ const ANIMAL_SPOTS: typeof SPOTS = {
 };
 const SIDES = [-1, 1] as const;
 const RIM = 6.5;
+/** Heights above the ground: the tracks, and the guns from where to where. */
+const TRACK = 5;
+const GUN = [6, 9] as const;
 
 function oval(g: Ctx, x: number, y: number, rx: number, ry: number, rotation = 0): void {
   g.beginPath();
@@ -252,15 +46,28 @@ function oval(g: Ctx, x: number, y: number, rx: number, ry: number, rotation = 0
 }
 
 /** The white rim that lifts the animal off the grass, around every part of it. */
-function rim(g: Ctx, parts: readonly Trace[]): void {
-  for (const part of parts) {
-    part();
-    paint(g, ART.white, RIM, ART.white);
-  }
+function rim(g: Ctx, stand: Stand, parts: readonly Layer[]): void {
+  for (const [part, low, high] of parts)
+    for (const z of stand.solid ? [low, high] : [0])
+      stand.at(z, () => {
+        part();
+        paint(g, ART.white, RIM, ART.white);
+      });
 }
 
-/** Fill a shape, darker along its lower edge, with the pattern of the tank on it. */
-function body(g: Ctx, part: Trace, color: string, pattern: Pattern): void {
+/** A part of the animal, darker along its lower edge, with the pattern of the tank on it. */
+function body(g: Ctx, stand: Stand, layer: Layer, color: string, pattern: Pattern): void {
+  const [part, , high] = layer;
+  if (stand.solid) {
+    stand.sides(layer, color);
+    stand.top(layer, color);
+    stand.at(high, () => {
+      paintPattern(g, pattern, color, part, ANIMAL_SPOTS);
+      part();
+      paint(g, null, 1, tone(color, -0.5));
+    });
+    return;
+  }
   part();
   paint(g, shade(color, 0.78));
   g.save();
@@ -273,6 +80,21 @@ function body(g: Ctx, part: Trace, color: string, pattern: Pattern): void {
   paintPattern(g, pattern, color, part, ANIMAL_SPOTS);
   part();
   paint(g, null, 2);
+}
+
+/** A part in one plain colour, `side` where it is upright. */
+function piece(
+  g: Ctx,
+  stand: Stand,
+  layer: Layer,
+  [top, side]: readonly [string, string],
+  width: number,
+): void {
+  stand.sides(layer, side, width * 2);
+  stand.at(layer[2], () => {
+    layer[0]();
+    paint(g, top, stand.solid ? width * 0.7 : width);
+  });
 }
 
 function cross(g: Ctx, x: number, r: number, color: string): void {
@@ -290,39 +112,80 @@ function cross(g: Ctx, x: number, r: number, color: string): void {
 /** Two tracks, `x` to `x + w`, with their outer edges at `outer`. */
 function tracks(
   g: Ctx,
+  stand: Stand,
   [x, w, h, r, outer]: readonly [number, number, number, number, number],
   [fill, line]: readonly [string, string],
   driven: number,
 ): void {
+  // What is between them, in the dark.
+  if (stand.solid)
+    stand.at(TRACK - 1, () => {
+      box(g, [x + 1, 2 - outer, w - 2, 2 * outer - 4, 3], OUTLINE);
+    });
   for (const y of [-outer, outer - h]) {
-    box(g, [x, y, w, h, r], fill, 2);
-    g.save();
-    g.beginPath();
-    g.roundRect(x + 1, y + 1, w - 2, h - 2, r);
-    g.clip();
-    for (let i = x + (driven % TREAD_GAP); i < x + w; i += TREAD_GAP)
-      lines(g, [[i, y + 2, i, y + h - 2]], line, 1.7);
-    g.restore();
+    const belt = () => {
+      g.beginPath();
+      g.roundRect(x, y, w, h, r);
+    };
+    piece(g, stand, [belt, 0, TRACK], [fill, fill], 2);
+    stand.at(TRACK, () => {
+      g.save();
+      g.beginPath();
+      g.roundRect(x + 1, y + 1, w - 2, h - 2, r);
+      g.clip();
+      for (let i = x + (driven % TREAD_GAP); i < x + w; i += TREAD_GAP)
+        lines(g, [[i, y + 2, i, y + h - 2]], line, 1.7);
+      g.restore();
+    });
   }
 }
 
 /** A short round gun that starts at `x`. */
-function softGun(g: Ctx, x: number, length: number, color: string): void {
-  box(g, [x, -3, length, 6, 2.6], color, 1.9);
-  lines(g, [[x + 3, -1, x + length - 4, -1]], tint(color, 0.6), 1.4);
-  box(g, [x + length - 3, -4.2, 5.4, 8.4, 2.7], trimFor(color), 1.9);
+function softGun(g: Ctx, stand: Stand, x: number, length: number, color: string): void {
+  const barrel = () => {
+    g.beginPath();
+    g.roundRect(x, -3, length, 6, 2.6);
+  };
+  const muzzle = () => {
+    g.beginPath();
+    g.roundRect(x + length - 3, -4.2, 5.4, 8.4, 2.7);
+  };
+  const trim = trimFor(color);
+  piece(g, stand, [barrel, ...GUN], [color, color], 1.9);
+  stand.at(GUN[1], () => {
+    lines(g, [[x + 3, -1, x + length - 4, -1]], tint(color, 0.6), 1.4);
+  });
+  piece(g, stand, [muzzle, ...GUN], [trim, trim], 1.9);
 }
 
-const softGunRim = (g: Ctx, x: number) => () => {
-  g.beginPath();
-  g.roundRect(x, -4.2, 15.6, 8.4, 3);
-};
+const softGunRim = (g: Ctx, x: number): Layer => [
+  () => {
+    g.beginPath();
+    g.roundRect(x, -4.2, 15.6, 8.4, 3);
+  },
+  ...GUN,
+];
+
+/** Around the middle of the tank: first what is behind it, for the viewer, and then the rest. */
+function around(
+  stand: Stand,
+  parts: readonly (readonly [x: number, y: number, draw: () => void])[],
+  middle: () => void,
+): void {
+  for (const [x, y, draw] of parts) if (!stand.isNear(x, y)) draw();
+  middle();
+  for (const [x, y, draw] of parts) if (stand.isNear(x, y)) draw();
+}
+
+/** Where the side of a head begins: the back hides the lower part when the animal looks away. */
+const chin = (stand: Stand, low: number, back: number) => low + (back - low) * stand.away;
 
 const crab: Painter = (g, color, pose) => {
+  const stand = new Stand(g, pose.turn);
   const pattern = pose.look?.pattern ?? "plain";
-  const recoil = pose.flash ? 2.5 : 0;
+  const recoil = 2.5 * (pose.kick ?? 0);
   // The claws snap shut with every shot.
-  const gap = pose.flash ? 0.1 : 0.42;
+  const gap = pose.kick ? 0.1 : 0.42;
   const light = tint(color, 0.38);
   const trim = trimFor(color);
   const shell = () => {
@@ -334,46 +197,78 @@ const crab: Painter = (g, color, pose) => {
     g.bezierCurveTo(4, 13, 8.6, 9, 8.6, 0);
     g.closePath();
   };
-  rim(g, [
-    () => {
-      g.beginPath();
-      g.roundRect(-14, -15.4, 22, 30.8, 6);
-    },
-    softGunRim(g, 7 - recoil),
-    shell,
-    ...SIDES.map((side) => () => {
-      oval(g, 12.6, side * 10.6, 4.9, 4.9);
-    }),
-  ]);
-  tracks(g, [-14, 22, 7.6, 3.8, 15.2], [ART.belt, ART.beltLine], pose.tread ?? 0);
-  for (const side of SIDES) {
-    const y = side * 10.6;
-    lines(g, [[4, side * 9, 9.6, y]], OUTLINE, 5);
-    lines(g, [[4, side * 9, 9.6, y]], color, 1.8);
+  const claw = (side: number) => () => {
     g.beginPath();
-    g.arc(12.6, y, 4.9, gap, Math.PI * 2 - gap);
-    g.lineTo(12, y);
+    g.arc(12.6, side * 10.6, 4.9, gap, Math.PI * 2 - gap);
+    g.lineTo(12, side * 10.6);
     g.closePath();
-    paint(g, color, 2);
-    dot(g, 11.2, y - 1.9, 1, light);
-  }
-  softGun(g, 7 - recoil, 13, color);
-  body(g, shell, color, pattern);
-  g.beginPath();
-  g.ellipse(-2.6, 0, 8.6, 9.4, 0, 3.6, 4.35);
-  paint(g, null, 1.9, "rgba(255,255,255,.85)");
-  for (const side of SIDES) {
-    dot(g, 6.6, side * 4.4, 2.9, ART.white, 1.5);
-    dot(g, 7.4, side * 4.4, 1.3, OUTLINE);
-  }
-  if (pose.dead) cross(g, -3, 4.2, inkOn(color));
-  else if (isEmblem(pattern)) paintEmblem(g, pattern, trim, -3.6);
-  else {
-    dot(g, -3.4, 0, 3.4, trim, 1.6);
-    dot(g, -3.4, 0, 2.1, tint(trim, 0.45));
-    for (const side of SIDES) dot(g, -8.6, side * 4.4, 1.2, light);
-  }
+  };
+  rim(g, stand, [
+    [
+      () => {
+        g.beginPath();
+        g.roundRect(-14, -15.4, 22, 30.8, 6);
+      },
+      ...([0, TRACK] as const),
+    ],
+    softGunRim(g, 7 - recoil),
+    [shell, 3, 11],
+    ...SIDES.map((side): Layer => [
+      () => {
+        oval(g, 12.6, side * 10.6, 4.9, 4.9);
+      },
+      ...([5, 8] as const),
+    ]),
+  ]);
+  tracks(g, stand, [-14, 22, 7.6, 3.8, 15.2], [ART.belt, ART.beltLine], pose.tread ?? 0);
+  const arm = (side: number) => () => {
+    const y = side * 10.6;
+    stand.at(6, () => {
+      lines(g, [[4, side * 9, 9.6, y]], OUTLINE, 5);
+      lines(g, [[4, side * 9, 9.6, y]], color, 1.8);
+    });
+    piece(g, stand, [claw(side), 5, 8], [color, color], 2);
+    stand.at(8, () => {
+      dot(g, 11.2, y - 1.9, 1, light);
+    });
+  };
+  around(
+    stand,
+    [
+      [12, -10, arm(-1)],
+      [12, 10, arm(1)],
+      [
+        ...([12, 0] as const),
+        () => {
+          softGun(g, stand, 7 - recoil, 13, color);
+        },
+      ],
+    ],
+    () => {
+      body(g, stand, [shell, 3, 11], color, pattern);
+    },
+  );
+  stand.at(11, () => {
+    g.beginPath();
+    g.ellipse(-2.6, 0, 8.6, 9.4, 0, 3.6, 4.35);
+    paint(g, null, 1.9, "rgba(255,255,255,.85)");
+    for (const side of SIDES) {
+      dot(g, 6.6, side * 4.4, 2.9, ART.white, 1.5);
+      dot(g, 7.4, side * 4.4, 1.3, OUTLINE);
+    }
+    if (pose.dead) cross(g, -3, 4.2, inkOn(color));
+    else if (isEmblem(pattern)) paintEmblem(g, pattern, trim, -3.6);
+    else {
+      dot(g, -3.4, 0, 3.4, trim, 1.6);
+      dot(g, -3.4, 0, 2.1, tint(trim, 0.45));
+      for (const side of SIDES) dot(g, -8.6, side * 4.4, 1.2, light);
+    }
+    paintBurns(g, BURNS.slice(0, hurtOf(pose)));
+  });
 };
+
+/** Marks to show; none on a flat picture. */
+const hurtOf = ({ turn, hurt = 0 }: TankPose) => (turn === undefined ? 0 : hurt * 2);
 
 /** Outline colour, or a light one where that would drown. */
 const inkOn = (color: string): string =>
@@ -381,8 +276,9 @@ const inkOn = (color: string): string =>
 const INK_MIN_DISTANCE = 80;
 
 const cat: Painter = (g, color, pose) => {
+  const stand = new Stand(g, pose.turn);
   const pattern = pose.look?.pattern ?? "plain";
-  const recoil = pose.flash ? 2.5 : 0;
+  const recoil = 2.5 * (pose.kick ?? 0);
   const driven = pose.tread ?? 0;
   const wag = Math.sin(driven * 0.2) * 2.4;
   const step = Math.sin(driven * 0.25) * 1.4;
@@ -417,24 +313,54 @@ const cat: Painter = (g, color, pose) => {
     paint(g, null, width, color);
   };
 
-  tail(ART.white, 10.8);
-  rim(g, [softGunRim(g, 8 - recoil), back, head, ...paws, ear(-1, 0), ear(1, 0)]);
-  tail(OUTLINE, 6.4);
-  tail(color, 3);
-  dot(g, -16.4, wag - 8.6, 1.6, ART.white);
-  for (const paw of paws) {
-    paw();
-    paint(g, ART.white, 2);
-  }
-  softGun(g, 9 - recoil, 11, color);
-  body(g, back, color, pattern);
-  for (const side of SIDES) {
-    ear(side, 0)();
-    paint(g, color, 2);
-    ear(side, 2.3)();
-    paint(g, ART.blush);
-  }
-  body(g, head, color, pattern);
+  const headLow = chin(stand, 3, 9);
+  stand.at(5, () => {
+    tail(ART.white, 10.8);
+  });
+  rim(g, stand, [
+    softGunRim(g, 8 - recoil),
+    [back, 2, 9],
+    [head, 3, 12],
+    ...paws.map((paw): Layer => [paw, 0, 4]),
+    ...SIDES.map((side): Layer => [ear(side, 0), 9, 13]),
+  ]);
+  stand.at(5, () => {
+    tail(OUTLINE, 6.4);
+    tail(color, 3);
+    dot(g, -16.4, wag - 8.6, 1.6, ART.white);
+  });
+  for (const paw of paws) piece(g, stand, [paw, 0, 4], [ART.white, ART.trimAlt], 2);
+  const gun = () => {
+    softGun(g, stand, 9 - recoil, 11, color);
+  };
+  const earOf = (side: number) => () => {
+    piece(g, stand, [ear(side, 0), 9, 13], [color, color], 2);
+    stand.at(13, () => {
+      ear(side, 2.3)();
+      paint(g, ART.blush);
+    });
+  };
+  if (!stand.isNear(1, 0)) gun();
+  body(g, stand, [back, 2, 9], color, pattern);
+  around(
+    stand,
+    [
+      [0, -12, earOf(-1)],
+      [0, 12, earOf(1)],
+    ],
+    () => {
+      body(g, stand, [head, headLow, 12], color, pattern);
+    },
+  );
+  if (stand.isNear(1, 0)) gun();
+  stand.at(12, () => {
+    catFace(g, color, pose, head);
+  });
+};
+
+/** On top of its head, which `head` traces. */
+function catFace(g: Ctx, color: string, pose: TankPose, head: Trace): void {
+  const pattern = pose.look?.pattern ?? "plain";
   // Muzzle.
   g.save();
   head();
@@ -443,7 +369,7 @@ const cat: Painter = (g, color, pose) => {
   paint(g, ART.white);
   g.restore();
   head();
-  paint(g, null, 2);
+  paint(g, null, pose.turn === undefined ? 2 : 1);
   if (pose.dead) cross(g, -3.8, 3.4, inkOn(color));
   else if (isEmblem(pattern)) paintEmblem(g, pattern, trimFor(color), -4.4);
   else
@@ -457,6 +383,7 @@ const cat: Painter = (g, color, pose) => {
       inkOn(color),
       2,
     );
+  paintBurns(g, BURNS.slice(1, 1 + hurtOf(pose) / 2));
   for (const side of SIDES) {
     const y = side * 5.7;
     dot(g, 3.6, y, 3.9, OUTLINE);
@@ -475,7 +402,7 @@ const cat: Painter = (g, color, pose) => {
     ART.nose,
     1,
   );
-};
+}
 
 /** Trace a round eye with a piece cut off at angle `cut`, which is what makes it angry. */
 function slantedEye(g: Ctx, x: number, y: number, r: number, cut: number, half: number): void {
@@ -485,8 +412,9 @@ function slantedEye(g: Ctx, x: number, y: number, r: number, cut: number, half: 
 }
 
 const dino: Painter = (g, color, pose) => {
+  const stand = new Stand(g, pose.turn);
   const pattern = pose.look?.pattern ?? "plain";
-  const recoil = pose.flash ? 3.5 : 0;
+  const recoil = 3.5 * (pose.kick ?? 0);
   const driven = pose.tread ?? 0;
   const wag = Math.sin(driven * 0.2) * 2.4;
   const trim = trimFor(color);
@@ -509,83 +437,118 @@ const dino: Painter = (g, color, pose) => {
     g.quadraticCurveTo(0, 11, -2, 7);
     g.closePath();
   };
-  rim(g, [
-    () => {
-      g.beginPath();
-      g.roundRect(-14, -15.2, 27, 30.4, 5);
-    },
-    () => {
-      g.beginPath();
-      g.roundRect(8 - recoil, -4.4, 17, 8.8, 3);
-    },
-    back,
-    head,
-  ]);
-  tracks(g, [-14, 27, 7.4, 3.6, 15.2], [ART.tread, ART.treadLine], driven);
-  body(g, back, color, pattern);
-  // Fangs, then the gun between them.
-  for (const side of SIDES)
-    plate(
-      g,
-      [
-        [13, side * 3.4],
-        [18.4, side * 5],
-        [13, side * 6.6],
-      ],
-      ART.white,
-      1.5,
-    );
-  box(g, [8 - recoil, -2.8, 13, 5.6, 1.4], color, 1.9);
-  box(g, [19 - recoil, -4.4, 5.4, 8.8, 1.6], ART.armour, 1.9);
-  lines(g, [[21.8 - recoil, -2, 21.8 - recoil, 2]], OUTLINE, 1.4);
-  for (const side of SIDES) {
-    // Horns.
+  const barrel = () => {
+    g.beginPath();
+    g.roundRect(8 - recoil, -2.8, 13, 5.6, 1.4);
+  };
+  const muzzle = () => {
+    g.beginPath();
+    g.roundRect(19 - recoil, -4.4, 5.4, 8.8, 1.6);
+  };
+  const horn = (side: number) => () => {
     g.beginPath();
     g.moveTo(3.4, side * 9);
     g.quadraticCurveTo(-1, side * 15.6, -9, side * 15);
     g.quadraticCurveTo(-4, side * 12.4, -2.6, side * 7);
     g.closePath();
-    paint(g, ART.white, 1.8);
-  }
-  body(g, head, color, pattern);
-  for (const side of SIDES) {
-    dot(g, 12, side * 2, 0.9, OUTLINE);
-    slantedEye(g, 5.4, side * 5.4, 4.2, Math.atan2(-side * 0.85, -1), 1.15);
-    paint(g, pose.dead ? ART.white : ART.flash, 1.8);
-    if (pose.dead) continue;
-    oval(g, 7.2, side * 5.5, 1.9, 1.05);
-    paint(g, OUTLINE);
-  }
+  };
+  rim(g, stand, [
+    [
+      () => {
+        g.beginPath();
+        g.roundRect(-14, -15.2, 27, 30.4, 5);
+      },
+      ...([0, TRACK] as const),
+    ],
+    [
+      () => {
+        g.beginPath();
+        g.roundRect(8 - recoil, -4.4, 17, 8.8, 3);
+      },
+      ...([6, 10] as const),
+    ],
+    [back, 3, 9],
+    [head, 4, 12],
+  ]);
+  tracks(g, stand, [-14, 27, 7.4, 3.6, 15.2], [ART.tread, ART.treadLine], driven);
+  body(g, stand, [back, 3, 9], color, pattern);
+  // Fangs, then the gun between them.
+  const mouth = () => {
+    for (const side of SIDES) {
+      const fang = () => {
+        trace(g, [
+          [13, side * 3.4],
+          [18.4, side * 5],
+          [13, side * 6.6],
+        ]);
+      };
+      piece(g, stand, [fang, 6, 8], [ART.white, ART.trimAlt], 1.5);
+    }
+    piece(g, stand, [barrel, 6, 10], [color, color], 1.9);
+    piece(g, stand, [muzzle, 6, 10], [ART.armour, ART.armour], 1.9);
+    stand.at(10, () => {
+      lines(g, [[21.8 - recoil, -2, 21.8 - recoil, 2]], OUTLINE, 1.4);
+    });
+  };
+  const hornOf = (side: number) => () => {
+    piece(g, stand, [horn(side), 9, 12], [ART.white, ART.trimAlt], 1.8);
+  };
+  around(
+    stand,
+    [
+      [1, 0, mouth],
+      [0, -12, hornOf(-1)],
+      [0, 12, hornOf(1)],
+    ],
+    () => {
+      body(g, stand, [head, chin(stand, 4, 9), 12], color, pattern);
+    },
+  );
+  stand.at(12, () => {
+    for (const side of SIDES) {
+      dot(g, 12, side * 2, 0.9, OUTLINE);
+      slantedEye(g, 5.4, side * 5.4, 4.2, Math.atan2(-side * 0.85, -1), 1.15);
+      paint(g, pose.dead ? ART.white : ART.flash, 1.8);
+      if (pose.dead) continue;
+      oval(g, 7.2, side * 5.5, 1.9, 1.05);
+      paint(g, OUTLINE);
+    }
+  });
   if (pose.dead) {
     cross(g, -5.6, 3.8, inkOn(color));
     return;
   }
+  stand.at(9, () => {
+    paintBurns(g, BURNS.slice(0, hurtOf(pose)));
+  });
   const emblem = isEmblem(pattern);
-  for (const [x, r] of [
-    [-14.2, 2.6],
-    [-9, 3.8],
-    [-2.6, 4.6],
+  for (const [x, r, high] of [
+    [-14.2, 2.6, 11],
+    [-9, 3.8, 12],
+    [-2.6, 4.6, 14],
   ] as const) {
     if (emblem && x > -14) continue; // it needs the room
-    plate(
-      g,
-      [
+    const spike = () => {
+      trace(g, [
         [x + r * 0.8, -r * 0.9],
         [x + r * 0.25, 0],
         [x + r * 0.8, r * 0.9],
         [x - r * 1.15, 0],
-      ],
-      trim,
-      1.6,
-    );
+      ]);
+    };
+    piece(g, stand, [spike, high - 2, high], [trim, trim], stand.solid ? 1.2 : 1.6);
   }
-  if (emblem) paintEmblem(g, pattern, trim, -4.6);
+  if (emblem)
+    stand.at(10, () => {
+      paintEmblem(g, pattern, trim, -4.6);
+    });
 };
 
 /** A war elephant: its trunk is the gun. */
 const elephant: Painter = (g, color, pose) => {
+  const stand = new Stand(g, pose.turn);
   const pattern = pose.look?.pattern ?? "plain";
-  const k = pose.flash ? 3 : 0;
+  const k = 3 * (pose.kick ?? 0);
   const driven = pose.tread ?? 0;
   const wag = Math.sin(driven * 0.2) * 2.2;
   const flap = Math.sin(driven * 0.16) * 1.3;
@@ -631,51 +594,86 @@ const elephant: Painter = (g, color, pose) => {
     g.closePath();
   };
 
-  lines(g, [[-15.6, 0, -20.4, wag]], ART.white, 7);
-  rim(g, [
-    () => {
-      g.beginPath();
-      g.roundRect(-15, -14.6, 27, 29.2, 6);
-    },
-    ...[back, head, trunk],
-    ...SIDES.flatMap((side) => [ear(side, 0), tusk(side)]),
+  stand.at(5, () => {
+    lines(g, [[-15.6, 0, -20.4, wag]], ART.white, 7);
+  });
+  rim(g, stand, [
+    [
+      () => {
+        g.beginPath();
+        g.roundRect(-15, -14.6, 27, 29.2, 6);
+      },
+      ...([0, TRACK] as const),
+    ],
+    [back, 3, 11],
+    [head, 4, 13],
+    [trunk, 6, 9],
+    ...SIDES.flatMap((side): Layer[] => [
+      [ear(side, 0), 8, 11],
+      [tusk(side), 5, 7],
+    ]),
   ]);
-  lines(g, [[-15.6, 0, -20.4, wag]], OUTLINE, 2.4);
-  dot(g, -20.4, wag, 1.7, OUTLINE);
-  tracks(g, [-15, 27, 7.4, 3.6, 14.6], [ART.tread, ART.treadLine], driven);
-  body(g, back, color, pattern);
+  stand.at(5, () => {
+    lines(g, [[-15.6, 0, -20.4, wag]], OUTLINE, 2.4);
+    dot(g, -20.4, wag, 1.7, OUTLINE);
+  });
+  tracks(g, stand, [-15, 27, 7.4, 3.6, 14.6], [ART.tread, ART.treadLine], driven);
+  body(g, stand, [back, 3, 11], color, pattern);
   // The armour on the back makes room for whatever else is worn there.
   if (!pose.dead && pattern === "plain")
-    for (const x of [-14, -9.6])
-      for (const side of SIDES) {
-        box(g, [x, side * 3.5 - 2.9, 3.8, 5.8, 1], ART.armour, 1.5);
-        dot(g, x + 1.9, side * 3.5, 0.8, trim);
+    stand.at(11, () => {
+      for (const x of [-14, -9.6])
+        for (const side of SIDES) {
+          box(g, [x, side * 3.5 - 2.9, 3.8, 5.8, 1], ART.armour, 1.5);
+          dot(g, x + 1.9, side * 3.5, 0.8, trim);
+        }
+    });
+  stand.at(11, () => {
+    paintBurns(g, BURNS.slice(0, hurtOf(pose)));
+  });
+  const earOf = (side: number) => () => {
+    body(g, stand, [ear(side, 0), 8, 11], color, "plain");
+    stand.at(11, () => {
+      ear(side, 2.6)();
+      paint(g, tint(color, 0.45));
+    });
+  };
+  const nose = () => {
+    for (const side of SIDES) piece(g, stand, [tusk(side), 5, 7], [ART.white, ART.trimAlt], 1.6);
+    body(g, stand, [trunk, 6, 9], color, "plain");
+    stand.at(9, () => {
+      for (const x of [11.6, 14.6, 17.4]) {
+        const half = 1.9 - (x - 11) * 0.06;
+        lines(g, [[x - k, -half, x - k, half]], shade(color, 0.6), 1.3);
       }
-  for (const side of SIDES) {
-    body(g, ear(side, 0), color, "plain");
-    ear(side, 2.6)();
-    paint(g, tint(color, 0.45));
-  }
-  for (const side of SIDES) {
-    tusk(side)();
-    paint(g, ART.white, 1.6);
-  }
-  body(g, trunk, color, "plain");
-  for (const x of [11.6, 14.6, 17.4]) {
-    const half = 1.9 - (x - 11) * 0.06;
-    lines(g, [[x - k, -half, x - k, half]], shade(color, 0.6), 1.3);
-  }
-  for (const side of SIDES) dot(g, 22.4 - k, side * 1.5, 0.85, OUTLINE);
-  body(g, head, color, pattern);
-  plate(g, BROW, ART.armour, 1.7);
-  dot(g, 1.2, 0, 2, trim, 1.3);
-  for (const side of SIDES) {
-    slantedEye(g, 6.2, side * 5, 2.9, Math.atan2(-side * 0.8, -1), 1.1);
-    paint(g, ART.white, 1.5);
-    if (!pose.dead) dot(g, 7.2, side * 4.9, 1.25, OUTLINE);
-  }
+      for (const side of SIDES) dot(g, 22.4 - k, side * 1.5, 0.85, OUTLINE);
+    });
+  };
+  around(
+    stand,
+    [
+      [0, -12, earOf(-1)],
+      [0, 12, earOf(1)],
+      [1, 0, nose],
+    ],
+    () => {
+      body(g, stand, [head, chin(stand, 4, 11), 13], color, pattern);
+    },
+  );
+  stand.at(13, () => {
+    plate(g, BROW, ART.armour, 1.7);
+    dot(g, 1.2, 0, 2, trim, 1.3);
+    for (const side of SIDES) {
+      slantedEye(g, 6.2, side * 5, 2.9, Math.atan2(-side * 0.8, -1), 1.1);
+      paint(g, ART.white, 1.5);
+      if (!pose.dead) dot(g, 7.2, side * 4.9, 1.25, OUTLINE);
+    }
+  });
   if (pose.dead) cross(g, -9.6, 4, inkOn(color));
-  else if (isEmblem(pattern)) paintEmblem(g, pattern, trim, -9.6);
+  else if (isEmblem(pattern))
+    stand.at(11, () => {
+      paintEmblem(g, pattern, trim, -9.6);
+    });
 };
 /** The plate on the forehead of the elephant. */
 const BROW: readonly Point[] = [
@@ -687,23 +685,9 @@ const BROW: readonly Point[] = [
 ];
 
 const MODELS: Record<Look["model"], Painter> = { plain: steel, crab, cat, dino, elephant };
-/** Where the muzzle flash of each model sits. */
-const FLASH_X: Record<Look["model"], number> = {
-  plain: 33,
-  crab: 30,
-  cat: 30,
-  dino: 32,
-  elephant: 31,
-};
 
 /** Draw a tank at the origin, facing +x. */
 export function paintTank(g: Ctx, color: string, pose: TankPose = {}): void {
-  const model = pose.look?.model ?? "plain";
   g.lineJoin = g.lineCap = "round";
-  MODELS[model](g, color, pose);
-  if (!pose.flash) return;
-  const x = FLASH_X[model];
-  spikes(g, x, 0, 5, 8.5, 4, Math.PI / 2);
-  paint(g, ART.flash, 1.7);
-  dot(g, x - 1, 0, 2.6, ART.flame);
+  MODELS[pose.look?.model ?? "plain"](g, color, pose);
 }

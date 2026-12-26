@@ -3,7 +3,7 @@ import { setUpDialog } from "./dialog.ts";
 import { byId } from "./dom.ts";
 import { OptionGroups } from "./options.ts";
 
-/** Sound, motion and touch buttons: what belongs to the device and can change during a match. */
+/** Sound, motion, graphics and touch buttons: what belongs to the device and can change during a match. */
 export class SettingsDialog {
   private readonly dialog = setUpDialog("settings");
   private readonly groups;

@@ -1,8 +1,9 @@
 import type { Look } from "@tank/protocol";
 import { paintTrack } from "./art.ts";
-import { SCENERY } from "../theme.ts";
+import { BLAST, SCENERY } from "../theme.ts";
 import { LYING, type Facing } from "./facing.ts";
-import { ellipse, spikes, type Ctx } from "./shapes.ts";
+import { paintChunk, type Chunk } from "./particles.ts";
+import type { Ctx } from "./shapes.ts";
 
 /** Decal resolution: independent of the screen so that a resize keeps the marks. */
 const DECAL_SCALE = 2;
@@ -60,11 +61,28 @@ export class Decals {
 
   scorch(x: number, y: number, r: number): void {
     const { g } = this;
-    spikes(g, x, y, 9, r, r * 0.7, x % 1);
-    g.fillStyle = g.strokeStyle = SCENERY.scorch;
-    g.lineWidth = 5;
-    g.fill();
-    g.stroke();
-    ellipse(g, x, y, r * 0.48, r * 0.36, SCENERY.scorchCore);
+    const fade = g.createRadialGradient(x, y, 0, x, y, r);
+    BLAST.burnt.forEach((color, i) => {
+      fade.addColorStop(i / 2, color);
+    });
+    g.fillStyle = fade;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    g.strokeStyle = BLAST.streak;
+    for (let i = 0; i < 13; i++) {
+      const a = ((i + Math.random() * 0.6) / 13) * Math.PI * 2;
+      const [from, to] = [r * (0.3 + Math.random() * 0.2), r * (0.75 + Math.random() * 0.5)];
+      g.lineWidth = 1.5 + Math.random() * 3;
+      g.beginPath();
+      g.moveTo(x + Math.cos(a) * from, y + Math.sin(a) * from);
+      g.lineTo(x + Math.cos(a) * to, y + Math.sin(a) * to);
+      g.stroke();
+    }
+  }
+
+  /** A piece of wreckage that has come to rest. */
+  litter(chunk: Chunk): void {
+    this.g.globalAlpha = 0.55;
+    paintChunk(this.g, chunk, chunk);
+    this.g.globalAlpha = 1;
   }
 }

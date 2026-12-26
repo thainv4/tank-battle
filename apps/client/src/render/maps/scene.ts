@@ -35,7 +35,8 @@ export class Scene {
   private view: View | null = null;
   /** Whether anything but a hit on a brick may have changed. */
   private stale = true;
-  private walls: readonly Segment[] = [];
+  /** As they are seen, see facing.ts. */
+  walls: readonly Segment[] = [];
   /** What the ground was painted with. */
   private seed = NaN;
   /** Hits left of all bricks when the walls were painted; every shot at one lowers it. */
@@ -120,13 +121,24 @@ export class Scene {
     this.show(g, this.solids.canvas);
   }
 
+  /** All walls, on a canvas as large as that of the game. */
+  get wallPicture(): HTMLCanvasElement {
+    return this.solids.canvas;
+  }
+
   private show(g: Ctx, picture: HTMLCanvasElement): void {
     const { view } = this;
     if (view) g.drawImage(picture, view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
   }
 
-  /** Walls in front of a tank show again on top of it, half transparent. */
-  drawCover(g: Ctx, { x, y }: { x: number; y: number }): void {
+  /** Walls in front of a tank show again on top of it, half transparent, as `draw` paints them. */
+  drawCover(
+    g: Ctx,
+    { x, y }: { x: number; y: number },
+    draw = () => {
+      this.drawWalls(g);
+    },
+  ): void {
     const parts: [x: number, y: number, w: number, h: number][] = [];
     for (const wall of this.walls) {
       // The tank is in front of this one.
@@ -143,7 +155,7 @@ export class Scene {
     for (const part of parts) g.rect(...part);
     g.clip();
     g.globalAlpha = 0.5;
-    this.drawWalls(g);
+    draw();
     g.restore();
   }
 

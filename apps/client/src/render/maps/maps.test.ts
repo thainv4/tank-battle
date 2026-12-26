@@ -1,43 +1,11 @@
 import { ARENA, BRICK_HITS, createMatch, STEEL, type GameConfig, type Maze } from "@tank/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Ctx } from "../shapes.ts";
+import { recorder } from "../test-canvas.ts";
 import { changedRegion, segmentsOf } from "./bake.ts";
 import { MAPS } from "./index.ts";
 import { createNoise } from "./noise.ts";
 import { Scene } from "./scene.ts";
 import type { MapArt, Segment, View } from "./types.ts";
-
-/** A context that writes down what it is told to draw. */
-function recorder(): { g: Ctx; calls: string[] } {
-  const calls: string[] = [];
-  const note = (name: string, args: unknown[]) => {
-    calls.push(`${name}(${args.map((a) => JSON.stringify(a)).join()})`);
-  };
-  const gradient = {
-    addColorStop: (...args: unknown[]) => {
-      note("stop", args);
-    },
-  };
-  const g = new Proxy<Record<string, unknown>>(
-    {
-      createLinearGradient: () => gradient,
-      createRadialGradient: () => gradient,
-      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    },
-    {
-      get: (own, name: string) =>
-        own[name] ??
-        ((...args: unknown[]) => {
-          note(name, args);
-        }),
-      set: (_, name: string, value) => {
-        note(name, [value]);
-        return true;
-      },
-    },
-  );
-  return { g: g as unknown as Ctx, calls };
-}
 
 const wall = (left: number): Segment => ({
   ...{ col: 3, row: 2, flat: true, x: 3 * ARENA.cell, y: 2 * ARENA.cell },
@@ -79,6 +47,19 @@ describe.each(Object.entries<MapArt>(MAPS))("map %s", (_, art) => {
     };
     expect(props().length).toBeGreaterThan(0);
     expect(props()).toEqual(props());
+  });
+
+  it("has weather that depends on the time alone", () => {
+    const { weather } = art;
+    const shown = (time: number) => {
+      const { g, calls } = recorder();
+      weather.ground?.(g, view, time);
+      weather.sky(g, view, time);
+      return [...calls, JSON.stringify(weather.lights?.(view, time))];
+    };
+    expect(shown(3).length).toBeGreaterThan(20);
+    expect(shown(3)).toEqual(shown(3));
+    expect(shown(3)).not.toEqual(shown(3.5));
   });
 
   it("keeps its colours within what a screen can show", () => {

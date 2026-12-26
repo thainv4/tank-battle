@@ -1,22 +1,25 @@
 import type { Look } from "@tank/protocol";
-import { areFoes, clamp, otherTeam, powerup, type GameState } from "@tank/core";
+import { areFoes, clamp, maxLives, otherTeam, powerup, type GameState } from "@tank/core";
 import type { Highlight } from "../game/highlights.ts";
 import type { SessionEvent } from "../game/session.ts";
 import type { GameView } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
-import { ART, CONFETTI, TEAM_COLORS } from "../theme.ts";
+import { ART, BLAST, CONFETTI, TEAM_COLORS } from "../theme.ts";
 import { traceHeart } from "./art.ts";
 import { LYING } from "./facing.ts";
 import type { Decals } from "./layers.ts";
+import { tone } from "./maps/tones.ts";
 import type { MapColors } from "./maps/types.ts";
-import { dot, OUTLINE, paint, spikes, type Ctx } from "./shapes.ts";
+import { Particles, type Flash } from "./particles.ts";
+import { dot, paint, spikes, type Ctx } from "./shapes.ts";
 import { drawText } from "./text.ts";
 
 type Effect = { x: number; y: number; life: number; max: number } & (
   | { kind: "spark"; vx: number; vy: number; color: string }
   | { kind: "shape"; vx: number; vy: number; shape: "hearts" | "stars" }
   | { kind: "ring"; r: number; color: string }
-  | { kind: "boom"; r: number }
+  /** The word over an explosion. */
+  | { kind: "boom" }
   /** `up`: how far above the point it is seen. */
   | { kind: "banner"; text: string; color: string; size: number }
   | { kind: "text"; text: string; color: string; size: number; up: number }
@@ -26,6 +29,10 @@ const MAX_SHAKE = 10;
 const SHAKE_DECAY = 20;
 /** Sparks lose this share of their speed per 1/60 s. */
 const SPARK_DRAG = 0.94;
+/** How often, per second, a tank that drives raises dust, and one on its last life smokes. */
+const RATE = { dust: 16, smoke: 9 };
+/** The word over an explosion: how far above it, how far it rises, its size. */
+const WORD = { up: 40, rise: 20, size: 25 };
 
 /** Short-lived visuals. Reacts to events only; never touches the game state. */
 export class Effects {
@@ -34,6 +41,7 @@ export class Effects {
   /** Enlarges the labels on small screens. */
   labelScale = 1;
   private list: Effect[] = [];
+  private readonly particles = new Particles();
   private readonly decals: Decals;
   /** Colours of what flies off a brick wall. */
   private readonly debris: Pick<MapColors, "chip" | "dust">;
@@ -46,51 +54,71 @@ export class Effects {
   clear(): void {
     this.list = [];
     this.shake = 0;
+    this.particles.clear();
+  }
+
+  /** What flashes right now, in the coordinates of the game. */
+  get flashes(): readonly Flash[] {
+    return this.particles.flashes;
   }
 
   handle(
     e: SessionEvent,
     { state, looks, localIds }: Pick<GameView, "state" | "looks" | "localIds">,
   ): void {
+    const { particles } = this;
+    const colorOf = (id: string) => state.tanks.find((t) => t.id === id)?.color ?? ART.flame;
     switch (e.type) {
-      case "bulletImpact":
-        this.spark(e.x, e.y, e.nx * 40, e.ny * 40, 0.2, ART.white);
-        break;
-      case "bulletClash":
-        this.ring(e.x, e.y, 12, 0.2, ART.steel);
-        break;
-      case "wallHit":
-        this.burst(e.x, e.y, this.debris.chip, e.left ? 5 : 14, e.left ? 70 : 120);
-        if (!e.left) this.burst(e.x, e.y, this.debris.dust, 6, 90);
-        break;
-      case "tankHit": {
-        const { color } = powerup("heart");
-        this.burst(e.x, e.y, color, 9, 120);
-        this.ring(e.x, e.y, 30, 0.35, color);
-        this.addShake(2.5);
+      case "shoot": {
+        const a = state.tanks.find((t) => t.id === e.tank)?.a ?? 0;
+        particles.muzzle(e.x, e.y, a);
         break;
       }
+      case "missileLaunched":
+        particles.cloud(e.x, e.y, 5, BLAST.smoke);
+        break;
+      case "bulletImpact":
+        particles.sparks(e.x, e.y, 7, 240, BLAST.spark, Math.atan2(e.ny, e.nx), 1.1);
+        particles.cloud(e.x, e.y, 1, BLAST.smoke);
+        particles.flash(e.x, e.y, 60, 0.12);
+        break;
+      case "bulletClash":
+        particles.sparks(e.x, e.y, 14, 280, BLAST.sparkHi);
+        particles.flash(e.x, e.y, 90, 0.16);
+        break;
+      case "wallHit": {
+        const { chip, dust } = this.debris;
+        const wood = [chip, tone(chip, -0.3), tone(chip, 0.3)];
+        particles.wreck(e.x, e.y, e.left ? 6 : 16, e.left ? 90 : 150, wood);
+        particles.cloud(e.x, e.y, e.left ? 3 : 9, [tone(dust, 0.35), dust], 20);
+        particles.sparks(e.x, e.y, 6, 200, BLAST.spark);
+        break;
+      }
+      case "tankHit":
+        particles.sparks(e.x, e.y, 14, 330, BLAST.spark);
+        particles.wreck(e.x, e.y, 4, 120, [colorOf(e.tank), BLAST.metal[0]]);
+        particles.cloud(e.x, e.y, 4, BLAST.fire);
+        particles.flash(e.x, e.y, 130, 0.25);
+        this.ring(e.x, e.y, 34, 0.35, powerup("heart").color);
+        this.addShake(3);
+        break;
       case "tankKilled": {
-        const color = state.tanks.find((t) => t.id === e.tank)?.color ?? ART.flame;
-        this.burst(e.x, e.y, color, 18, 170);
-        this.burst(e.x, e.y, ART.flame, 8, 120);
-        this.ring(e.x, e.y, 36, 0.5, color);
-        this.list.push({ kind: "boom", x: e.x, y: e.y, r: 40, life: 0.75, max: 0.75 });
+        const color = colorOf(e.tank);
+        particles.explode(e.x, e.y, 1, [color, color, ...BLAST.metal]);
+        this.list.push({ kind: "boom", x: e.x, y: e.y, life: 0.8, max: 0.8 });
         this.shower(e.x, e.y, looks[e.by]?.boom ?? "plain");
-        this.decals.scorch(e.x, e.y, 34);
+        this.decals.scorch(e.x, e.y, 40);
         this.addShake(6);
         break;
       }
       case "mineExploded":
-        this.ring(e.x, e.y, 56, 0.45, ART.flame);
-        this.burst(e.x, e.y, ART.flame, 16, 180);
-        this.decals.scorch(e.x, e.y, 40);
+        particles.explode(e.x, e.y, 1.15, BLAST.metal);
+        this.decals.scorch(e.x, e.y, 46);
         this.addShake(5);
         break;
       case "missileExploded":
-        this.ring(e.x, e.y, 22, 0.3, ART.flame);
-        this.burst(e.x, e.y, ART.flame, 8, 110);
-        this.decals.scorch(e.x, e.y, 14);
+        particles.explode(e.x, e.y, 0.5, BLAST.metal);
+        this.decals.scorch(e.x, e.y, 20);
         break;
       case "zoneWarning":
         this.banner(vi.zoneWarning, 30);
@@ -186,7 +214,16 @@ export class Effects {
       f.vy *= drag;
     }
     this.list = this.list.filter((f) => f.life > 0);
+    this.particles.update(dt, (chunk) => {
+      this.decals.litter(chunk);
+    });
     if (!simulating) return;
+    const last = maxLives(state.config) > 1 ? 1 : 0;
+    for (const t of state.tanks) {
+      if (!t.alive) continue;
+      if (t.moving && Math.random() < RATE.dust * dt) this.particles.dust(t, this.debris.dust);
+      if (t.lives === last && Math.random() < RATE.smoke * dt) this.particles.soot(t);
+    }
     for (const t of state.tanks)
       if (t.alive && t.buffs.speed > 0 && Math.random() < 24 * dt)
         this.spark(t.x - Math.cos(t.a) * 14, t.y - Math.sin(t.a) * 14, 0, 0, 0.3, ART.white);
@@ -195,7 +232,13 @@ export class Effects {
         this.spark(m.x - Math.cos(m.a) * 6, m.y - Math.sin(m.a) * 6, 0, 0, 0.25, ART.gold);
   }
 
+  /** What lies on the ground or slides over it, under the tanks. */
+  drawLow(g: Ctx): void {
+    this.particles.drawLow(g, this.facing);
+  }
+
   draw(g: Ctx): void {
+    this.particles.draw(g, this.facing);
     for (const f of this.list) {
       const k = f.life / f.max;
       const { x, y } = this.facing.at(f);
@@ -217,18 +260,14 @@ export class Effects {
         paint(g, f.shape === "hearts" ? ART.burst : ART.flash, 1.8);
         g.restore();
       } else if (f.kind === "boom") {
-        const s = (k > 0.75 ? (1 - k) * 4 : 1) * f.r;
+        const t = 1 - k;
+        const s = t < 0.18 ? 0.5 + t * 3.9 : Math.max(1, 1.2 - (t - 0.18) * 1.4);
         g.globalAlpha = Math.min(1, k * 3);
         g.save();
-        g.translate(x, y);
+        g.translate(x, Math.max(WORD.size, y - WORD.up - t * WORD.rise));
+        g.rotate(-0.1);
         g.scale(s, s);
-        g.lineJoin = "round";
-        spikes(g, 0, 0, 9, 1.05, 0.66, 0.2);
-        paint(g, ART.flame, 0.08);
-        spikes(g, 0, 0, 9, 0.78, 0.5, 0.35);
-        paint(g, ART.flash);
-        g.rotate(-0.12);
-        drawText(g, vi.boom, 0, 0.04, 0.44, ART.white, 0.15, OUTLINE);
+        drawText(g, vi.boom, 0, 0, WORD.size, ART.flash, 7);
         g.restore();
       }
     }

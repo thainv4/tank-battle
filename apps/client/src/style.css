@@ -629,6 +629,19 @@ body {
   font-weight: 700;
   line-height: 1.3;
 }
+.policy {
+  display: block;
+  padding: 6px 0;
+  white-space: nowrap;
+  color: inherit;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.place :is(.version, .policy) {
+  text-align: start;
+}
 /* ---------- Online, phòng chờ, xếp hạng và hồ sơ ---------- */
 /* These may be long, so the map stays where it is while they scroll. */
 html:not([data-screen="menu"], [data-screen="game"]) #cv {

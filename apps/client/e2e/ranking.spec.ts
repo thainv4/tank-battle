@@ -28,6 +28,17 @@ async function report(request: APIRequestContext, winner: SignedIn, loser: Signe
   expect((await request.post(`${API}/internal/matches`, { data, headers })).status()).toBe(204);
 }
 
+test("the menu and the profile lead to the privacy policy", async ({ page }, info) => {
+  await page.goto("/");
+  await page.locator("#menu .policy").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chính sách quyền riêng tư");
+  await noSidewaysScroll(page);
+  await info.attach("privacy", { body: await page.screenshot(), contentType: "image/png" });
+  await page.getByRole("link", { name: "Về game" }).click();
+  await page.getByRole("button", { name: "Hồ sơ" }).click();
+  await expect(page.locator("#accountCard .policy")).toBeVisible();
+});
+
 test("a guest's profile fills with matches and leads to the leaderboard", async ({
   page,
   request,

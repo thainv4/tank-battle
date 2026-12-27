@@ -16,6 +16,9 @@ const noSidewaysScroll = async (page: Page) => {
 test("two friends meet by room code, play, and survive a reload", async ({ page, browser }) => {
   await openOnline(page, "Thái");
   await noSidewaysScroll(page);
+  // A bot could destroy the friend's tank before they leave, and then there is nothing to announce.
+  const fill = page.locator("#roomOpts").getByRole("group", { name: "Máy lấp chỗ trống" });
+  await fill.getByRole("button", { name: "Tắt" }).click();
   await page.getByRole("button", { name: "Tạo phòng" }).click();
   await expect(page.locator("#roomCode")).toHaveText(/^[A-Z]{4}$/);
   const code = (await page.locator("#roomCode").textContent()) ?? "";
@@ -32,7 +35,7 @@ test("two friends meet by room code, play, and survive a reload", async ({ page,
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   for (const p of [page, other]) {
     await expect(p.locator("#game")).toBeVisible();
-    await expect(p.locator(".chip")).toHaveCount(6);
+    await expect(p.locator(".chip")).toHaveCount(2);
     await expect(p.locator(".chip.me")).toHaveCount(1);
     await expect(p.locator("#ping")).toHaveText(/\d+ ms/);
     await expect(p.locator("#bPause")).toBeHidden();
@@ -52,7 +55,7 @@ test("two friends meet by room code, play, and survive a reload", async ({ page,
 
   await other.getByRole("button", { name: "Về menu" }).first().click();
   await expect(other.locator("#online")).toBeVisible();
-  await expect(page.locator("#feed")).toContainText("Lan");
+  await expect(page.locator("#feed")).toContainText(/Lan\s*đã rời trận/);
   await other.context().close();
 });
 

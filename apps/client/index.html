@@ -167,6 +167,7 @@
               <p id="googleInfo" hidden></p>
               <div class="google" id="google"></div>
               <a class="policy" href="./privacy.html">Chính sách quyền riêng tư</a>
+              <button class="btn wide" id="bPassword" hidden>Đổi mật khẩu</button>
               <button class="btn wide" id="bSignOut" hidden>Đăng xuất</button>
             </div>
           </div>
@@ -293,7 +294,7 @@
           <button class="btn" type="button" data-close>Đóng</button>
         </div>
         <p id="authHint"></p>
-        <div>
+        <div id="usernameRow">
           <label class="lb" for="username">Tên đăng nhập</label>
           <input
             id="username"
@@ -307,8 +308,12 @@
           />
           <small id="usernameHint">3–20 ký tự: chữ không dấu, số, dấu gạch dưới (_)</small>
         </div>
-        <div>
-          <label class="lb" for="password">Mật khẩu</label>
+        <div id="currentRow">
+          <label class="lb" for="current">Mật khẩu hiện tại</label>
+          <input id="current" type="password" class="field" autocomplete="current-password" />
+        </div>
+        <div id="passwordRow">
+          <label class="lb" for="password" id="passwordLabel"></label>
           <input
             id="password"
             name="password"
@@ -324,8 +329,9 @@
         </div>
         <p id="authNote" role="alert"></p>
         <button class="btn main" type="submit" id="bAuth"></button>
-        <button class="btn" type="button" id="bAuthSwitch"></button>
         <div class="google" id="authGoogle"></div>
+        <button class="btn" type="button" id="bForgot">Quên mật khẩu?</button>
+        <button class="btn" type="button" id="bAuthSwitch"></button>
       </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

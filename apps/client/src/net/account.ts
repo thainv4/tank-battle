@@ -89,6 +89,19 @@ export class AccountClient {
     return this.adopt(await this.request("POST", "auth/google", { credential })).account;
   }
 
+  /** Status 403 when `current` is wrong. Every other device is signed out. */
+  async changePassword(current: string, password: string): Promise<Account> {
+    const { access } = await this.signIn();
+    const body = { current, password };
+    return this.adopt(await this.request("PUT", "me/password", body, access)).account;
+  }
+
+  /** Set a new password with the word of the linked Google account instead of the old one. */
+  async resetPassword(credential: string, password: string): Promise<Account> {
+    const body = { credential, password };
+    return this.adopt(await this.request("POST", "auth/reset", body)).account;
+  }
+
   /** Let a Google account open this device's account; status 409 when it opens another one. */
   async linkGoogle(credential: string): Promise<Account> {
     const { access } = await this.signIn();

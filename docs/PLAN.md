@@ -143,6 +143,9 @@ server gửi snapshot nén 20 Hz bằng message riêng (không dùng `@colyseus/
   điểm và lịch sử. Google chỉ là liên kết, không bắt buộc và không tự mở tài khoản mới; ai trước đây chỉ có Google vẫn
   đăng nhập được và đặt thêm được mật khẩu.
   *Xong khi:* E2E đăng ký, đăng xuất, đăng nhập lại ở desktop và 390px; tên trùng và mật khẩu sai được báo rõ.
+- [x] **4.7** Đổi mật khẩu trong Hồ sơ (phải nhập mật khẩu hiện tại) và quên mật khẩu (xác nhận bằng Google đã liên kết, vì game
+  không giữ email). Cả hai đều đăng xuất các máy khác.
+  *Xong khi:* mật khẩu cũ và phiên cũ hết dùng được; E2E cả hai luồng ở desktop và 390px.
 
 ## Phase 5 — Mở rộng tuỳ chọn
 

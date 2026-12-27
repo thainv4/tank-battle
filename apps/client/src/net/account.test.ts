@@ -89,6 +89,19 @@ it("changes to another account only with the right password, without opening a g
   expect(calls).toEqual(["POST auth/login", "POST auth/login"]);
 });
 
+it("stays signed in here after changing or resetting the password", async () => {
+  stored.set("tank.device.v1", "old");
+  answers["PUT me/password"] = () => ({ status: 403 });
+  await expect(client().changePassword("wrong", "password")).rejects.toMatchObject({ status: 403 });
+  expect(stored.get("tank.device.v1")).toBe("old");
+  answers["PUT me/password"] = () => ({ status: 200, body: { ...me("An"), refresh: "changed" } });
+  await client().changePassword("right", "password");
+  expect(stored.get("tank.device.v1")).toBe("changed");
+  answers["POST auth/reset"] = () => ({ status: 201, body: { ...me("An"), refresh: "reset" } });
+  await client().resetPassword("from Google", "password");
+  expect(stored.get("tank.device.v1")).toBe("reset");
+});
+
 it("starts over when the session has ended", async () => {
   stored.set("tank.device.v1", "old");
   answers["POST auth/refresh"] = () => ({ status: 401 });

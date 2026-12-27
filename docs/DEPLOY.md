@@ -96,7 +96,7 @@ Trình duyệt lưu đăng nhập riêng cho từng tên miền, nên người c
 ## Đăng nhập Google (tuỳ chọn)
 
 Người chơi đăng ký bằng tên đăng nhập và mật khẩu, không cần cấu hình gì. Google chỉ là cách đăng nhập thêm, liên kết
-vào tài khoản đã đăng ký.
+vào tài khoản đã đăng ký, và là cách duy nhất để lấy lại mật khẩu đã quên.
 
 1. Vào [Google Cloud Console](https://console.cloud.google.com/apis/credentials), tạo
    **OAuth client ID** loại *Web application*.

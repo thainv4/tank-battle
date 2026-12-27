@@ -271,6 +271,57 @@ describe("accounts", () => {
     expect((await login("an_99")).body.account.id).toBe(account.id);
   });
 
+  it("changes the password for who knows the old one, and signs other devices out", async () => {
+    const me = await guest("An");
+    const change = (current: string, password: string, token?: string) =>
+      call<NewSession>("PUT", "/me/password", { current, password }, token);
+    // A guest has no password to change.
+    expect((await change(PASSWORD, "new password", me.access)).status).toBe(403);
+    await register(me, "an_99");
+    const elsewhere = (await login("an_99")).body;
+    const stranger = await guest("Bình");
+
+    expect((await change("wrong password", "new password", me.access)).status).toBe(403);
+    expect((await change(PASSWORD, "short", me.access)).status).toBe(400);
+    expect((await change(PASSWORD, "new password")).status).toBe(401);
+    expect((await login("an_99")).status).toBe(201); // nothing has changed so far
+
+    const { status, body } = await change(PASSWORD, "new password", me.access);
+    expect([status, body.account.username]).toEqual([200, "an_99"]);
+    const refresh = async ({ refresh }: NewSession) =>
+      (await call("POST", "/auth/refresh", { refresh })).status;
+    expect(await refresh(body)).toBe(200);
+    expect(await refresh(me)).toBe(401);
+    expect(await refresh(elsewhere)).toBe(401);
+    expect(await refresh(stranger)).toBe(200);
+    expect((await login("an_99")).status).toBe(401);
+    expect((await login("an_99", "new password")).status).toBe(201);
+  });
+
+  it("lets the linked Google account, and no other, set a new password", async () => {
+    const reset = (credential: string) =>
+      call<NewSession>("POST", "/auth/reset", { credential, password: "new password" });
+    const me = await guest("An");
+    await register(me, "an_99");
+    expect((await reset("google:1")).status).toBe(404);
+    await link(me, "1");
+    expect((await reset("google:2")).status).toBe(404);
+    expect((await reset("nonsense")).status).toBe(401);
+    expect((await login("an_99")).status).toBe(201);
+
+    const { status, body } = await reset("google:1");
+    expect(status).toBe(201);
+    expect(body.account).toMatchObject({ id: me.account.id, username: "an_99", linked: true });
+    expect((await call("POST", "/auth/refresh", { refresh: me.refresh })).status).toBe(401);
+    expect((await login("an_99")).status).toBe(401);
+    expect((await login("an_99", "new password")).status).toBe(201);
+
+    // Without a username there is nothing the password would belong to.
+    const { account } = await guest("Bình");
+    await db.user.update({ where: { id: account.id }, data: { googleSub: "3" } });
+    expect((await reset("google:3")).status).toBe(403);
+  });
+
   it("refuses unknown and malformed fields with one shape of error", async () => {
     const { status, body } = await call("POST", "/auth/guest", { name: "An", rating: 9000 });
     expect(status).toBe(400);

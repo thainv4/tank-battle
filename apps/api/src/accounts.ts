@@ -55,16 +55,23 @@ class GuestDto {
   @MaxLength(NAME_MAX * 4)
   name?: string;
 }
-class CredentialsDto {
-  @Transform(({ value }: { value: unknown }) => parseUsername(value) ?? "")
-  @IsString()
-  @IsNotEmpty()
-  username!: string;
-
+class PasswordDto {
   @IsString()
   @MinLength(PASSWORD_MIN)
   @MaxLength(PASSWORD_MAX)
   password!: string;
+}
+class ChangePasswordDto extends PasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(PASSWORD_MAX)
+  current!: string;
+}
+class CredentialsDto extends PasswordDto {
+  @Transform(({ value }: { value: unknown }) => parseUsername(value) ?? "")
+  @IsString()
+  @IsNotEmpty()
+  username!: string;
 }
 class RenameDto {
   @cleanName
@@ -97,11 +104,18 @@ class GoogleDto {
   @MaxLength(4096)
   credential!: string;
 }
+class ResetPasswordDto extends PasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4096)
+  credential!: string;
+}
 
 type UserRow = {
   id: string;
   name: string;
   username: string | null;
+  passwordHash: string | null;
   googleSub: string | null;
   rating: { value: number } | null;
 } & Record<LookSlot, string>;
@@ -154,10 +168,22 @@ export class Accounts {
 
   /** Sign in with a Google account that was linked before; it never opens an account. */
   async google(credential: string): Promise<NewSession> {
-    const googleSub = await this.googleSub(credential);
-    const user = await this.db.user.findUnique({ where: { googleSub }, include: WITH_RATING });
-    if (!user) throw new NotFoundException("No account is linked to this Google account");
-    return this.newSession(user);
+    return this.newSession(await this.findByGoogle(credential));
+  }
+
+  /** Every other device has to sign in again. */
+  async changePassword(id: string, { current, password }: ChangePasswordDto): Promise<NewSession> {
+    const { passwordHash } = await this.find(id);
+    if (!(await checkPassword(current, passwordHash)))
+      throw new ForbiddenException("Wrong current password");
+    return this.setPassword(id, password);
+  }
+
+  /** For who forgot the password: the linked Google account vouches for them instead. */
+  async resetPassword({ credential, password }: ResetPasswordDto): Promise<NewSession> {
+    const { id, username } = await this.findByGoogle(credential);
+    if (username === null) throw new ForbiddenException("This account has no username yet");
+    return this.setPassword(id, password);
   }
 
   /** Let a Google account open this account too. Guests have to register first. */
@@ -209,6 +235,23 @@ export class Accounts {
 
   async me(id: string): Promise<Account> {
     return toAccount(await this.find(id));
+  }
+
+  private async setPassword(id: string, password: string): Promise<NewSession> {
+    const passwordHash = await hashPassword(password);
+    // Whoever knew the old password must not stay signed in.
+    await this.db.$transaction([
+      this.db.user.updateMany({ where: { id }, data: { passwordHash } }),
+      this.db.session.deleteMany({ where: { userId: id } }),
+    ]);
+    return this.newSession(await this.find(id));
+  }
+
+  private async findByGoogle(credential: string): Promise<UserRow> {
+    const googleSub = await this.googleSub(credential);
+    const user = await this.db.user.findUnique({ where: { googleSub }, include: WITH_RATING });
+    if (!user) throw new NotFoundException("No account is linked to this Google account");
+    return user;
   }
 
   private async googleSub(credential: string): Promise<string> {
@@ -297,6 +340,12 @@ export class AccountsController {
     return this.accounts.google(credential);
   }
 
+  @Post("auth/reset")
+  @OpensAccount()
+  resetPassword(@Body(valid(ResetPasswordDto)) reset: ResetPasswordDto): Promise<NewSession> {
+    return this.accounts.resetPassword(reset);
+  }
+
   @Post("auth/refresh")
   @HttpCode(200)
   refresh(@Body(valid(RefreshDto)) { refresh }: RefreshDto): Promise<SignedIn> {
@@ -319,6 +368,16 @@ export class AccountsController {
   @UseGuards(SignedInGuard)
   dress(@UserId() id: string, @Body(valid(LookDto)) look: LookDto): Promise<SignedIn> {
     return this.accounts.dress(id, look);
+  }
+
+  @Put("me/password")
+  @OpensAccount()
+  @UseGuards(SignedInGuard)
+  changePassword(
+    @UserId() id: string,
+    @Body(valid(ChangePasswordDto)) change: ChangePasswordDto,
+  ): Promise<NewSession> {
+    return this.accounts.changePassword(id, change);
   }
 
   @Put("me/google")

@@ -44,9 +44,9 @@ export class Ranking {
 
   constructor(host: RankingHost) {
     this.host = host;
-    this.auth = new AuthDialog(host.accounts, (account) => {
+    this.auth = new AuthDialog(host.accounts, (account, note) => {
       host.onAccount(account);
-      void this.profile(null);
+      void this.profile(null, note);
     });
     for (const id of ["bRankingBack", "bProfileBack"]) byId(id).innerHTML = ICONS.back;
     byId("bMe").innerHTML = ICONS.person;
@@ -121,8 +121,8 @@ export class Ranking {
     return el("li", {}, button);
   }
 
-  /** `id` null: the person at this device. */
-  private async profile(id: string | null): Promise<void> {
+  /** `id` null: the person at this device. `note`: what to tell them once it is there. */
+  private async profile(id: string | null, note = ""): Promise<void> {
     this.fromBoard = id !== null;
     for (const part of [
       "profileCard",
@@ -144,7 +144,7 @@ export class Ranking {
         accounts.totals(who),
       ]);
       if (!current()) return;
-      byId("profileNote").textContent = "";
+      byId("profileNote").textContent = note;
       this.showProfile(profile);
       const picture = byId("profilePic");
       picture.hidden = !own; // how others dress is not part of their profile
@@ -188,7 +188,8 @@ export class Ranking {
     );
   }
 
-  private showAccount({ username, linked }: Account, { matches }: PlayerTotals): void {
+  private showAccount(account: Account, { matches }: PlayerTotals): void {
+    const { username, linked } = account;
     const isGuest = username === null && !linked;
     byId("accountCard").hidden = false;
     byId("accountInfo").textContent =
@@ -198,11 +199,12 @@ export class Ranking {
       button.hidden = !wanted;
       button.textContent = vi.auth[mode].title;
       button.onclick = () => {
-        this.auth.open(mode, isGuest && matches > 0);
+        this.auth.open(mode, account, isGuest && matches > 0);
       };
     };
     opens("bRegister", isGuest ? "register" : "secure", username === null);
     opens("bLogin", "login", isGuest);
+    opens("bPassword", "change", username !== null);
     // A guest who signs out could never come back.
     byId("bSignOut").hidden = isGuest;
 

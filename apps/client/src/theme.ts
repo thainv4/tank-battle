@@ -91,6 +91,13 @@ export const GLOW = {
   fire: "#ffb060",
 } as const;
 
+/** Light at other times than the evening, which every map has its own colours for (`sky`). */
+export const DAYLIGHT = {
+  morning: { sky: "#c3cbe6", sunbeam: "#ffe9b8" },
+  noon: { sky: "#f2f3ee", sunbeam: "#fff6d8" },
+  night: { sky: "#56639c", sunbeam: "#8fa6e8" },
+} as const;
+
 /** Marks on the ground that every map shares. */
 export const SCENERY = {
   track: "rgba(40,24,40,.2)",
@@ -119,7 +126,7 @@ export const JUNGLE = {
   ui: { panel: "#12372c", accent: "#ffd24a", onAccent: "#3b2a00" },
   /** Shadows thrown on the ground. */
   shade: "rgba(12,38,42,.46)",
-  /** What a low sun leaves of white in the shade, and the colour of its beams. */
+  /** What a low sun in the evening leaves of white in the shade, and the colour of its beams. */
   sky: "#7f8bb4",
   sunbeam: "#ffe2a0",
   rain: ["#d6efff", "#dff4ff"],

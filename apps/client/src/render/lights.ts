@@ -1,11 +1,12 @@
 import { ARENA, CTF, MINE, baseOf, powerup, TEAMS } from "@tank/core";
 import type { GameView, Pose } from "../game/view.ts";
 import { ART, GLOW, TEAM_COLORS } from "../theme.ts";
+import type { Daylight } from "./daytime.ts";
 import type { Facing } from "./facing.ts";
 import { createSheet, glow } from "./maps/bake.ts";
 import { hash } from "./maps/noise.ts";
 import { rgb } from "./maps/tones.ts";
-import type { MapArt, Segment, View } from "./maps/types.ts";
+import type { Segment, View } from "./maps/types.ts";
 import type { Flash } from "./particles.ts";
 import type { Ctx, Segment as Line } from "./shapes.ts";
 
@@ -81,14 +82,18 @@ export class Lights {
   private readonly walls = createSheet(1, 1);
   private readonly lit = createSheet(1, 1);
 
-  /** Light up what has been painted so far. `g` draws in world units. */
+  /**
+   * Light up what has been painted so far. `g` draws in world units; `shine`: how much a lamp may
+   * outshine the daylight on this map.
+   */
   apply(
     g: Ctx,
     view: View,
     walls: readonly Segment[],
     living: readonly Pose[],
     lamps: readonly Lamp[],
-    art: MapArt,
+    { sky, sunbeam, beams }: Daylight,
+    shine: number,
     time: number,
   ): void {
     const { map, glare } = this;
@@ -100,13 +105,13 @@ export class Lights {
       g.globalCompositeOperation = "source-over";
       g.clearRect(0, 0, w, h);
       if (g === map.g) {
-        g.fillStyle = art.colors.sky;
+        g.fillStyle = sky;
         g.fillRect(0, 0, w, h);
       }
       g.setTransform(k, 0, 0, k, -view.x0 * k, -view.y0 * k);
       g.globalCompositeOperation = "lighter";
     }
-    paintSunbeams(map.g, view, art, time);
+    paintSunbeams(map.g, view, sunbeam, beams, time);
     const solid = walls.map(({ x, y, flat }): Line =>
       flat ? [x, y, x + ARENA.cell, y] : [x, y, x, y + ARENA.cell],
     );
@@ -124,7 +129,7 @@ export class Lights {
         target.drawImage(this.one.canvas, ...from, x - r, y - r, size / k, size / k);
       };
       add(map.g, 1);
-      add(glare.g, lamp.glare * art.light.shine);
+      add(glare.g, lamp.glare * shine);
     }
     for (const { g } of [map, glare]) g.globalAlpha = 1;
     const all = [view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0] as const;
@@ -206,9 +211,9 @@ export class Lights {
 }
 
 /** Sunlight that falls between leaves or clouds, in long patches that hardly move. */
-function paintSunbeams(g: Ctx, view: View, { light, colors }: MapArt, time: number): void {
-  const color = rgb(colors.sunbeam).join();
-  for (let i = 0; i < light.beams; i++) {
+function paintSunbeams(g: Ctx, view: View, sunbeam: string, beams: number, time: number): void {
+  const color = rgb(sunbeam).join();
+  for (let i = 0; i < beams; i++) {
     const r = 90 + hash(i, 4) * 120;
     const strength = 0.42 + Math.sin(time * 0.5 + i * 2) * 0.07;
     g.save();

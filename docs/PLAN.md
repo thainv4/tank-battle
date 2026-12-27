@@ -328,6 +328,8 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   *Xong khi:* vùng sắp sập, mìn và vật phẩm vẫn dễ thấy trong bóng tối.
 - [x] **12.4 Thời tiết.** (nhỏ) Mưa, gió biển, tuyết dày, bão bụi, pháo hoa: mỗi map một mục `weather`; tắt được trong Cài đặt,
   và tự tắt khi chọn ít chuyển động.
+- [x] **12.6 Buổi trong ngày.** (nhỏ, cần 12.3) Mỗi ván ngẫu nhiên sáng, trưa, chiều hoặc đêm, không trùng ván trước
+  (`render/daytime.ts`). Phố cổ luôn là đêm hội; mức “Nhẹ” không có ánh sáng nên luôn là ban ngày.
 - [ ] **12.5 Đo trên điện thoại thật.** (nhỏ, cần 12.3) Xem “Theo máy” có chọn đúng mức trên máy yếu và máy vừa.
 
 ---

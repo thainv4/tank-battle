@@ -77,7 +77,7 @@ export interface Place {
 export interface MapColors {
   ui: { panel: string; accent: string; onAccent: string };
   shade: string;
-  /** What a low sun leaves of white in the shade, and the colour of its beams. */
+  /** What a low sun in the evening leaves of white in the shade, and the colour of its beams. */
   sky: string;
   sunbeam: string;
   water: readonly [deep: string, light: string, edge: string];

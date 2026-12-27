@@ -1,0 +1,36 @@
+import { expect, test } from "vitest";
+import { Pace } from "./pace.ts";
+
+const run = (pace: Pace, frames: number, seconds: number) => {
+  for (let i = 0; i < frames; i++) pace.add(seconds);
+};
+
+test("a device that keeps up is left alone, whatever happens now and then", () => {
+  const pace = new Pace();
+  for (let i = 0; i < 20; i++) {
+    run(pace, 60, 1 / 60);
+    run(pace, 5, 0.1);
+  }
+  run(pace, 300, 1 / 45);
+  expect(pace.level).toBe(0);
+});
+
+test("a window behind another one says nothing about the device", () => {
+  const pace = new Pace();
+  run(pace, 300, 1);
+  expect(pace.level).toBe(0);
+});
+
+test("a slow one gets less to do, step by step, until it is told to try again", () => {
+  const pace = new Pace();
+  run(pace, 89, 1 / 25);
+  expect(pace.level).toBe(0);
+  run(pace, 1, 1 / 25);
+  expect(pace.level).toBe(1);
+  run(pace, 180, 1 / 60);
+  expect(pace.level).toBe(1); // it is fast because there is less to do
+  run(pace, 90, 1 / 25);
+  expect(pace.level).toBe(2);
+  pace.reset();
+  expect(pace.level).toBe(0);
+});

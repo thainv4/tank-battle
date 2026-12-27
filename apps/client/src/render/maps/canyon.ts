@@ -5,6 +5,7 @@ import { fern, rock, tuft } from "./scenery.ts";
 import { isCracked, pieces, rubble, seedOf, solid, TALL } from "./solids.ts";
 import { mix, ramp, rgb, tone, vary } from "./tones.ts";
 import type { MapArt, Prop } from "./types.ts";
+import { duststorm } from "./weather.ts";
 
 const sand = ramp(C.sand);
 const cliff = ramp(C.cliff);
@@ -15,6 +16,8 @@ const LEDGE = 54;
 /** Red sandstone that holds, and sandbags that do not, at the bottom of a gorge. */
 export const canyon: MapArt = {
   colors: C,
+  light: { beams: 7, shine: 0.8 },
+  weather: duststorm(C.storm, C.tumbleweed, C.shade),
   spacing: { gap: 46, near: 24 },
 
   ground({ x, y, fine, broad, out, path }, noise) {

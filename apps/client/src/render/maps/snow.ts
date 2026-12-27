@@ -5,6 +5,7 @@ import { rock, tuft } from "./scenery.ts";
 import { isCracked, pieces, rubble, seedOf, solid, TALL, type Footprint } from "./solids.ts";
 import { mix, ramp, rgb, vary } from "./tones.ts";
 import type { MapArt, Prop } from "./types.ts";
+import { snowfall } from "./weather.ts";
 
 const powder = ramp(C.snow);
 const ice = ramp(C.ice);
@@ -13,6 +14,8 @@ const [worn, white] = [rgb(C.worn), rgb(C.white)];
 /** Snowy stone that holds, and blocks of ice that do not, in a village among pines. */
 export const snow: MapArt = {
   colors: C,
+  light: { beams: 6, shine: 0.22 },
+  weather: snowfall(C.white),
   spacing: { gap: 33, near: 26 },
 
   ground({ fine, broad, out, path }) {

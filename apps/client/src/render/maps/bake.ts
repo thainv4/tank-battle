@@ -3,14 +3,12 @@ import { SCENERY } from "../../theme.ts";
 import type { Ctx } from "../shapes.ts";
 import { broadAt, createNoise, hash, smooth, type Noise } from "./noise.ts";
 import { isCracked } from "./solids.ts";
-import { ramp, rgb } from "./tones.ts";
+import { ramp, rgb, SUN } from "./tones.ts";
 import type { Light, MapArt, Place, Prop, Segment, View } from "./types.ts";
 
 const { cell } = ARENA;
 /** World units per pixel of the ground, at least: finer than this does not show. */
 const GRAIN = 1.4;
-/** The way a shadow falls, per unit of height. */
-const SUN = { x: 0.93, y: 0.6 };
 /** Length of the shadow of a wall, and the steps in which it is drawn. */
 const SHADOW = { tall: 18, steps: 12 };
 /** Half the depth of a wall on the ground, as far as its shadow is concerned. */
@@ -18,11 +16,15 @@ const HALF = 8;
 const DETAILS = 150;
 const PROPS = { tries: 900, most: 240 };
 
-export function createSheet(w: number, h: number): { canvas: HTMLCanvasElement; g: Ctx } {
+export function createSheet(
+  w: number,
+  h: number,
+  options?: CanvasRenderingContext2DSettings,
+): { canvas: HTMLCanvasElement; g: Ctx } {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w));
   canvas.height = Math.max(1, Math.round(h));
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d", options);
   if (!g) throw new Error("Canvas 2D is not available");
   return { canvas, g };
 }

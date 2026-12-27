@@ -5,6 +5,7 @@ import { fern, rock, statue, tree, tuft } from "./scenery.ts";
 import { crates, pieces, solid, TALL } from "./solids.ts";
 import { mix, ramp, rgb, vary } from "./tones.ts";
 import type { MapArt, Prop } from "./types.ts";
+import { rain } from "./weather.ts";
 
 const grass = ramp(C.grass);
 const dirt = ramp(C.dirt);
@@ -15,6 +16,8 @@ const bank = rgb(C.bank);
 /** An overgrown temple: mossy stone that holds, wooden crates that do not. */
 export const jungle: MapArt = {
   colors: C,
+  light: { beams: 9, shine: 1 },
+  weather: rain(...C.rain),
   spacing: { gap: 34, near: 30 },
 
   ground({ fine, broad, out, path }) {

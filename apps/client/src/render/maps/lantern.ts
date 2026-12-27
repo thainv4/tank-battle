@@ -6,6 +6,7 @@ import { boat, tree, tuft } from "./scenery.ts";
 import { crates, solid } from "./solids.ts";
 import { mix, ramp, rgb, tone } from "./tones.ts";
 import type { MapArt, Prop, View } from "./types.ts";
+import { fireworks } from "./weather.ts";
 
 const FULL = Math.PI * 2;
 const { cell } = ARENA;
@@ -23,6 +24,8 @@ const LAMP = [0.45, 0.75] as const;
 /** Tiled walls that hold, and crates of oranges that do not, in an old town at night. */
 export const lantern: MapArt = {
   colors: C,
+  light: { beams: 0, shine: 1 },
+  weather: fireworks(C.rocket, C.fireworks),
   spacing: { gap: 54, near: 34 },
 
   night: {

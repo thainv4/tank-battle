@@ -312,6 +312,24 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   chúng bấm rồi thả ngay. Áp dụng cho cả ba kiểu điều khiển. Tăng `RULES_VERSION` lên 15.
   *Xong khi:* giữ nút không có đạn, thả ra đúng một phát; chơi online xe mình không giật khi ngắm; cân bằng bot không lệch.
 
+## Phase 12 — Đồ hoạ mới
+
+Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu để làm theo là bản demo đã duyệt ngày 26/12/2026:
+<https://claude.ai/artifact/58EKisPzBQp93NjY8CAPXT>.
+
+- [x] **12.1 Nổ, khói và đạn.** (vừa) `render/particles.ts`: cầu lửa thành khói, mảnh vỡ văng ra và nằm lại, chớp nòng súng;
+  đuôi đạn mang màu xe bắn; xe còn một mạng thì bốc khói. Kiểu nổ (pháo giấy, tim, sao) vẫn giữ.
+  *Xong khi:* khói bay lên phía trên màn hình ở cả hai chiều cầm máy; số hạt có giới hạn.
+- [x] **12.2 Xe có khối.** (lớn) Cả năm mẫu xe đứng nổi trên sân, bóng đổ cùng hướng với tường, cháy sém theo số mạng đã mất.
+  Mẫu thép dựng từ các khối (`render/steel.ts`), mẫu thú xếp lớp từ chính hình phẳng (`render/solid.ts`); ảnh ở menu vẫn là hình phẳng.
+  *Xong khi:* đủ hoa văn, huy hiệu trên cả năm mẫu, nhìn từ mọi góc.
+- [x] **12.3 Ánh sáng.** (lớn, cần 12.1 và 12.2) `render/lights.ts`: nắng xiên, đèn pha, đạn, vật phẩm và vụ nổ hắt sáng, tường chắn
+  sáng tạo bóng. Cài đặt “Đồ hoạ”: Theo máy, Đẹp, Nhẹ; “Theo máy” tự bỏ ánh sáng rồi tới thời tiết khi máy chậm (`render/pace.ts`).
+  *Xong khi:* vùng sắp sập, mìn và vật phẩm vẫn dễ thấy trong bóng tối.
+- [x] **12.4 Thời tiết.** (nhỏ) Mưa, gió biển, tuyết dày, bão bụi, pháo hoa: mỗi map một mục `weather`; tắt được trong Cài đặt,
+  và tự tắt khi chọn ít chuyển động.
+- [ ] **12.5 Đo trên điện thoại thật.** (nhỏ, cần 12.3) Xem “Theo máy” có chọn đúng mức trên máy yếu và máy vừa.
+
 ---
 
 ## Cách giao việc cho Claude Code

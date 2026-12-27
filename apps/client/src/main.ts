@@ -102,6 +102,7 @@ function showSettings(): void {
   hud.setSound(settings.sound);
   renderer.setMap(MAPS[settings.scene]);
   wearMap(MAPS[settings.scene].colors);
+  renderer.configure(settings);
   setMotion(settings.motion);
   const own = local();
   if (own) own.slowMotion = !isCalm();
@@ -297,7 +298,7 @@ function frame(now: number): void {
       sound.highlight(h.kind);
       hud.addFeat(h);
     }
-    renderer.update(Math.min(dt, 0.1));
+    renderer.update(dt);
     renderer.draw();
     hud.update();
   } else {
@@ -312,7 +313,7 @@ function show(bots: Showcase, dt: number): void {
   // For people who want less movement it is a picture.
   if (!isCalm()) {
     renderer.handle(bots.advance(dt));
-    renderer.update(Math.min(dt, 0.1));
+    renderer.update(dt);
   }
   renderer.draw();
 }

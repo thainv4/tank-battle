@@ -1,5 +1,8 @@
 export type Rgb = readonly [r: number, g: number, b: number];
 
+/** The way a shadow falls, per unit of height. */
+export const SUN = { x: 0.93, y: 0.6 } as const;
+
 const LIGHT: Rgb = [255, 250, 225];
 const DARK: Rgb = [20, 18, 50];
 

@@ -23,6 +23,7 @@ import { COUNT_BEAT, interpolate, type SessionEvent } from "../game/session.ts";
 import { poseKey, type GameView, type Pose } from "../game/view.ts";
 import { vi } from "../i18n/vi.ts";
 import { isCalm } from "../motion.ts";
+import type { Settings } from "../settings.ts";
 import { ART, COUNTDOWN, TEAM_COLORS } from "../theme.ts";
 import type { Look } from "@tank/protocol";
 import { paintFlag, paintPowerup, paintTeam, traceHeart } from "./art.ts";
@@ -31,8 +32,12 @@ import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { LYING, STANDING, type Facing } from "./facing.ts";
 import { Decals } from "./layers.ts";
+import { Lights, lampsOf } from "./lights.ts";
 import { Scene } from "./maps/scene.ts";
 import type { MapArt, View } from "./maps/types.ts";
+import { Pace } from "./pace.ts";
+import { paintShell } from "./particles.ts";
+import { paintDome, paintShadow } from "./solid.ts";
 import { spotlight } from "./spotlight.ts";
 import { placeNames, type NameSide, type NameTag, type PlacedName } from "./names.ts";
 import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
@@ -44,8 +49,15 @@ const MAX = { ratio: 2, pixels: 4.2e6 };
 const TANK_SCALE = 1.08;
 /** Below this many CSS px per world px (phones), text is drawn larger. */
 const SMALL = 0.6;
-const FLASH_TIME = 0.08;
+/** How long a gun takes to come back after a shot. */
+const RECOIL_TIME = 0.1;
+/** Seconds that a bullet needs for the length of its tail. */
+const TAIL = 0.15;
 const TRACK_SPACING = 8;
+/** How much of a light in the sky outshines the daylight. */
+const SKY_GLARE = 0.2;
+/** The shield: its radius, and how far its middle is above the ground. */
+const DOME = { r: 30, up: 6 };
 /** Buffs blink when this many seconds are left. */
 const SHIELD_WARNING = 1.5;
 const PICKUP_WARNING = 5;
@@ -70,11 +82,12 @@ interface TankVisual {
   y: number;
   driven: number;
   sinceTrack: number;
-  flash: number;
+  /** Seconds until the gun is back in place. */
+  recoil: number;
 }
 
 function freshVisual({ x, y }: Tank): TankVisual {
-  return { x, y, driven: 0, sinceTrack: 0, flash: 0 };
+  return { x, y, driven: 0, sinceTrack: 0, recoil: 0 };
 }
 
 /** What is left of the arena inside the outer `rings` rings. */
@@ -118,6 +131,10 @@ export class Renderer {
   private readonly nameSides = new Map<string, NameSide>();
   /** Where the view is being pulled to, and for how much longer. */
   private focus = { x: 0, y: 0, left: 0 };
+  private readonly lights = new Lights();
+  private readonly pace = new Pace();
+  private graphics: Settings["graphics"] = "auto";
+  private weather = true;
   /** Seconds since the player's tank last landed in the middle of a round. */
   private sinceArrival = Infinity;
 
@@ -137,6 +154,22 @@ export class Renderer {
     this.effects = new Effects(this.decals, art.colors);
     Object.assign(this.effects, { labelScale, facing });
     if (this.view) this.scene.setView(this.view);
+  }
+
+  /** How much there is to see. A change gives the device another chance to keep up. */
+  configure({ graphics, weather }: Pick<Settings, "graphics" | "weather">): void {
+    if (graphics !== this.graphics) this.pace.reset();
+    this.graphics = graphics;
+    this.weather = weather;
+  }
+
+  /** Lights are the first to go when the device is too slow. */
+  private get isLit(): boolean {
+    return this.graphics === "auto" ? this.pace.level < 1 : this.graphics === "high";
+  }
+
+  private get hasWeather(): boolean {
+    return this.weather && !isCalm() && (this.graphics !== "auto" || this.pace.level < 2);
   }
 
   /** Draw the arena where `frame` is, an element of the screen that is shown now. */
@@ -169,7 +202,7 @@ export class Renderer {
       if (e.type === "roundStarted") this.resetRound();
       else if (e.type === "shoot" || e.type === "missileLaunched") {
         const v = this.visuals.get(e.tank);
-        if (v) v.flash = FLASH_TIME;
+        if (v) v.recoil = RECOIL_TIME;
       } else if (e.type === "tankArrived" && session.localIds.includes(e.tank))
         this.sinceArrival = 0;
       this.effects.handle(e, session);
@@ -181,10 +214,12 @@ export class Renderer {
     if (h.kind === "finalKill" && !isCalm()) this.focus = { x: h.x, y: h.y, left: ZOOM.time };
   }
 
-  /** Advance animations by real time; frozen while paused. */
-  update(dt: number): void {
+  /** Advance animations by the seconds that `passed` since the last frame; frozen while paused. */
+  update(passed: number): void {
     const { session } = this;
     if (!session || session.paused) return;
+    this.pace.add(passed);
+    const dt = Math.min(passed, 0.1);
     this.clock += dt;
     this.sinceArrival += dt;
     this.focus.left = Math.max(0, this.focus.left - dt);
@@ -195,7 +230,7 @@ export class Renderer {
         this.visuals.set(t.id, freshVisual(t)); // joined in the middle of the round
         continue;
       }
-      v.flash -= dt;
+      v.recoil = Math.max(0, v.recoil - dt);
       // While rotating in place a tank may still be nudged; only forward motion leaves tracks.
       const moved = Math.hypot(t.x - v.x, t.y - v.y);
       v.x = t.x;
@@ -228,31 +263,58 @@ export class Renderer {
     if (shake) this.scene.drawFloor(g); // shows along the edges of the shaken one
     g.setTransform(size, 0, 0, size, x + jitter(), y + jitter());
     this.scene.drawFloor(g);
-    this.scene.drawWaves(g, isCalm() ? 0 : this.clock);
+    const time = isCalm() ? 0 : this.clock;
+    this.scene.drawWaves(g, time);
     g.drawImage(this.decals.canvas, 0, 0, facing.width, facing.height);
+    const poses = state.tanks.map((t) => ({ t, pose: this.poseOf(t) }));
+    const living = poses.filter(({ t }) => t.alive);
+    const { scene, view, isLit, hasWeather } = this;
+    const { weather } = scene.art;
+    if (view && hasWeather) weather.ground?.(g, view, time);
     this.drawBases();
+    this.drawShadows(living);
     this.drawPickups();
     this.drawMines();
-    this.scene.drawWalls(g);
-    this.drawZone();
+    scene.drawWalls(g);
+    this.drawWater();
+    if (view && isLit) {
+      const seen = living.map(({ pose }) => pose);
+      const lamps = lampsOf(session, seen, effects.flashes, facing);
+      if (hasWeather)
+        for (const light of weather.lights?.(view, time) ?? [])
+          lamps.push({ ...light, glare: SKY_GLARE });
+      this.lights.apply(g, view, scene.walls, seen, lamps, scene.art, time);
+    }
+    this.drawWarning();
     this.drawArrivals();
+    effects.drawLow(g);
     this.drawBullets();
     this.drawMissiles();
 
-    const poses = state.tanks.map((t) => ({ t, pose: this.poseOf(t) }));
-    const living = poses.filter(({ t }) => t.alive);
     const own = living.filter(({ t }) => this.isOwn(t));
     const { dim, cue } = spotlight(session, this.sinceArrival);
     if (dim > 0) for (const { pose } of own) this.drawPlate(pose, dim);
-    for (const { pose } of living) this.scene.drawHeadlight(g, pose);
-    for (const { t, pose } of living.toSorted((a, b) => a.pose.y - b.pose.y)) {
+    if (!isLit) for (const { pose } of living) scene.drawHeadlight(g, pose);
+    const inOrder = living.toSorted((a, b) => a.pose.y - b.pose.y);
+    if (view && isLit)
+      this.lights.prepareWalls(
+        view,
+        scene.wallPicture,
+        inOrder.map(({ pose }) => pose),
+      );
+    for (const [i, { t, pose }] of inOrder.entries()) {
       this.drawTank(t, pose);
-      this.scene.drawCover(g, pose);
+      if (view && isLit)
+        scene.drawCover(g, pose, () => {
+          this.lights.drawWalls(g, view, i, pose);
+        });
+      else scene.drawCover(g, pose);
     }
     for (const { t, pose } of poses) if (t.ghost) this.drawGhost(t, pose);
     this.drawFlags(living);
     effects.draw(g);
-    if (!isCalm()) this.scene.drawAir(g, this.clock);
+    if (!isCalm()) scene.drawAir(g, time);
+    if (view && hasWeather) weather.sky(g, view, time);
     this.drawNames(living, 1 - cue); // the cue says it louder
     effects.drawLabels(g);
     if (own.length && dim > 0)
@@ -328,22 +390,29 @@ export class Renderer {
     return Math.floor(this.clock * hz) % 2 === 1;
   }
 
-  /** Water where rings of the arena are gone, and a blinking one where the next will go. */
-  private drawZone(): void {
-    const { g, session } = this;
-    if (!session) return;
-    const zone = zoneOf(session.state.config);
-    const time = zoneTime(session.state);
-    const closed = closedRings(zone, time);
-    const unsafe = unsafeRings(zone, time);
-    if (unsafe > closed) {
-      traceRing(g, this.facing, closed, unsafe);
-      g.globalAlpha = this.blink(5) ? 0.5 : 0.25;
-      g.fillStyle = ART.mineArmed;
-      g.fill("evenodd");
-      g.globalAlpha = 1;
-    }
-    if (closed > 0) this.scene.drawWater(g, closed, isCalm() ? 0 : this.clock);
+  private get rings(): { closed: number; unsafe: number } {
+    const state = this.session?.state;
+    if (!state) return { closed: 0, unsafe: 0 };
+    const [zone, time] = [zoneOf(state.config), zoneTime(state)];
+    return { closed: closedRings(zone, time), unsafe: unsafeRings(zone, time) };
+  }
+
+  /** Where rings of the arena are gone. */
+  private drawWater(): void {
+    const { closed } = this.rings;
+    if (closed > 0) this.scene.drawWater(this.g, closed, isCalm() ? 0 : this.clock);
+  }
+
+  /** It blinks where the next ring will go, as bright in the shade as anywhere. */
+  private drawWarning(): void {
+    const { g } = this;
+    const { closed, unsafe } = this.rings;
+    if (unsafe <= closed) return;
+    traceRing(g, this.facing, closed, unsafe);
+    g.globalAlpha = this.blink(5) ? 0.5 : 0.25;
+    g.fillStyle = ART.mineArmed;
+    g.fill("evenodd");
+    g.globalAlpha = 1;
   }
 
   /** Where a tank is about to land: a ring that closes in, in the colour of the tank. */
@@ -448,22 +517,21 @@ export class Renderer {
   private drawBullets(): void {
     const { g, session } = this;
     if (!session) return;
-    const smoke = (x: number, y: number, i: number) => {
-      const at = this.facing.at({ x, y });
-      dot(g, at.x, at.y, 3 - i * 0.7, `rgba(255,255,255,${0.95 - i * 0.22})`);
-    };
     for (const b of session.state.bullets) {
       const { x, y } = interpolate(
         session.previous.get(poseKey.bullet(b.id)),
         { x: b.x, y: b.y, a: 0 },
         session.alpha,
       );
-      [0.03, 0.055, 0.078].forEach((lag, i) => {
-        if (b.age > lag) smoke(x - b.vx * lag, y - b.vy * lag, i);
-      });
-      const at = this.facing.at({ x, y });
-      dot(g, at.x, at.y, 4.2, OUTLINE, 1.5, ART.white);
-      dot(g, at.x - 1.3, at.y - 1.4, 1.2, ART.white);
+      // It cannot reach back further than where it was fired.
+      const lag = Math.min(TAIL, b.age);
+      const owner = session.state.tanks.find((t) => t.id === b.owner);
+      paintShell(
+        g,
+        this.facing.at({ x, y }),
+        this.facing.at({ x: x - b.vx * lag, y: y - b.vy * lag }),
+        owner?.color ?? ART.gold,
+      );
     }
   }
 
@@ -594,10 +662,11 @@ export class Renderer {
     g.scale(TANK_SCALE, TANK_SCALE);
     // Just lost a life and cannot lose another yet.
     if (t.buffs.safe > 0 && this.blink(8)) g.globalAlpha = 0.35;
-    ellipse(g, 4, 6, 20, 16, this.shade);
     g.rotate(pose.a);
     paintTank(g, t.color, {
-      flash: (v?.flash ?? 0) > 0,
+      turn: pose.a,
+      hurt: this.session ? maxLives(this.session.state.config) - t.lives : 0,
+      kick: (v?.recoil ?? 0) / RECOIL_TIME,
       tread: v?.driven ?? 0,
       ...this.lookOf(t),
     });
@@ -605,12 +674,22 @@ export class Renderer {
     this.drawSpinEffects(t, pose);
     const { shield } = t.buffs;
     if (shield > SHIELD_WARNING || (shield > 0 && this.blink(10))) {
-      const r = 29 + Math.sin(this.clock * 6);
-      dot(g, pose.x, pose.y, r, ART.shieldGlow, 3, powerup("shield").color);
-      g.lineCap = "round";
-      g.beginPath();
-      g.arc(pose.x, pose.y, r - 6, 3.5, 4.2);
-      paint(g, null, 4, ART.white);
+      g.save();
+      g.translate(pose.x, pose.y - DOME.up);
+      paintDome(g, DOME.r + Math.sin(this.clock * 6) * 0.7, powerup("shield").color);
+      g.restore();
+    }
+  }
+
+  /** On the ground, so that a wall in front hides them. */
+  private drawShadows(living: readonly { pose: Pose }[]): void {
+    const { g } = this;
+    for (const { pose } of living) {
+      g.save();
+      g.translate(pose.x, pose.y);
+      g.scale(TANK_SCALE, TANK_SCALE);
+      paintShadow(g, pose.a, this.shade);
+      g.restore();
     }
   }
 
@@ -672,7 +751,7 @@ export class Renderer {
     return {
       ...{ id: t.id, x, y, own: this.isOwn(t) },
       ...{ w: g.measureText(t.name).width + 15 + mark, h: size + 7 },
-      gap: t.buffs.shield > 0 ? 35 : 33,
+      gap: t.buffs.shield > 0 ? 38 : 35,
     };
   }
 

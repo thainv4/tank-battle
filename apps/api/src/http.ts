@@ -69,7 +69,7 @@ export const UserId = createParamDecorator((_: unknown, context: ExecutionContex
 });
 
 const OPENS_ACCOUNT = "opens-account";
-/** Marks endpoints that can open accounts; each address may only do that so often. */
+/** Marks endpoints that open accounts or let people into them; limited per address. */
 export const OpensAccount = () => SetMetadata(OPENS_ACCOUNT, true);
 export const opensAccount = (context: ExecutionContext): boolean =>
   Reflect.getMetadata(OPENS_ACCOUNT, context.getHandler()) === true;

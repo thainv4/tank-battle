@@ -6,7 +6,7 @@ export interface ApiConfig {
   serviceToken: string;
   /** OAuth client id; empty = no signing in with Google. */
   googleClientId: string;
-  /** Accounts one address may open or link per minute. */
+  /** How often one address may open, sign in to or link an account per minute, each. */
   accountsPerMinute: number;
   /** Pages on other hosts that may call us. */
   corsOrigins: string[];

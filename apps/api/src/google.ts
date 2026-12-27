@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
-/** The Google account behind an ID token, or null when the token is not valid for us. */
-export type VerifyGoogle = (idToken: string) => Promise<{ sub: string; name: string } | null>;
+/** The id of the Google account behind an ID token, or null when the token is not valid for us. */
+export type VerifyGoogle = (idToken: string) => Promise<string | null>;
 
 const KEYS = new URL("https://www.googleapis.com/oauth2/v3/certs");
 const ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
@@ -13,9 +13,7 @@ export function googleVerifier(clientId: string): VerifyGoogle {
   return async (idToken) => {
     try {
       const { payload } = await jwtVerify(idToken, keys, { issuer: ISSUERS, audience: clientId });
-      const { sub, given_name: given, name } = payload;
-      if (!sub) return null;
-      return { sub, name: [given, name].find((n) => typeof n === "string") ?? "" };
+      return payload.sub ?? null;
     } catch {
       return null;
     }

@@ -139,6 +139,13 @@ server gửi snapshot nén 20 Hz bằng message riêng (không dùng `@colyseus/
 - [x] **4.4** Trang bảng xếp hạng, hồ sơ, lịch sử trận ở client.
   *Xong khi:* các trang dùng được trên điện thoại 390px và iPad (như 2.8).
 - [x] **4.5** Trang chính sách quyền riêng tư (`privacy.html`), có link ở menu và hồ sơ; Google cần nó để mở đăng nhập cho mọi người.
+- [x] **4.6** Đăng ký và đăng nhập bằng tên đăng nhập + mật khẩu (scrypt). Đăng ký là nâng cấp tài khoản khách trên máy nên giữ
+  điểm và lịch sử. Google chỉ là liên kết, không bắt buộc và không tự mở tài khoản mới; ai trước đây chỉ có Google vẫn
+  đăng nhập được và đặt thêm được mật khẩu.
+  *Xong khi:* E2E đăng ký, đăng xuất, đăng nhập lại ở desktop và 390px; tên trùng và mật khẩu sai được báo rõ.
+- [x] **4.7** Đổi mật khẩu trong Hồ sơ (phải nhập mật khẩu hiện tại) và quên mật khẩu (xác nhận bằng Google đã liên kết, vì game
+  không giữ email). Cả hai đều đăng xuất các máy khác.
+  *Xong khi:* mật khẩu cũ và phiên cũ hết dùng được; E2E cả hai luồng ở desktop và 390px.
 
 ## Phase 5 — Mở rộng tuỳ chọn
 

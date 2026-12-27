@@ -43,6 +43,8 @@ export default defineConfig({
       env: {
         VITE_SERVER_URL: `http://localhost:${SERVER_PORT}`,
         VITE_API_URL: API,
+        // Shows the Google buttons; the tests put their own in place of Google's script.
+        VITE_GOOGLE_CLIENT_ID: "e2e",
       },
       port: PORT,
       reuseExistingServer: false,

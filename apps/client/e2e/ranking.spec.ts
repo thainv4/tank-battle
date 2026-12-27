@@ -28,6 +28,38 @@ async function report(request: APIRequestContext, winner: SignedIn, loser: Signe
   expect((await request.post(`${API}/internal/matches`, { data, headers })).status()).toBe(204);
 }
 
+/** Google's library, with a button that says yes at once. */
+const FAKE_GOOGLE = `{
+  let answer;
+  const renderButton = (parent) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Google";
+    button.onclick = () => answer({ credential: "from Google" });
+    parent.append(button);
+  };
+  window.google = { accounts: { id: { initialize: (o) => (answer = o.callback), renderButton } } };
+}`;
+test.beforeEach(({ page }) =>
+  page.route("https://accounts.google.com/**", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: FAKE_GOOGLE }),
+  ),
+);
+
+/** Somebody with a username, who has never been on the page's device. */
+async function member(request: APIRequestContext, password: string) {
+  const username = `an_${randomUUID().slice(0, 8)}`;
+  const guest = (await (
+    await request.post(`${API}/auth/guest`, { data: { name: "An" } })
+  ).json()) as NewSession;
+  const registered = await request.post(`${API}/auth/register`, {
+    data: { username, password },
+    headers: { authorization: `Bearer ${guest.access}` },
+  });
+  expect(registered.status()).toBe(201);
+  return { username, refresh: guest.refresh };
+}
+
 test("the menu and the profile lead to the privacy policy", async ({ page }, info) => {
   await page.goto("/");
   await page.locator("#menu .policy").click();
@@ -100,6 +132,147 @@ test("a guest's profile fills with matches and leads to the leaderboard", async 
   await expect(page.locator("#profileName")).toHaveText(name);
   await back(page).click();
   await expect(page.locator("#board .me")).toBeVisible();
+});
+
+test("one registers, signs out and signs in again", async ({ page }, info) => {
+  const username = `an_${randomUUID().slice(0, 8)}`;
+  const profile = async () => {
+    await page.getByRole("button", { name: "Hồ sơ" }).click();
+    await expect(page.locator("#profileName")).not.toBeEmpty();
+  };
+  const dialog = page.getByRole("dialog");
+  const note = dialog.getByRole("alert");
+  await page.goto("/");
+  await profile();
+  const name = await page.locator("#profileName").innerText();
+
+  await page.getByRole("button", { name: "Đăng ký" }).click();
+  await dialog.getByLabel("Tên đăng nhập").fill("Thái");
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("mat khau 1");
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 2");
+  await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(note).toContainText("chữ không dấu");
+  await dialog.getByLabel("Tên đăng nhập").fill(username.toUpperCase());
+  await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(note).toContainText("chưa giống nhau");
+  await noSidewaysScroll(page);
+  await info.attach("register", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 1");
+  await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page.locator("#accountInfo")).toContainText(username);
+  await expect(page.locator("#profileName")).toHaveText(name);
+  await info.attach("account", { body: await page.screenshot(), contentType: "image/png" });
+
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page.locator("#menu")).toBeVisible();
+  await profile();
+  await expect(page.locator("#accountInfo")).toContainText("tài khoản khách");
+
+  // The name is taken now, and the way to the other form is right there.
+  await page.getByRole("button", { name: "Đăng ký" }).click();
+  await dialog.getByLabel("Tên đăng nhập").fill(username);
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("mat khau 3");
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 3");
+  await page.keyboard.press("Enter");
+  await expect(note).toContainText("đã có người dùng");
+  await dialog.getByRole("button", { name: "Đã có tài khoản?" }).click();
+  await dialog.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(note).toContainText("Sai tên đăng nhập hoặc mật khẩu");
+  await info.attach("login", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("mat khau 1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#accountInfo")).toContainText(username);
+  await expect(page.locator("#profileName")).toHaveText(name);
+});
+
+test("one changes the password, and other devices have to sign in again", async ({
+  page,
+  request,
+}, info) => {
+  const { username, refresh } = await member(request, "mat khau 1");
+  const login = async (password: string) =>
+    (await request.post(`${API}/auth/login`, { data: { username, password } })).status();
+  const dialog = page.getByRole("dialog");
+  const note = dialog.getByRole("alert");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Hồ sơ" }).click();
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await dialog.getByLabel("Tên đăng nhập").fill(username);
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("mat khau 1");
+  await page.keyboard.press("Enter");
+
+  await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
+  // Google is not linked, so it cannot help here.
+  await expect(dialog.getByRole("button", { name: "Quên mật khẩu?" })).toBeHidden();
+  await dialog.getByLabel("Mật khẩu hiện tại").fill("mat khau sai");
+  await dialog.getByLabel("Mật khẩu mới").fill("mat khau 2");
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 2");
+  await page.keyboard.press("Enter");
+  await expect(note).toContainText("Mật khẩu hiện tại chưa đúng");
+  await noSidewaysScroll(page);
+  await info.attach("change", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog.getByLabel("Mật khẩu hiện tại").fill("mat khau 1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#profileNote")).toHaveText("Đã đổi mật khẩu.");
+  await expect(page.locator("#accountInfo")).toContainText(username);
+  await info.attach("changed", { body: await page.screenshot(), contentType: "image/png" });
+
+  expect([await login("mat khau 1"), await login("mat khau 2")]).toEqual([401, 201]);
+  const other = await request.post(`${API}/auth/refresh`, { data: { refresh } });
+  expect(other.status()).toBe(401);
+  await page.reload();
+  await page.getByRole("button", { name: "Hồ sơ" }).click();
+  await expect(page.locator("#accountInfo")).toContainText(username);
+});
+
+test("who forgot the password sets a new one with Google", async ({ page, request }, info) => {
+  const { username } = await member(request, "mat khau 1");
+  const login = (password: string) =>
+    request.post(`${API}/auth/login`, { data: { username, password } });
+  const headers = { "access-control-allow-origin": "*" };
+  // The service cannot check a made-up Google account, so this part of it is played here.
+  let known = false;
+  await page.route(`${API}/auth/google`, async (route) => {
+    if (known) await route.fulfill({ response: await login("mat khau 1"), headers });
+    else await route.fulfill({ status: 404, json: {}, headers });
+  });
+  await page.route(`${API}/auth/reset`, async (route) => {
+    const sent = route.request().postDataJSON() as { credential: string; password: string };
+    expect(sent.credential).toBe("from Google");
+    const { access } = (await (await login("mat khau 1")).json()) as NewSession;
+    const response = await request.put(`${API}/me/password`, {
+      data: { current: "mat khau 1", password: sent.password },
+      headers: { authorization: `Bearer ${access}` },
+    });
+    await route.fulfill({ response, headers });
+  });
+
+  const dialog = page.getByRole("dialog");
+  const google = dialog.getByRole("button", { name: "Google" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Hồ sơ" }).click();
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await info.attach("login", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog.getByRole("button", { name: "Quên mật khẩu?" }).click();
+  await dialog.getByRole("button", { name: "Quay lại" }).click();
+  await expect(dialog.getByLabel("Tên đăng nhập")).toBeVisible();
+  await dialog.getByRole("button", { name: "Quên mật khẩu?" }).click();
+  await google.click();
+  await expect(dialog.getByRole("alert")).toContainText("chưa liên kết");
+  await noSidewaysScroll(page);
+  await info.attach("forgot", { body: await page.screenshot(), contentType: "image/png" });
+  known = true;
+  await google.click();
+
+  await expect(dialog).toContainText(`Tên đăng nhập của bạn: ${username}`);
+  await dialog.getByLabel("Mật khẩu mới").fill("mat khau 2");
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 2");
+  await info.attach("reset", { body: await page.screenshot(), contentType: "image/png" });
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#profileNote")).toHaveText("Đã đặt mật khẩu mới.");
+  await expect(page.locator("#accountInfo")).toContainText(username);
+  expect((await login("mat khau 1")).status()).toBe(401);
+  expect((await login("mat khau 2")).status()).toBe(201);
 });
 
 test("the profile opened from the menu leads back there", async ({ page }) => {

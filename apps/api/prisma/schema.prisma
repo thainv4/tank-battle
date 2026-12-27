@@ -8,12 +8,16 @@ datasource db {
   provider = "postgresql"
 }
 
-/// A person. Guests have no Google account; their refresh token is all that ties them to the row.
+/// A person. Guests have no username; their refresh token is all that ties them to the row.
 model User {
-  id        String        @id @default(uuid()) @db.Uuid
-  name      String        @db.VarChar(64)
-  googleSub String?       @unique
-  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String        @db.VarChar(64)
+  /// In lower case. Set together with `passwordHash`, see src/passwords.ts.
+  username     String?       @unique @db.VarChar(20)
+  passwordHash String?       @db.VarChar(255)
+  /// Optional second way in. Accounts from before there were passwords may have only this one.
+  googleSub    String?       @unique
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
   /// Chosen items, see `LOOKS` in packages/protocol.
   model     String        @default("plain") @db.VarChar(16)
   pattern   String        @default("plain") @db.VarChar(16)

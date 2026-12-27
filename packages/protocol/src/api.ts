@@ -6,7 +6,9 @@ import type { Look } from "./looks.ts";
 export interface Account {
   id: string;
   name: string;
-  /** Signed in with Google; guests lose their account with the browser's storage. */
+  /** What to sign in with. Guests have none: they lose their account with the browser's storage. */
+  username: string | null;
+  /** A Google account opens this one as well. */
   linked: boolean;
   rating: number;
   look: Look;

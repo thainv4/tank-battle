@@ -1,5 +1,6 @@
 export * from "./achievements.ts";
 export * from "./api.ts";
+export * from "./credentials.ts";
 export * from "./input.ts";
 export * from "./looks.ts";
 export * from "./messages.ts";

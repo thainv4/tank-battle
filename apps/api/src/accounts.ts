@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -7,10 +8,10 @@ import {
   HttpCode,
   Inject,
   Injectable,
+  NotFoundException,
   Patch,
   Post,
   Put,
-  Req,
   UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
@@ -20,6 +21,9 @@ import {
   NAME_MAX,
   parseLook,
   parseName,
+  parseUsername,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
   type Account,
   type Look,
   type LookSlot,
@@ -27,14 +31,15 @@ import {
   type SignedIn,
 } from "@tank/protocol";
 import { Transform } from "class-transformer";
-import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from "class-validator";
-import type { Request } from "express";
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 import { Database } from "./database.ts";
 import { START_RATING } from "./elo.ts";
+import { Prisma } from "./generated/client.ts";
 import type { VerifyGoogle } from "./google.ts";
-import { bearer, OpensAccount, SignedInGuard, UserId, valid } from "./http.ts";
+import { OpensAccount, SignedInGuard, UserId, valid } from "./http.ts";
 import { Matches } from "./matches.ts";
 import { randomName } from "./names.ts";
+import { checkPassword, hashPassword } from "./passwords.ts";
 import { AccessTokens, hashToken, newRefreshToken } from "./tokens.ts";
 
 export const VERIFY_GOOGLE = Symbol("VERIFY_GOOGLE");
@@ -49,6 +54,24 @@ class GuestDto {
   @IsString()
   @MaxLength(NAME_MAX * 4)
   name?: string;
+}
+class PasswordDto {
+  @IsString()
+  @MinLength(PASSWORD_MIN)
+  @MaxLength(PASSWORD_MAX)
+  password!: string;
+}
+class ChangePasswordDto extends PasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(PASSWORD_MAX)
+  current!: string;
+}
+class CredentialsDto extends PasswordDto {
+  @Transform(({ value }: { value: unknown }) => parseUsername(value) ?? "")
+  @IsString()
+  @IsNotEmpty()
+  username!: string;
 }
 class RenameDto {
   @cleanName
@@ -81,10 +104,21 @@ class GoogleDto {
   @MaxLength(4096)
   credential!: string;
 }
+class ResetPasswordDto extends PasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4096)
+  credential!: string;
+}
 
-type UserRow = { id: string; name: string; googleSub: string | null } & Record<LookSlot, string> & {
-    rating: { value: number } | null;
-  };
+type UserRow = {
+  id: string;
+  name: string;
+  username: string | null;
+  passwordHash: string | null;
+  googleSub: string | null;
+  rating: { value: number } | null;
+} & Record<LookSlot, string>;
 const WITH_RATING = { rating: { select: { value: true } } } as const;
 
 @Injectable()
@@ -107,27 +141,61 @@ export class Accounts {
   }
 
   async guest(name: string | undefined): Promise<NewSession> {
-    return this.newSession(await this.create({ name: name || randomName() }));
-  }
-
-  /** Sign in with Google. `current`: the guest on this device, who keeps rating and history. */
-  async google(credential: string, current: string | null): Promise<NewSession> {
-    const person = await this.verifyGoogle(credential);
-    if (!person) throw new UnauthorizedException("Google did not confirm this sign-in");
-    const known = await this.db.user.findUnique({
-      where: { googleSub: person.sub },
+    const user = await this.db.user.create({
+      data: { name: name || randomName(), rating: { create: {} } },
       include: WITH_RATING,
     });
-    if (known) return this.newSession(known);
-    if (current !== null) {
-      const { count } = await this.db.user.updateMany({
-        where: { id: current, googleSub: null },
-        data: { googleSub: person.sub },
-      });
-      if (count) return this.newSession(await this.find(current));
-    }
-    const name = parseName(person.name) ?? randomName();
-    return this.newSession(await this.create({ name, googleSub: person.sub }));
+    return this.newSession(user);
+  }
+
+  /** Give an account its username and password; it keeps name, rating and history. */
+  async register(id: string, { username, password }: CredentialsDto): Promise<SignedIn> {
+    const passwordHash = await hashPassword(password);
+    const { count } = await this.db.user
+      .updateMany({ where: { id, username: null }, data: { username, passwordHash } })
+      .catch(taken("This username is taken"));
+    const user = await this.find(id);
+    if (!count) throw new ForbiddenException("This account already has a username");
+    return this.signedIn(user);
+  }
+
+  async login({ username, password }: CredentialsDto): Promise<NewSession> {
+    const user = await this.db.user.findUnique({ where: { username }, include: WITH_RATING });
+    const right = await checkPassword(password, user?.passwordHash ?? null);
+    if (!user || !right) throw new UnauthorizedException("Wrong username or password");
+    return this.newSession(user);
+  }
+
+  /** Sign in with a Google account that was linked before; it never opens an account. */
+  async google(credential: string): Promise<NewSession> {
+    return this.newSession(await this.findByGoogle(credential));
+  }
+
+  /** Every other device has to sign in again. */
+  async changePassword(id: string, { current, password }: ChangePasswordDto): Promise<NewSession> {
+    const { passwordHash } = await this.find(id);
+    if (!(await checkPassword(current, passwordHash)))
+      throw new ForbiddenException("Wrong current password");
+    return this.setPassword(id, password);
+  }
+
+  /** For who forgot the password: the linked Google account vouches for them instead. */
+  async resetPassword({ credential, password }: ResetPasswordDto): Promise<NewSession> {
+    const { id, username } = await this.findByGoogle(credential);
+    if (username === null) throw new ForbiddenException("This account has no username yet");
+    return this.setPassword(id, password);
+  }
+
+  /** Let a Google account open this account too. Guests have to register first. */
+  async linkGoogle(id: string, credential: string): Promise<SignedIn> {
+    const googleSub = await this.googleSub(credential);
+    const { count } = await this.db.user
+      .updateMany({ where: { id, username: { not: null }, googleSub: null }, data: { googleSub } })
+      .catch(taken("This Google account is linked to another account"));
+    const user = await this.find(id);
+    if (!count && user.googleSub !== googleSub)
+      throw new ForbiddenException("This account cannot be linked");
+    return this.signedIn(user);
   }
 
   /** A new access token for a device; keeps the device signed in for longer. */
@@ -169,8 +237,27 @@ export class Accounts {
     return toAccount(await this.find(id));
   }
 
-  private create(data: { name: string; googleSub?: string }): Promise<UserRow> {
-    return this.db.user.create({ data: { ...data, rating: { create: {} } }, include: WITH_RATING });
+  private async setPassword(id: string, password: string): Promise<NewSession> {
+    const passwordHash = await hashPassword(password);
+    // Whoever knew the old password must not stay signed in.
+    await this.db.$transaction([
+      this.db.user.updateMany({ where: { id }, data: { passwordHash } }),
+      this.db.session.deleteMany({ where: { userId: id } }),
+    ]);
+    return this.newSession(await this.find(id));
+  }
+
+  private async findByGoogle(credential: string): Promise<UserRow> {
+    const googleSub = await this.googleSub(credential);
+    const user = await this.db.user.findUnique({ where: { googleSub }, include: WITH_RATING });
+    if (!user) throw new NotFoundException("No account is linked to this Google account");
+    return user;
+  }
+
+  private async googleSub(credential: string): Promise<string> {
+    const sub = await this.verifyGoogle(credential);
+    if (sub === null) throw new UnauthorizedException("Google did not confirm this sign-in");
+    return sub;
   }
 
   private async find(id: string): Promise<UserRow> {
@@ -195,10 +282,19 @@ export class Accounts {
   }
 }
 
+/** For `catch`: a value that has to be unique belongs to somebody else. */
+function taken(message: string): (error: unknown) => never {
+  return (error) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
+      throw new ConflictException(message);
+    throw error;
+  };
+}
+
 function toAccount(user: UserRow): Account {
-  const { id, name, googleSub, rating } = user;
+  const { id, name, username, googleSub, rating } = user;
   return {
-    ...{ id, name, linked: googleSub !== null, rating: rating?.value ?? START_RATING },
+    ...{ id, name, username, linked: googleSub !== null, rating: rating?.value ?? START_RATING },
     look: parseLook(user),
   };
 }
@@ -210,11 +306,9 @@ function sessionEnd(): Date {
 @Controller()
 export class AccountsController {
   private readonly accounts: Accounts;
-  private readonly tokens: AccessTokens;
 
-  constructor(@Inject(Accounts) accounts: Accounts, @Inject(AccessTokens) tokens: AccessTokens) {
+  constructor(@Inject(Accounts) accounts: Accounts) {
     this.accounts = accounts;
-    this.tokens = tokens;
   }
 
   @Post("auth/guest")
@@ -223,13 +317,33 @@ export class AccountsController {
     return this.accounts.guest(name);
   }
 
+  /** For the guest on this device, who has to be signed in. */
+  @Post("auth/register")
+  @OpensAccount()
+  @UseGuards(SignedInGuard)
+  register(
+    @UserId() id: string,
+    @Body(valid(CredentialsDto)) credentials: CredentialsDto,
+  ): Promise<SignedIn> {
+    return this.accounts.register(id, credentials);
+  }
+
+  @Post("auth/login")
+  @OpensAccount()
+  login(@Body(valid(CredentialsDto)) credentials: CredentialsDto): Promise<NewSession> {
+    return this.accounts.login(credentials);
+  }
+
   @Post("auth/google")
   @OpensAccount()
-  async google(
-    @Body(valid(GoogleDto)) { credential }: GoogleDto,
-    @Req() request: Request,
-  ): Promise<NewSession> {
-    return this.accounts.google(credential, await this.tokens.verify(bearer(request)));
+  google(@Body(valid(GoogleDto)) { credential }: GoogleDto): Promise<NewSession> {
+    return this.accounts.google(credential);
+  }
+
+  @Post("auth/reset")
+  @OpensAccount()
+  resetPassword(@Body(valid(ResetPasswordDto)) reset: ResetPasswordDto): Promise<NewSession> {
+    return this.accounts.resetPassword(reset);
   }
 
   @Post("auth/refresh")
@@ -254,6 +368,26 @@ export class AccountsController {
   @UseGuards(SignedInGuard)
   dress(@UserId() id: string, @Body(valid(LookDto)) look: LookDto): Promise<SignedIn> {
     return this.accounts.dress(id, look);
+  }
+
+  @Put("me/password")
+  @OpensAccount()
+  @UseGuards(SignedInGuard)
+  changePassword(
+    @UserId() id: string,
+    @Body(valid(ChangePasswordDto)) change: ChangePasswordDto,
+  ): Promise<NewSession> {
+    return this.accounts.changePassword(id, change);
+  }
+
+  @Put("me/google")
+  @OpensAccount()
+  @UseGuards(SignedInGuard)
+  linkGoogle(
+    @UserId() id: string,
+    @Body(valid(GoogleDto)) { credential }: GoogleDto,
+  ): Promise<SignedIn> {
+    return this.accounts.linkGoogle(id, credential);
   }
 
   @Patch("me")

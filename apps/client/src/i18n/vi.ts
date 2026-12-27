@@ -230,15 +230,47 @@ export const vi = {
     rank: "Hạng",
     games: "Trận",
     winRate: "Thắng",
-    guest:
-      "Bạn đang chơi bằng tài khoản khách, chỉ có trên máy này. Đăng nhập Google để giữ điểm và chơi tiếp trên máy khác.",
-    guestOnly:
-      "Bạn đang chơi bằng tài khoản khách: điểm được giữ trên máy này, xoá dữ liệu trình duyệt là mất.",
-    linked: "Đã đăng nhập bằng Google.",
-    googleFailed: "Chưa đăng nhập Google được, thử lại nhé.",
     won: "Thắng trận",
     place: (place: number, of: number) => `Hạng ${place}/${of}`,
     length: (s: number) => (s < 60 ? `${s} giây` : `${Math.round(s / 60)} phút`),
+  },
+
+  auth: {
+    guest:
+      "Bạn đang chơi bằng tài khoản khách, chỉ có trên máy này. Đăng ký để giữ điểm và chơi tiếp trên máy khác.",
+    signedIn: (username: string) => `Tên đăng nhập: ${username}`,
+    onlyGoogle:
+      "Bạn đang đăng nhập bằng Google. Tạo tên đăng nhập và mật khẩu để vào được cả khi không có Google.",
+    linked: "Đã liên kết với Google.",
+    mayLink:
+      "Liên kết Google để đăng nhập nhanh hơn, và để vào lại nếu quên mật khẩu. Không bắt buộc.",
+    linkFailed: "Chưa liên kết Google được, thử lại nhé.",
+    linkTaken: "Tài khoản Google này đã liên kết với một tài khoản khác.",
+    login: { title: "Đăng nhập", submit: "Đăng nhập" },
+    register: {
+      title: "Đăng ký",
+      submit: "Tạo tài khoản",
+      hint: "Tên trong game, điểm và lịch sử trận trên máy này được giữ nguyên.",
+    },
+    secure: {
+      title: "Tạo mật khẩu",
+      submit: "Lưu",
+      hint: "Sau này bạn đăng nhập bằng tên và mật khẩu này, hoặc bằng Google như trước.",
+    },
+    leavesGuest:
+      "Điểm và lịch sử của tài khoản khách trên máy này không chuyển sang tài khoản bạn đăng nhập. Muốn giữ thì hãy đăng ký.",
+    toRegister: "Chưa có tài khoản? Đăng ký",
+    toLogin: "Đã có tài khoản? Đăng nhập",
+    badUsername: "Tên đăng nhập cần 3–20 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới.",
+    shortPassword: "Mật khẩu cần ít nhất 8 ký tự.",
+    unequal: "Hai lần nhập mật khẩu chưa giống nhau.",
+    taken: "Tên đăng nhập này đã có người dùng, chọn tên khác nhé.",
+    wrong: "Sai tên đăng nhập hoặc mật khẩu.",
+    tooFast: "Bạn thử hơi nhanh, chờ một phút rồi thử lại nhé.",
+    googleFailed: "Chưa đăng nhập Google được, thử lại nhé.",
+    googleUnknown:
+      "Tài khoản Google này chưa liên kết với tài khoản nào. Hãy đăng ký, rồi liên kết Google trong Hồ sơ.",
+    sending: "Đang gửi…",
   },
 
   online: {

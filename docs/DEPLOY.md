@@ -95,6 +95,9 @@ Trình duyệt lưu đăng nhập riêng cho từng tên miền, nên người c
 
 ## Đăng nhập Google (tuỳ chọn)
 
+Người chơi đăng ký bằng tên đăng nhập và mật khẩu, không cần cấu hình gì. Google chỉ là cách đăng nhập thêm, liên kết
+vào tài khoản đã đăng ký.
+
 1. Vào [Google Cloud Console](https://console.cloud.google.com/apis/credentials), tạo
    **OAuth client ID** loại *Web application*.
 2. Thêm `https://<tên miền>` vào **Authorized JavaScript origins**.
@@ -107,7 +110,7 @@ Trình duyệt lưu đăng nhập riêng cho từng tên miền, nên người c
 
 Đổi những gì game lưu về người chơi thì sửa cả `apps/client/public/privacy.html`.
 
-Để trống thì game chỉ có tài khoản khách.
+Để trống thì game không hiện nút Google.
 
 ## Trông coi
 

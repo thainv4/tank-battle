@@ -21,6 +21,7 @@ import {
   encodeSnapshot,
   parseInput,
   parseName,
+  parseUsername,
   LOOK_SLOTS,
   LOOKS,
   mayWear,
@@ -215,6 +216,12 @@ describe("room options", () => {
     expect(parseName("😀".repeat(40))).toBe("😀".repeat(16));
     for (const bad of [undefined, 5, "", "  ", "\u200b"]) expect(parseName(bad)).toBeNull();
   });
+});
+
+test("usernames ignore case and take only plain letters, digits and _", () => {
+  expect(parseUsername(" Thai_99 ")).toBe("thai_99");
+  for (const bad of [undefined, 5, "", "ab", "a".repeat(21), "thái", "a b c", "a@b.c"])
+    expect(parseUsername(bad)).toBeNull();
 });
 
 test("looks: unknown items become plain ones, and every item can be earned", () => {

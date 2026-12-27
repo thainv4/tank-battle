@@ -39,10 +39,7 @@ beforeAll(async () => {
     },
     database: db,
     // "google:<sub>" stands for a valid ID token of that person.
-    verifyGoogle: (token) =>
-      Promise.resolve(
-        token.startsWith("google:") ? { sub: token.slice(7), name: "Ngọc Google" } : null,
-      ),
+    verifyGoogle: (token) => Promise.resolve(token.startsWith("google:") ? token.slice(7) : null),
   });
   await api.listen(0, "127.0.0.1");
   url = await api.getUrl();
@@ -85,6 +82,14 @@ async function call<T = unknown>(
 const guest = async (name: string) =>
   (await call<NewSession>("POST", "/auth/guest", { name })).body;
 
+const PASSWORD = "mật khẩu dài";
+const register = (who: NewSession, username: string, password = PASSWORD) =>
+  call<SignedIn>("POST", "/auth/register", { username, password }, who.access);
+const login = (username: string, password = PASSWORD) =>
+  call<NewSession>("POST", "/auth/login", { username, password });
+const link = (who: SignedIn, sub: string) =>
+  call<SignedIn>("PUT", "/me/google", { credential: `google:${sub}` }, who.access);
+
 function player(who: NewSession | null, place: number, more: Partial<PlayerResult> = {}) {
   return {
     userId: who?.account.id ?? null,
@@ -114,7 +119,7 @@ describe("accounts", () => {
   it("opens a guest account whose token the game server accepts", async () => {
     const { status, body } = await call<NewSession>("POST", "/auth/guest", { name: "  An  " });
     expect(status).toBe(201);
-    expect(body.account).toMatchObject({ name: "An", linked: false, rating: 1000 });
+    expect(body.account).toMatchObject({ name: "An", username: null, linked: false, rating: 1000 });
 
     const { payload } = await jwtVerify(body.access, new TextEncoder().encode(JWT_SECRET), {
       issuer: TOKEN_ISSUER,
@@ -178,37 +183,92 @@ describe("accounts", () => {
     expect((await call("GET", "/me", undefined, expired)).status).toBe(401);
   });
 
-  it("turns the guest into a Google account and finds it from another device", async () => {
+  it("registers the guest, who keeps everything and gets in from another device", async () => {
     const me = await guest("An");
-    const linked = await call<NewSession>(
-      "POST",
-      "/auth/google",
-      { credential: "google:1" },
-      me.access,
-    );
-    expect(linked.body.account).toEqual({ ...me.account, linked: true });
+    await report(match([player(me, 1), player(await guest("Bình"), 2)]));
+    const { status, body } = await register(me, " An_99 ");
+    expect(status).toBe(201);
+    expect(body.account).toEqual({ ...me.account, username: "an_99", rating: 1016 });
+    // This device stays signed in with the token it had.
+    const { refresh } = me;
+    expect((await call("POST", "/auth/refresh", { refresh })).status).toBe(200);
 
-    const elsewhere = await call<NewSession>("POST", "/auth/google", { credential: "google:1" });
-    expect(elsewhere.body.account.id).toBe(me.account.id);
-
-    // Another guest signing in as the same person changes to that account.
-    const other = await guest("Bình");
-    const credential = { credential: "google:1" };
-    const moved = await call<NewSession>("POST", "/auth/google", credential, other.access);
-    expect(moved.body.account.id).toBe(me.account.id);
+    const elsewhere = await login("AN_99");
+    expect(elsewhere).toMatchObject({ status: 201, body: { account: body.account } });
+    expect(elsewhere.body.refresh).not.toBe(refresh);
+    const row = await db.user.findUniqueOrThrow({ where: { username: "an_99" } });
+    expect(row.passwordHash).toMatch(/^scrypt\$/);
+    expect(JSON.stringify(elsewhere.body)).not.toContain("scrypt");
   });
 
-  it("opens an account for a new Google user, never taking over a linked one", async () => {
-    const first = await call<NewSession>("POST", "/auth/google", { credential: "google:1" });
-    expect(first.body.account).toMatchObject({ name: "Ngọc Google", linked: true });
-    const second = await call<NewSession>(
-      "POST",
-      "/auth/google",
-      { credential: "google:2" },
-      first.body.access,
-    );
-    expect(second.body.account.id).not.toBe(first.body.account.id);
+  it("gives a username to one account only, and an account only one", async () => {
+    const [a, b] = [await guest("An"), await guest("Bình")];
+    const race = await Promise.all([register(a, "same"), register(b, "SAME")]);
+    expect(race.map((r) => r.status).sort()).toEqual([201, 409]);
+    const winner = race[0].status === 201 ? a : b;
+    expect((await register(winner, "other", "another password")).status).toBe(403);
+    expect((await login("same")).status).toBe(201);
+    expect((await login("other", "another password")).status).toBe(401);
+  });
+
+  it("does not tell a wrong password from an unknown username", async () => {
+    await register(await guest("An"), "an_99");
+    const wrong = await login("an_99", "wrong password");
+    expect(wrong).toEqual({
+      status: 401,
+      body: { statusCode: 401, message: "Wrong username or password" },
+    });
+    expect(await login("nobody")).toEqual(wrong);
+  });
+
+  it("refuses bad usernames, bad passwords and registering without an account", async () => {
+    const me = await guest("An");
+    for (const [username, password] of [
+      ["ab", PASSWORD],
+      ["thái", PASSWORD],
+      ["a".repeat(21), PASSWORD],
+      ["an_99", "1234567"],
+      ["an_99", "x".repeat(129)],
+    ] as const)
+      expect((await register(me, username, password)).status).toBe(400);
+    const nobody = await call("POST", "/auth/register", { username: "an_99", password: PASSWORD });
+    expect(nobody.status).toBe(401);
+  });
+
+  it("limits how often an address can guess a password", async () => {
+    const codes = [];
+    for (let i = 0; i < 11; i++) codes.push((await login("an_99", "guess number x")).status);
+    expect(codes).toEqual([...Array<number>(10).fill(401), 429]);
+  });
+
+  it("lets a linked Google account in, and never opens an account for one", async () => {
+    const google = (sub: string) =>
+      call<NewSession>("POST", "/auth/google", { credential: `google:${sub}` });
+    const me = await guest("An");
+    expect((await google("1")).status).toBe(404);
+    expect((await link(me, "1")).status).toBe(403); // a guest has to register first
+    await register(me, "an_99");
+    const linked = await link(me, "1");
+    expect(linked).toMatchObject({ status: 200, body: { account: { linked: true } } });
+    expect((await link(me, "1")).status).toBe(200);
+    expect((await link(me, "2")).status).toBe(403);
+    expect((await google("1")).body.account).toEqual(linked.body.account);
+    expect((await login("an_99")).status).toBe(201);
+
+    const other = await guest("Bình");
+    await register(other, "binh");
+    expect((await link(other, "1")).status).toBe(409);
+    expect(await db.user.count()).toBe(2);
     expect((await call("POST", "/auth/google", { credential: "nonsense" })).status).toBe(401);
+  });
+
+  it("keeps letting in people who only have Google, who can add a password", async () => {
+    const { account } = await guest("An");
+    await db.user.update({ where: { id: account.id }, data: { googleSub: "1" } });
+    const { body } = await call<NewSession>("POST", "/auth/google", { credential: "google:1" });
+    expect(body.account).toMatchObject({ id: account.id, username: null, linked: true });
+    expect((await register(body, "an_99")).body.account).toMatchObject({ linked: true });
+    expect((await login("an_99")).body.account.id).toBe(account.id);
   });
 
   it("refuses unknown and malformed fields with one shape of error", async () => {

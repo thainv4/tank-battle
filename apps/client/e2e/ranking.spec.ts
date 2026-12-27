@@ -102,6 +102,57 @@ test("a guest's profile fills with matches and leads to the leaderboard", async 
   await expect(page.locator("#board .me")).toBeVisible();
 });
 
+test("one registers, signs out and signs in again", async ({ page }, info) => {
+  const username = `an_${randomUUID().slice(0, 8)}`;
+  const profile = async () => {
+    await page.getByRole("button", { name: "Hồ sơ" }).click();
+    await expect(page.locator("#profileName")).not.toBeEmpty();
+  };
+  const dialog = page.getByRole("dialog");
+  const note = dialog.getByRole("alert");
+  await page.goto("/");
+  await profile();
+  const name = await page.locator("#profileName").innerText();
+
+  await page.getByRole("button", { name: "Đăng ký" }).click();
+  await dialog.getByLabel("Tên đăng nhập").fill("Thái");
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("mat khau 1");
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 2");
+  await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(note).toContainText("chữ không dấu");
+  await dialog.getByLabel("Tên đăng nhập").fill(username.toUpperCase());
+  await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(note).toContainText("chưa giống nhau");
+  await noSidewaysScroll(page);
+  await info.attach("register", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 1");
+  await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page.locator("#accountInfo")).toContainText(username);
+  await expect(page.locator("#profileName")).toHaveText(name);
+  await info.attach("account", { body: await page.screenshot(), contentType: "image/png" });
+
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page.locator("#menu")).toBeVisible();
+  await profile();
+  await expect(page.locator("#accountInfo")).toContainText("tài khoản khách");
+
+  // The name is taken now, and the way to the other form is right there.
+  await page.getByRole("button", { name: "Đăng ký" }).click();
+  await dialog.getByLabel("Tên đăng nhập").fill(username);
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("mat khau 3");
+  await dialog.getByLabel("Nhập lại mật khẩu").fill("mat khau 3");
+  await page.keyboard.press("Enter");
+  await expect(note).toContainText("đã có người dùng");
+  await dialog.getByRole("button", { name: "Đã có tài khoản?" }).click();
+  await dialog.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(note).toContainText("Sai tên đăng nhập hoặc mật khẩu");
+  await info.attach("login", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("mat khau 1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#accountInfo")).toContainText(username);
+  await expect(page.locator("#profileName")).toHaveText(name);
+});
+
 test("the profile opened from the menu leads back there", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Hồ sơ" }).click();

@@ -162,6 +162,9 @@
             </div>
             <div class="panel" id="accountCard" hidden>
               <p id="accountInfo"></p>
+              <button class="btn main wide" id="bRegister" hidden>Đăng ký</button>
+              <button class="btn wide" id="bLogin" hidden>Đăng nhập</button>
+              <p id="googleInfo" hidden></p>
               <div class="google" id="google"></div>
               <a class="policy" href="./privacy.html">Chính sách quyền riêng tư</a>
               <button class="btn wide" id="bSignOut" hidden>Đăng xuất</button>
@@ -282,6 +285,48 @@
         </div>
         <div id="deviceOpts"></div>
       </div>
+    </dialog>
+    <dialog class="dlg auth" id="auth" aria-labelledby="authTitle">
+      <form class="panel" id="authForm" novalidate>
+        <div class="head">
+          <h2 id="authTitle"></h2>
+          <button class="btn" type="button" data-close>Đóng</button>
+        </div>
+        <p id="authHint"></p>
+        <div>
+          <label class="lb" for="username">Tên đăng nhập</label>
+          <input
+            id="username"
+            name="username"
+            class="field"
+            maxlength="20"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="usernameHint"
+          />
+          <small id="usernameHint">3–20 ký tự: chữ không dấu, số, dấu gạch dưới (_)</small>
+        </div>
+        <div>
+          <label class="lb" for="password">Mật khẩu</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            class="field"
+            aria-describedby="passwordHint"
+          />
+          <small id="passwordHint">Ít nhất 8 ký tự</small>
+        </div>
+        <div id="repeatRow">
+          <label class="lb" for="repeat">Nhập lại mật khẩu</label>
+          <input id="repeat" type="password" class="field" autocomplete="new-password" />
+        </div>
+        <p id="authNote" role="alert"></p>
+        <button class="btn main" type="submit" id="bAuth"></button>
+        <button class="btn" type="button" id="bAuthSwitch"></button>
+        <div class="google" id="authGoogle"></div>
+      </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

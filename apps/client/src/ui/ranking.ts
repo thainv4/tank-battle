@@ -13,12 +13,11 @@ import { loadLook, saveLook } from "../look-store.ts";
 import { heroPicture, tankPicture } from "../render/art.ts";
 import { PLAYERS } from "../theme.ts";
 import { byId, el, img } from "./dom.ts";
-import { googleButton } from "./google.ts";
+import { AuthDialog, type AuthMode } from "./auth-dialog.ts";
+import { GOOGLE_CLIENT_ID, googleButton } from "./google.ts";
 import { ICONS } from "./icons.ts";
 import { showScreen } from "./screens.ts";
 import { showWardrobe } from "./wardrobe.ts";
-
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 
 type Home = "menu" | "online";
 
@@ -36,6 +35,7 @@ export interface RankingHost {
 /** The pages around the rating: leaderboard, a player's profile and their matches. */
 export class Ranking {
   private readonly host: RankingHost;
+  private readonly auth: AuthDialog;
   /** Counts the pages opened, so that a late answer cannot fill the wrong one. */
   private visit = 0;
   private me: string | null = null;
@@ -44,6 +44,10 @@ export class Ranking {
 
   constructor(host: RankingHost) {
     this.host = host;
+    this.auth = new AuthDialog(host.accounts, (account) => {
+      host.onAccount(account);
+      void this.profile(null);
+    });
     for (const id of ["bRankingBack", "bProfileBack"]) byId(id).innerHTML = ICONS.back;
     byId("bMe").innerHTML = ICONS.person;
     byId("bRanking").insertAdjacentHTML("afterbegin", ICONS.cup);
@@ -148,7 +152,7 @@ export class Ranking {
       byId("achievementsCard").hidden = false;
       byId("achievements").replaceChildren(...ACHIEVEMENTS.map((a) => goalRow(a, totals)));
       if (own) {
-        this.showAccount(own);
+        this.showAccount(own, totals);
         // The menu of this device decides on the model.
         const worn = { ...own.look, model: loadLook().model };
         saveLook(worn);
@@ -184,20 +188,33 @@ export class Ranking {
     );
   }
 
-  private showAccount({ linked }: Account): void {
+  private showAccount({ username, linked }: Account, { matches }: PlayerTotals): void {
+    const isGuest = username === null && !linked;
     byId("accountCard").hidden = false;
-    byId("accountInfo").textContent = linked
-      ? vi.ranking.linked
-      : GOOGLE_CLIENT_ID
-        ? vi.ranking.guest
-        : vi.ranking.guestOnly;
+    byId("accountInfo").textContent =
+      username !== null ? vi.auth.signedIn(username) : linked ? vi.auth.onlyGoogle : vi.auth.guest;
+    const opens = (id: string, mode: AuthMode, wanted: boolean) => {
+      const button = byId(id);
+      button.hidden = !wanted;
+      button.textContent = vi.auth[mode].title;
+      button.onclick = () => {
+        this.auth.open(mode, isGuest && matches > 0);
+      };
+    };
+    opens("bRegister", isGuest ? "register" : "secure", username === null);
+    opens("bLogin", "login", isGuest);
     // A guest who signs out could never come back.
-    byId("bSignOut").hidden = !linked;
+    byId("bSignOut").hidden = isGuest;
+
+    const mayLink = username !== null && !linked && GOOGLE_CLIENT_ID !== "";
+    const info = byId("googleInfo");
+    info.hidden = username === null || !(linked || mayLink);
+    info.textContent = linked ? vi.auth.linked : vi.auth.mayLink;
     const place = byId("google");
     place.replaceChildren();
-    if (linked || !GOOGLE_CLIENT_ID) return;
-    googleButton(place, GOOGLE_CLIENT_ID, (credential) => void this.link(credential)).catch(() => {
-      byId("profileNote").textContent = vi.ranking.googleFailed;
+    if (!mayLink) return;
+    googleButton(place, "continue_with", (credential) => void this.link(credential)).catch(() => {
+      byId("profileNote").textContent = vi.auth.linkFailed;
     });
   }
 
@@ -222,9 +239,10 @@ export class Ranking {
 
   private async link(credential: string): Promise<void> {
     try {
-      this.host.onAccount(await this.host.accounts.google(credential));
-    } catch {
-      byId("profileNote").textContent = vi.ranking.googleFailed;
+      await this.host.accounts.linkGoogle(credential);
+    } catch (error) {
+      const taken = error instanceof ApiError && error.status === 409;
+      byId("profileNote").textContent = taken ? vi.auth.linkTaken : vi.auth.linkFailed;
       return;
     }
     await this.profile(null);

@@ -69,10 +69,30 @@ export class AccountClient {
     return this.load() === null ? null : (await this.signIn()).account;
   }
 
-  /** `credential`: the ID token from Google's button. The guest on this device is kept. */
-  async google(credential: string): Promise<Account> {
+  /** Give this device's account a username and password; status 409 when the name is taken. */
+  async register(username: string, password: string): Promise<Account> {
     const { access } = await this.signIn();
-    return this.adopt(await this.request("POST", "auth/google", { credential }, access)).account;
+    const body = { username, password };
+    return (await this.request<SignedIn>("POST", "auth/register", body, access)).account;
+  }
+
+  /** Change to another account; status 401 when username or password are wrong. */
+  async login(username: string, password: string): Promise<Account> {
+    return this.adopt(await this.request("POST", "auth/login", { username, password })).account;
+  }
+
+  /**
+   * Change to the account linked to a Google account; status 404 when there is none.
+   * `credential`: the ID token from Google's button.
+   */
+  async google(credential: string): Promise<Account> {
+    return this.adopt(await this.request("POST", "auth/google", { credential })).account;
+  }
+
+  /** Let a Google account open this device's account; status 409 when it opens another one. */
+  async linkGoogle(credential: string): Promise<Account> {
+    const { access } = await this.signIn();
+    return (await this.request<SignedIn>("PUT", "me/google", { credential }, access)).account;
   }
 
   /** Forget the account on this device. */

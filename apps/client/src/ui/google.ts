@@ -1,3 +1,5 @@
+export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
+
 const SCRIPT = "https://accounts.google.com/gsi/client?hl=vi";
 
 /** The part of Google's library that we use. */
@@ -10,9 +12,11 @@ interface GoogleId {
 }
 
 let loading: Promise<GoogleId> | null = null;
+/** Google is told only once whom to answer, but the buttons on different pages differ in what they do. */
+let onCredential: (credential: string) => void = () => undefined;
 
 /** Google's script is only fetched once somebody looks at a page with its button. */
-function load(clientId: string, onCredential: (credential: string) => void): Promise<GoogleId> {
+function load(): Promise<GoogleId> {
   loading ??= new Promise<GoogleId>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = SCRIPT;
@@ -21,7 +25,7 @@ function load(clientId: string, onCredential: (credential: string) => void): Pro
       const { google } = window as unknown as { google: { accounts: { id: GoogleId } } };
       const { id } = google.accounts;
       id.initialize({
-        client_id: clientId,
+        client_id: GOOGLE_CLIENT_ID,
         callback: ({ credential }) => {
           onCredential(credential);
         },
@@ -37,12 +41,13 @@ function load(clientId: string, onCredential: (credential: string) => void): Pro
   return loading;
 }
 
-/** Put Google's own button (required by its terms) into `parent`. */
+/** Put Google's own button (required by its terms) into `parent`; only the latest one works. */
 export async function googleButton(
   parent: HTMLElement,
-  clientId: string,
-  onCredential: (credential: string) => void,
+  text: "signin_with" | "continue_with",
+  answer: (credential: string) => void,
 ): Promise<void> {
-  const id = await load(clientId, onCredential);
-  id.renderButton(parent, { type: "standard", size: "large", text: "continue_with", locale: "vi" });
+  onCredential = answer;
+  const id = await load();
+  id.renderButton(parent, { type: "standard", size: "large", text, locale: "vi" });
 }

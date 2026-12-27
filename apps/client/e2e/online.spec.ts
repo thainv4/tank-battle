@@ -16,7 +16,7 @@ const noSidewaysScroll = async (page: Page) => {
 test("two friends meet by room code, play, and survive a reload", async ({ page, browser }) => {
   await openOnline(page, "Thái");
   await noSidewaysScroll(page);
-  // A bot could destroy the friend's tank before they leave, and then there is nothing to announce.
+  // Without bots the match is over as soon as the friend leaves.
   const fill = page.locator("#roomOpts").getByRole("group", { name: "Máy lấp chỗ trống" });
   await fill.getByRole("button", { name: "Tắt" }).click();
   await page.getByRole("button", { name: "Tạo phòng" }).click();
@@ -55,7 +55,10 @@ test("two friends meet by room code, play, and survive a reload", async ({ page,
 
   await other.getByRole("button", { name: "Về menu" }).first().click();
   await expect(other.locator("#online")).toBeVisible();
-  await expect(page.locator("#feed")).toContainText(/Lan\s*đã rời trận/);
+  // Not the message about it: a page that stands still for a moment leaves out old news.
+  await expect(page.locator("#lobby")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#players")).toContainText("Thái");
+  await expect(page.locator("#players")).not.toContainText("Lan");
   await other.context().close();
 });
 

@@ -157,6 +157,11 @@ function startOnline(next: OnlineSession | null): void {
   showScreen("game");
 }
 
+/** A page that finds its way back into a match has this many milliseconds for it. */
+const RESUME_TIME = 3000;
+let resuming = false;
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 /** Where each screen has its arena. */
 const frameOf = (screen: Screen) =>
   byId(screen === "game" ? "arena" : screen === "menu" ? "preview" : "backdrop");
@@ -164,8 +169,14 @@ const frameOf = (screen: Screen) =>
 onScreen((next) => {
   screen = next;
   renderer.setFrame(frameOf(screen));
-  if (screen !== "game" && !showcase) startShowcase();
+  if (!resuming) showScenery();
 });
+
+/** What the pages other than the game are decorated with. */
+function showScenery(): void {
+  if (screen !== "game" && !showcase) startShowcase();
+  if (screen === "menu") menu.paintMaps();
+}
 
 function startShowcase(): void {
   showcase = new Showcase(settings.map, matchSeed());
@@ -324,8 +335,13 @@ if (invitation !== null) {
   online.enter(parseRoomCode(invitation));
   history.replaceState(null, "", location.pathname);
 } else {
+  // After a reload in the middle of a match, getting back into it comes before the scenery.
+  resuming = true;
   showScreen("menu");
-  void online.resume();
+  void Promise.race([online.resume(), wait(RESUME_TIME)]).then(() => {
+    resuming = false;
+    if (screen !== "menu" || !online.active) showScenery();
+  });
 }
 
 // Read-only window into the game for end-to-end tests and debugging.

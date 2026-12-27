@@ -28,6 +28,9 @@ export class Menu {
   private readonly groups;
   private readonly maps = new Map<MapId, HTMLButtonElement>();
   private readonly formats = new Map<GameMode, HTMLButtonElement>();
+  /** Maps without a picture so far. */
+  private waiting: [MapId, HTMLButtonElement][] = [];
+  private painting = false;
   private readonly dots = new Map<Look["model"], HTMLButtonElement>();
 
   constructor(settings: Settings, onChange: (s: Settings) => void, onStart: () => void) {
@@ -93,10 +96,19 @@ export class Menu {
       this.maps.set(id, node);
     }
     byId("maps").replaceChildren(...this.maps.values());
-    // Painted here rather than loaded: they are the maps themselves, only smaller.
-    const waiting = [...this.maps];
+    this.waiting = [...this.maps];
+  }
+
+  /**
+   * Paint the pictures of the maps that are still missing, for as long as the page is shown. They
+   * are not loaded, as they are the maps themselves, only smaller.
+   */
+  paintMaps(): void {
+    if (this.painting) return;
+    this.painting = true;
     const paintNext = () => {
-      const [id, node] = waiting.shift() ?? [];
+      const [id, node] = (byId("menu").hidden ? undefined : this.waiting.shift()) ?? [];
+      this.painting = !!id;
       if (!id || !node) return;
       node.prepend(img(mapPicture(MAPS[id], PICTURE.w, PICTURE.h)));
       setTimeout(paintNext, PICTURE_PAUSE);

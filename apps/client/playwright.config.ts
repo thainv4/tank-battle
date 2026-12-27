@@ -15,6 +15,8 @@ const ENGINES = [
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
+  // CI draws without a GPU, on few cores: pages can stand still for seconds there.
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   fullyParallel: true,
   workers: 4,
   forbidOnly: !!process.env.CI,

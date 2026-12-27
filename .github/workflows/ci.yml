@@ -128,8 +128,17 @@ jobs:
             # With -f, Compose skips the server's own override file (it adds phaohoa.thainv.cloud to Caddy).
             files='-f deploy/compose.yaml'
             if [ -f deploy/compose.override.yaml ]; then files=\"\$files -f deploy/compose.override.yaml\"; fi
+            # Every release brings new images. Docker refuses to remove those that a container uses, and
+            # other projects on this server are left alone.
+            tidy() {
+              docker image ls --filter 'reference=$IMAGES/*' --format '{{.Repository}}:{{.Tag}}' |
+                xargs -r docker image rm >/dev/null 2>&1 || true
+            }
+            tidy # before the pull, or a full disk could never be deployed to again
+            df -h .
             docker compose \$files pull web game api migrate
             docker compose \$files up -d --no-build --wait --wait-timeout 300
+            tidy
             docker image prune -af --filter until=168h >/dev/null"
 
       - name: Ask the live services

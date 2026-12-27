@@ -31,6 +31,7 @@ import { paintTank } from "./tanks.ts";
 import { readableOn } from "./color.ts";
 import { Effects } from "./effects.ts";
 import { LYING, STANDING, type Facing } from "./facing.ts";
+import { daylightOf, pickDaytime } from "./daytime.ts";
 import { Decals } from "./layers.ts";
 import { Lights, lampsOf } from "./lights.ts";
 import { Scene } from "./maps/scene.ts";
@@ -135,6 +136,8 @@ export class Renderer {
   private readonly pace = new Pace();
   private graphics: Settings["graphics"] = "auto";
   private weather = true;
+  /** Another one each round. */
+  private daytime = pickDaytime(null, Math.random());
   /** Seconds since the player's tank last landed in the middle of a round. */
   private sinceArrival = Infinity;
 
@@ -283,7 +286,16 @@ export class Renderer {
       if (hasWeather)
         for (const light of weather.lights?.(view, time) ?? [])
           lamps.push({ ...light, glare: SKY_GLARE });
-      this.lights.apply(g, view, scene.walls, seen, lamps, scene.art, time);
+      this.lights.apply(
+        g,
+        view,
+        scene.walls,
+        seen,
+        lamps,
+        daylightOf(scene.art, this.daytime),
+        scene.art.light.shine,
+        time,
+      );
     }
     this.drawWarning();
     this.drawArrivals();
@@ -365,6 +377,7 @@ export class Renderer {
   }
 
   private resetRound(): void {
+    this.daytime = pickDaytime(this.daytime, Math.random());
     this.effects.clear();
     this.decals.clear();
     this.visuals.clear();

@@ -127,6 +127,17 @@ Sao lưu cơ sở dữ liệu (nên đặt lịch chạy hằng ngày và chép 
 docker compose -f deploy/compose.yaml exec -T postgres pg_dump -U tank tank | gzip > tank-$(date +%F).sql.gz
 ```
 
+Ổ đĩa đầy (`no space left on device`): mỗi lần `deploy` đã tự xoá image cũ của game trước khi tải bản mới.
+Nếu vẫn đầy, xem cái gì chiếm chỗ:
+
+```sh
+df -h /
+docker system df
+docker image prune -a      # xoá image không container nào dùng, của mọi dự án trên máy
+```
+
+Không dùng `docker volume prune` hay `docker system prune --volumes`: chúng có thể xoá dữ liệu người chơi.
+
 `docker compose down` giữ nguyên dữ liệu; `docker compose down -v` **xoá sạch** dữ liệu.
 
 ## Thử trên máy mình

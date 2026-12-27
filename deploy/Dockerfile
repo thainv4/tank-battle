@@ -5,10 +5,12 @@ RUN corepack enable
 WORKDIR /app
 COPY . .
 RUN pnpm --version
+# What pnpm downloads goes to cache mounts below, so that it does not end up in the images.
 
 # ---- Game server: runs its TypeScript as it is ----
 FROM source AS game-deps
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile --prod --filter "@tank/server..." --store-dir /pnpm-store
 
 FROM node:24-slim AS game
@@ -23,6 +25,7 @@ CMD ["node", "src/main.ts"]
 # ---- Account service: compiled, because Node cannot run decorators ----
 FROM source AS api-build
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile --filter tank-battle --filter "@tank/api..." --store-dir /pnpm-store
 RUN pnpm --filter @tank/api build
 
@@ -33,6 +36,7 @@ CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
 
 FROM source AS api-deps
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile --prod --ignore-scripts --filter "@tank/api..." --store-dir /pnpm-store
 
 FROM node:24-slim AS api
@@ -47,6 +51,7 @@ CMD ["node", "dist/src/main.js"]
 FROM source AS web-build
 ARG GOOGLE_CLIENT_ID=
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile --filter tank-battle --filter "@tank/client..." --store-dir /pnpm-store
 RUN VITE_GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" pnpm --filter @tank/client build
 

@@ -23,14 +23,22 @@ test("a window behind another one says nothing about the device", () => {
 
 test("a slow one gets less to do, step by step, until it is told to try again", () => {
   const pace = new Pace();
-  run(pace, 89, 1 / 25);
+  run(pace, 25, 1 / 25);
   expect(pace.level).toBe(0);
-  run(pace, 1, 1 / 25);
+  run(pace, 20, 1 / 25);
   expect(pace.level).toBe(1);
   run(pace, 180, 1 / 60);
   expect(pace.level).toBe(1); // it is fast because there is less to do
-  run(pace, 90, 1 / 25);
+  run(pace, 60, 1 / 25);
   expect(pace.level).toBe(2);
   pace.reset();
   expect(pace.level).toBe(0);
+});
+
+test("the slowest devices do not wait any longer than the others", () => {
+  for (const fps of [3, 8, 15, 30]) {
+    const pace = new Pace();
+    run(pace, Math.ceil(fps * 2), 1 / fps);
+    expect(pace.level).toBeGreaterThan(0);
+  }
 });

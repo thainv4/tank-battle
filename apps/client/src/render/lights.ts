@@ -85,10 +85,10 @@ export class Lights {
   /** What is brighter than daylight, added on top. */
   private readonly glare = createSheet(1, 1, SMALL);
   /**
-   * For one lamp at a time, by size: a browser copies a sheet as a whole whenever it is painted on
-   * after it was shown, so a small lamp has no business on the sheet of an explosion.
+   * All lamps of a frame, side by side: a browser has to finish a sheet and copy it whenever it is
+   * painted on after it was shown, so they are all painted before the first of them is shown.
    */
-  private readonly sheets = new Map<number, ReturnType<typeof createSheet>>();
+  private readonly sheet = createSheet(1, 1, SMALL);
   /** The walls around each tank, side by side: as they are, and as bright as they are now. */
   private readonly walls = createSheet(1, 1);
   private readonly lit = createSheet(1, 1);
@@ -122,27 +122,29 @@ export class Lights {
     const solid = walls.map(({ x, y, flat }): Line =>
       flat ? [x, y, x + ARENA.cell, y] : [x, y, x, y + ARENA.cell],
     );
-    for (const lamp of lamps) {
-      if (lamp.strength <= 0) continue;
+    const seen = lamps.flatMap((lamp) => {
       const box = boxOf(lamp, view, k, w, h);
-      if (box.w <= 0 || box.h <= 0) continue; // out of sight
-      const picture = this.paintLamp(
-        lamp,
-        lamp.blast ? [...solid, ...inTheWay(lamp, living)] : solid,
-        box,
-        k,
-        (target) => {
-          target.setTransform(k, 0, 0, k, -view.x0 * k - box.x, -view.y0 * k - box.y);
-        },
-      );
-      const add = (target: Ctx, share: number) => {
-        target.globalAlpha = share;
-        const { x, y, w, h } = box;
-        target.drawImage(picture, 0, 0, w, h, x, y, w, h);
-      };
-      add(map.g, 1);
-      add(glare.g, lamp.glare * shine);
+      return lamp.strength > 0 && box.w > 0 && box.h > 0 ? [{ lamp, ...box }] : [];
+    });
+    const { placed, height } = shelve(seen, w);
+    const { canvas: sheet, g: s } = this.sheet;
+    if (sheet.width !== w || sheet.height < height) [sheet.width, sheet.height] = [w, height];
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.clearRect(0, 0, w, height);
+    for (const { lamp, left, top, ...box } of placed) {
+      s.save();
+      s.beginPath();
+      s.rect(left, top, box.w, box.h);
+      s.clip();
+      s.setTransform(k, 0, 0, k, left - box.x - view.x0 * k, top - box.y - view.y0 * k);
+      this.paintLamp(s, lamp, lamp.blast ? [...solid, ...inTheWay(lamp, living)] : solid, k);
+      s.restore();
     }
+    for (const { g } of [map, glare])
+      for (const { lamp, left, top, x, y, w, h } of placed) {
+        g.globalAlpha = g === map.g ? 1 : lamp.glare * shine;
+        g.drawImage(sheet, left, top, w, h, x, y, w, h);
+      }
     for (const { g } of [map, glare]) g.globalAlpha = 1;
     const all = [view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0] as const;
     g.save();
@@ -217,19 +219,13 @@ export class Lights {
     return canvas;
   }
 
-  /** The light of one lamp, as far as it is in the `box`; `aim` sets up its sheet for the world. */
+  /** The light of one lamp, without what lies in the shadow of a wall. `k`: pixels per unit. */
   private paintLamp(
+    g: Ctx,
     { x, y, r, color, strength, beam }: Lamp,
     walls: readonly Line[],
-    { w, h }: Region,
     k: number,
-    aim: (g: Ctx) => void,
-  ): HTMLCanvasElement {
-    const { canvas, g } = this.sheetFor(Math.max(w, h));
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = "source-over";
-    g.clearRect(0, 0, w, h);
-    aim(g);
+  ): void {
     if (beam === undefined) {
       g.fillStyle = glow(g, x, y, r, color, strength);
       g.fillRect(x - r, y - r, r * 2, r * 2);
@@ -251,14 +247,6 @@ export class Lights {
     for (const wall of walls)
       if (beam === undefined || isAhead({ x, y, beam }, wall)) traceShade(g, { x, y, r }, wall);
     g.fill();
-    return canvas;
-  }
-
-  private sheetFor(size: number): ReturnType<typeof createSheet> {
-    const side = 2 ** Math.ceil(Math.log2(size));
-    let sheet = this.sheets.get(side);
-    if (!sheet) this.sheets.set(side, (sheet = createSheet(side, side, SMALL)));
-    return sheet;
   }
 }
 
@@ -276,6 +264,22 @@ function paintBeam(r: number, color: string, strength: number, k: number): HTMLC
     g.fill();
   }
   return canvas;
+}
+
+/** Boxes side by side in rows no longer than `w`, and how high all of the rows are. */
+export function shelve<T extends Pick<Region, "w" | "h">>(
+  boxes: readonly T[],
+  w: number,
+): { placed: (T & { left: number; top: number })[]; height: number } {
+  let [left, top, row] = [0, 0, 0];
+  const placed = boxes.map((box) => {
+    if (left + box.w > w) [left, top, row] = [0, top + row, 0];
+    const at = { ...box, left, top };
+    left += box.w;
+    row = Math.max(row, box.h);
+    return at;
+  });
+  return { placed, height: top + row };
 }
 
 /** The pixels that a lamp can light up, on a picture of `w` by `h` with `k` pixels per unit. */

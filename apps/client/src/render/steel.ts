@@ -168,6 +168,43 @@ const BURNS = {
   ],
 } as const;
 
+/** What stands on the hull, seen at angle `a`. */
+const upperParts = (a: number, recoil: number) => ({
+  turret: turned(TURRET, a),
+  gun: turned(rect(7 - recoil, -2.7, 15, 5.4), a),
+  muzzle: turned(rect(19.5 - recoil, -4, 6.4, 8), a),
+});
+
+/** Paint on a level `z` above the ground, in the coordinates of a tank at angle `a`. */
+function paintOn(g: Ctx, a: number, z: number, draw: () => void): void {
+  g.save();
+  g.translate(0, -z);
+  g.rotate(a);
+  draw();
+  g.restore();
+}
+
+/**
+ * Only the marks of lost lives, as they show on a tank seen at angle `a`: painted over a whole one,
+ * it looks like one that is `hurt`, whatever its colour.
+ */
+export function paintSteelBurns(g: Ctx, a: number, hurt: number): void {
+  g.lineJoin = g.lineCap = "round";
+  paintOn(g, a, HEIGHT.hull[1], () => {
+    paintBurns(g, BURNS.hull.slice(0, hurt + 1));
+  });
+  // Whatever is above the hull hides some of it.
+  const { turret, gun, muzzle } = upperParts(a, 0);
+  g.globalCompositeOperation = "destination-out";
+  ink(g, gun, ...HEIGHT.gun);
+  ink(g, muzzle, ...HEIGHT.muzzle);
+  ink(g, turret, ...HEIGHT.turret);
+  g.globalCompositeOperation = "source-over";
+  paintOn(g, a, HEIGHT.turret[1], () => {
+    paintBurns(g, BURNS.turret.slice(0, hurt));
+  });
+}
+
 /** In the coordinates of the screen: only what is flat on top of a block is turned with the tank. */
 function solidSteel(g: Ctx, color: string, a: number, pose: TankPose): void {
   const recoil = 5 * (pose.kick ?? 0);
@@ -176,17 +213,10 @@ function solidSteel(g: Ctx, color: string, a: number, pose: TankPose): void {
   const trim = trimFor(color);
   const tracks = TRACKS.map((track, i) => ({ track: turned(track, a), i }));
   const hull = turned(HULL, a);
-  const turret = turned(TURRET, a);
-  const gun = turned(rect(7 - recoil, -2.7, 15, 5.4), a);
-  const muzzle = turned(rect(19.5 - recoil, -4, 6.4, 8), a);
+  const { turret, gun, muzzle } = upperParts(a, recoil);
   const pack = turned(rect(-19, -6, 5, 12), a);
-  /** Paint on a level `z` above the ground, in the coordinates of the tank. */
   const on = (z: number, draw: () => void) => {
-    g.save();
-    g.translate(0, -z);
-    g.rotate(a);
-    draw();
-    g.restore();
+    paintOn(g, a, z, draw);
   };
 
   // The white rim that lifts the tank off the ground, and the dark line within.

@@ -13,6 +13,11 @@ const sea = ramp(C.sea);
 const [worn, wet, foam, reef] = [rgb(C.worn), rgb(C.wet), rgb(C.foam), rgb(C.reef)];
 /** Distance from the arena at which the sea begins, on average. */
 const SHORE = 40;
+/**
+ * Points of the shore per stroke of foam. A line all around the arena in one stroke is slow on a
+ * GPU, which has to work on everything in between as well.
+ */
+const STRETCH = 6;
 /** How far out a point counts: the shore winds in and out by this. */
 const seaward = (out: number, broad: number) => out + (broad - 0.5) * 60;
 
@@ -131,10 +136,14 @@ export const island: MapArt = {
     ] as const) {
       const from = SHORE + 7 + Math.sin(time * 0.9 + late) * 5 + late * 8;
       g.globalAlpha = alpha;
-      g.beginPath();
-      for (const [x, y] of shoreline(view, noise, from)) g.lineTo(x, y);
-      g.closePath();
-      g.stroke();
+      const points = [...shoreline(view, noise, from)];
+      for (let i = 0; i < points.length; i += STRETCH) {
+        g.beginPath();
+        // Up to where the next one begins; the last one ends where the first began.
+        for (const [x, y] of [...points, ...points.slice(0, 1)].slice(i, i + STRETCH + 1))
+          g.lineTo(x, y);
+        g.stroke();
+      }
     }
     g.globalAlpha = 1;
   },

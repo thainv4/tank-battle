@@ -29,8 +29,10 @@ test("the picture and the rest of the turn make up the real angle", () => {
 
 test("whatever shows has a picture of its own", () => {
   const keyOf = (pose: object) => tileOf(RED, { turn: 1, ...pose }, true)?.key;
-  const others = [{ hurt: 1 }, { turn: 2 }, { look: { ...PLAIN_LOOK, pattern: "star" as const } }];
-  expect(new Set([{}, ...others].map(keyOf)).size).toBe(4);
+  const others = [{ turn: 2 }, { look: { ...PLAIN_LOOK, pattern: "star" as const } }];
+  expect(new Set([{}, ...others].map(keyOf)).size).toBe(3);
+  const cat = { ...PLAIN_LOOK, model: "cat" as const };
+  expect(keyOf({ look: cat, hurt: 1 })).not.toBe(keyOf({ look: cat }));
   expect(tileOf("#3f8cff", { turn: 1 }, true)?.key).not.toBe(keyOf({}));
   // Wherever its tracks stopped; while they move, there are a few pictures of them.
   expect(keyOf({ tread: 7 })).toBe(keyOf({}));
@@ -49,13 +51,26 @@ test("after a countdown, a tank turns without being painted again, also at anoth
   const tiles = new TankTiles();
   const { g } = recorder();
   for (const scale of [1, 2]) {
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 300; i++) {
       tiles.draw(g, RED, { turn: 1 }, scale, true);
       tiles.prepare(RED, { turn: 1 }, scale);
     }
     const before = made;
-    expect(before).toBe(96 * scale);
-    for (let turn = 0; turn < 7; turn += 0.03) tiles.draw(g, RED, { turn }, scale, true);
+    expect(before).toBe(3 * 96 * scale); // with the marks of one and of two lost lives
+    for (const hurt of [0, 1, 2])
+      for (let turn = 0; turn < 7; turn += 0.03) tiles.draw(g, RED, { turn, hurt }, scale, true);
     expect(made).toBe(before);
   }
+});
+
+test("the marks of lost lives go on top of a tank, one picture for all colours", () => {
+  const tiles = new TankTiles();
+  const { g, calls } = recorder();
+  const shown = () => calls.filter((c) => c.startsWith("drawImage(")).length;
+  tiles.draw(g, RED, { turn: 1 }, 1, true);
+  expect([made, shown()]).toEqual([1, 1]);
+  tiles.draw(g, RED, { turn: 1, hurt: 1 }, 1, true);
+  expect([made, shown()]).toEqual([2, 3]);
+  tiles.draw(g, "#3f8cff", { turn: 1, hurt: 1 }, 1, true);
+  expect([made, shown()]).toEqual([3, 5]);
 });

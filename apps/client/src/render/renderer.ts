@@ -229,7 +229,8 @@ export class Renderer {
   update(passed: number): void {
     const { session } = this;
     if (!session || session.paused) return;
-    this.pace.add(passed);
+    // The countdown is busy with what is painted in advance, which says nothing about the game.
+    if (session.phase === "play") this.pace.add(passed);
     const dt = Math.min(passed, 0.1);
     this.clock += dt;
     this.sinceArrival += dt;
@@ -817,7 +818,8 @@ export class Renderer {
       if (!place) continue;
       this.nameSides.set(t.id, place.side);
       const own = this.isOwn(t);
-      g.globalAlpha = own ? ownStrength : 1;
+      // In steps, as each strength takes a picture of its own.
+      g.globalAlpha = own ? Math.round(ownStrength * 20) / 20 : 1;
       this.drawLives(t, pose, place.side === "below");
       if (!own) g.globalAlpha = place.crowded ? NAME_ALPHA.crowded : NAME_ALPHA.bot;
       this.drawName(t, pose, place);

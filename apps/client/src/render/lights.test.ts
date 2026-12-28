@@ -1,7 +1,7 @@
 import { createMatch, MINE, type GameState } from "@tank/core";
 import { expect, test } from "vitest";
 import { LYING, STANDING } from "./facing.ts";
-import { boxOf, lampsOf, traceShade } from "./lights.ts";
+import { boxOf, lampsOf, shelve, traceShade } from "./lights.ts";
 import { recorder } from "./test-canvas.ts";
 
 const newState = (): GameState =>
@@ -61,6 +61,21 @@ test("a headlight only takes the room that it lights up, and nothing out of sigh
     }
   }
   expect(box({ x: 900, y: 0 }).w).toBe(0);
+});
+
+test("lamps get a place each on their sheet, without overlaps", () => {
+  const sizes = [30, 60, 20, 100, 45, 10, 80].map((w, i) => ({ w, h: 10 + ((i * 17) % 40) }));
+  const { placed, height } = shelve(sizes, 100);
+  expect(placed.map(({ w, h }) => ({ w, h }))).toEqual(sizes);
+  for (const [i, a] of placed.entries()) {
+    expect(a.left + a.w).toBeLessThanOrEqual(100);
+    expect(a.top + a.h).toBeLessThanOrEqual(height);
+    for (const b of placed.slice(i + 1)) {
+      const beside = a.left + a.w <= b.left || b.left + b.w <= a.left;
+      expect(beside || a.top + a.h <= b.top || b.top + b.h <= a.top).toBe(true);
+    }
+  }
+  expect(shelve([], 100)).toEqual({ placed: [], height: 0 });
 });
 
 /** The corners of the shade behind a wall. */

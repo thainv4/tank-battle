@@ -76,6 +76,26 @@ describe.each(Object.entries<MapArt>(MAPS))("map %s", (_, art) => {
   });
 });
 
+describe("island", () => {
+  it("has foam that is one closed line, in strokes that stay short", () => {
+    const { g, calls } = recorder();
+    MAPS.island.waves?.(g, view, 1, createNoise(1));
+    const strokes: [number, number][][] = [];
+    for (const call of calls)
+      if (call.startsWith("beginPath")) strokes.push([]);
+      else if (call.startsWith("lineTo"))
+        strokes.at(-1)?.push(call.slice(7, -1).split(",").map(Number) as [number, number]);
+    const lines = [strokes.slice(0, strokes.length / 2), strokes.slice(strokes.length / 2)];
+    for (const line of lines)
+      for (const [i, stroke] of line.entries()) {
+        expect(stroke.at(-1)).toEqual(line[(i + 1) % line.length]?.[0]);
+        const [xs, ys] = [stroke.map(([x]) => x), stroke.map(([, y]) => y)];
+        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(view.width / 2);
+        expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(view.height / 2);
+      }
+  });
+});
+
 describe("noise", () => {
   it("depends on the seed alone", () => {
     const points = Array.from({ length: 40 }, (_, i) => [i * 0.37 - 5, i * 1.3] as const);

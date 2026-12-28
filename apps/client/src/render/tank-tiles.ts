@@ -2,6 +2,7 @@ import { PLAIN_LOOK } from "@tank/protocol";
 import { createSheet } from "./maps/bake.ts";
 import { TREAD_GAP, type TankPose } from "./model.ts";
 import type { Ctx } from "./shapes.ts";
+import { paintSteelBurns } from "./steel.ts";
 import { paintTank } from "./tanks.ts";
 
 const FULL = Math.PI * 2;
@@ -14,18 +15,25 @@ const REACH = { side: 33, up: 47, down: 33 };
 /** Pixels of all pictures together: seven tanks, a full turn each, on a large screen. */
 const MOST = 24e6;
 
+/** Up to how many lost lives are painted in advance. */
+const HURTS = 2;
+
+/** Angles per tank and frame: the countdown has fewer than a hundred frames on a slow device. */
+const AT_ONCE = 2;
+
 /** What a tank looks like right now. `turn` is needed: this is for the arena. */
 export type LivePose = TankPose & { turn: number };
 
 /**
  * Which picture shows a pose, and what is left to turn it by; null: none does. `steady`: it does
- * not drive.
+ * not drive. `marks`: lost lives that a picture of their own shows, the same for all colours. With
+ * them in the first one, a tank would need all angles again after every hit.
  */
 export function tileOf(
   color: string,
   { turn, hurt = 0, kick = 0, tread = 0, look = PLAIN_LOOK }: LivePose,
   steady: boolean,
-): { key: string; pose: LivePose; rest: number } | null {
+): { key: string; pose: LivePose; rest: number; marks: number } | null {
   if (kick > 0) return null; // over in a moment
   const plain = look.model === "plain";
   // Animals wag and step as they drive, which hardly ever repeats.
@@ -35,9 +43,10 @@ export function tileOf(
   // Where tracks come to a halt does not show; every place would need all angles again.
   const part = steady ? 0 : Math.floor(((tread % TREAD_GAP) / TREAD_GAP) * TREADS) / TREADS;
   const link = plain ? part * TREAD_GAP : tread;
-  const key = [color, look.model, look.pattern, hurt, link, at].join();
-  const pose = { turn: (at / TURNS) * FULL, hurt, tread: link, look };
-  return { key, pose, rest: turn - (n / TURNS) * FULL };
+  const [own, marks] = plain ? [0, hurt] : [hurt, 0];
+  const key = [color, look.model, look.pattern, own, link, at].join();
+  const pose = { turn: (at / TURNS) * FULL, hurt: own, tread: link, look };
+  return { key, pose, rest: turn - (n / TURNS) * FULL, marks };
 }
 
 /**
@@ -49,6 +58,8 @@ export class TankTiles {
   private readonly tiles = new Map<string, HTMLCanvasElement>();
   /** How many angles of a tank have been painted in advance, by what it looks like. */
   private readonly ready = new Map<string, number>();
+  /** The same for the marks of lost lives. */
+  private marksReady = 0;
   /** Pixels per unit of the tank. */
   private scale = 0;
 
@@ -65,24 +76,37 @@ export class TankTiles {
       g.restore();
       return;
     }
-    const picture = this.pictureOf(color, tile, scale);
+    const pictures = [this.tankAt(color, tile.pose, tile.key, scale)];
+    if (tile.marks) pictures.push(this.marksAt(tile.pose.turn, tile.marks, scale));
     g.save();
     g.rotate(tile.rest);
-    const [w, h] = [picture.width / scale, picture.height / scale];
-    g.drawImage(picture, -REACH.side, -REACH.up, w, h);
+    for (const picture of pictures) {
+      const [w, h] = [picture.width / scale, picture.height / scale];
+      g.drawImage(picture, -REACH.side, -REACH.up, w, h);
+    }
     g.restore();
   }
 
-  /** Paint one more angle of a tank that is about to turn, as long as there are any left. */
+  /**
+   * Paint a few more angles of a tank that is about to turn, and of the marks that it may get, as
+   * long as there are any left.
+   */
   prepare(color: string, pose: LivePose, scale: number): void {
     const tile = tileOf(color, { ...pose, turn: 0 }, true);
     if (!tile) return;
     this.fit(scale);
-    const done = this.ready.get(tile.key) ?? 0;
-    if (done >= TURNS) return;
-    this.ready.set(tile.key, done + 1);
-    const next = tileOf(color, { ...pose, turn: (done / TURNS) * FULL }, true);
-    if (next) this.pictureOf(color, next, scale);
+    for (let i = 0; i < AT_ONCE; i++) {
+      const done = this.ready.get(tile.key) ?? 0;
+      if (done < TURNS) {
+        this.ready.set(tile.key, done + 1);
+        const next = tileOf(color, { ...pose, turn: (done / TURNS) * FULL }, true);
+        if (next) this.tankAt(color, next.pose, next.key, scale);
+      }
+      if (this.marksReady < TURNS * HURTS) {
+        const n = this.marksReady++;
+        this.marksAt(((n % TURNS) / TURNS) * FULL, 1 + Math.floor(n / TURNS), scale);
+      }
+    }
   }
 
   /** Pictures of another size are of no use. */
@@ -91,13 +115,23 @@ export class TankTiles {
     this.scale = scale;
     this.tiles.clear();
     this.ready.clear();
+    this.marksReady = 0;
   }
 
-  private pictureOf(
-    color: string,
-    { key, pose }: { key: string; pose: LivePose },
-    scale: number,
-  ): HTMLCanvasElement {
+  private tankAt(color: string, pose: LivePose, key: string, scale: number): HTMLCanvasElement {
+    return this.pictureOf(key, scale, (g) => {
+      g.rotate(pose.turn);
+      paintTank(g, color, pose);
+    });
+  }
+
+  private marksAt(turn: number, hurt: number, scale: number): HTMLCanvasElement {
+    return this.pictureOf(["marks", hurt, turn].join(), scale, (g) => {
+      paintSteelBurns(g, turn, hurt);
+    });
+  }
+
+  private pictureOf(key: string, scale: number, paint: (g: Ctx) => void): HTMLCanvasElement {
     const { tiles } = this;
     this.fit(scale);
     const known = tiles.get(key);
@@ -111,8 +145,7 @@ export class TankTiles {
       Math.ceil((REACH.up + REACH.down) * scale),
     );
     g.setTransform(scale, 0, 0, scale, REACH.side * scale, REACH.up * scale);
-    g.rotate(pose.turn);
-    paintTank(g, color, pose);
+    paint(g);
     tiles.set(key, canvas);
     const [oldest] = tiles.keys();
     if (oldest !== undefined && tiles.size * canvas.width * canvas.height > MOST)

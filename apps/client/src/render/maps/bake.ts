@@ -209,6 +209,25 @@ export function changedRegion(
   return { x, y, w: pixel(right, view.x0, view.w) - x, h: pixel(bottom, view.y0, view.h) - y };
 }
 
+/** The walls that show in a region of the picture, themselves or by their shadows and lamps. */
+export function wallsNear(
+  view: View,
+  walls: readonly Segment[],
+  { x, y, w, h }: Region,
+  night = false,
+): Segment[] {
+  const reach = night ? NIGHT_REACH : REACH;
+  const [left, top] = [view.x0 + x / view.scale - reach, view.y0 + y / view.scale - reach];
+  const [right, bottom] = [left + w / view.scale + 2 * reach, top + h / view.scale + 2 * reach];
+  return walls.filter(
+    (wall) =>
+      wall.x <= right &&
+      wall.y <= bottom &&
+      wall.x + (wall.flat ? cell : 0) >= left &&
+      wall.y + (wall.flat ? 0 : cell) >= top,
+  );
+}
+
 /** Trace where the walls stand; a cracked one has a hole in the middle. */
 function traceWalls(g: Ctx, walls: readonly Segment[]): void {
   for (const wall of walls)
@@ -229,13 +248,15 @@ function traceWalls(g: Ctx, walls: readonly Segment[]): void {
 export function bakeWalls(
   art: MapArt,
   view: View,
-  walls: readonly Segment[],
+  all: readonly Segment[],
   ground: { canvas: HTMLCanvasElement; lights: readonly Light[] },
   { floor, solids }: { floor: Ctx; solids: Ctx },
   region: Region = { x: 0, y: 0, w: view.w, h: view.h },
 ): void {
   if (!region.w || !region.h) return;
   const { x: left, y: top, w, h } = region;
+  // Every wall is made of hundreds of strokes: the others would only be clipped away.
+  const walls = wallsNear(view, all, region, !!art.night);
   const posts = postsOf(walls);
   const shadow = createSheet(w, h);
   const s = shadow.g;

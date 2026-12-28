@@ -1,7 +1,7 @@
 import { ARENA, BRICK_HITS, createMatch, STEEL, type GameConfig, type Maze } from "@tank/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recorder } from "../test-canvas.ts";
-import { changedRegion, segmentsOf } from "./bake.ts";
+import { changedRegion, segmentsOf, wallsNear } from "./bake.ts";
 import { MAPS } from "./index.ts";
 import { createNoise } from "./noise.ts";
 import { Scene } from "./scene.ts";
@@ -157,6 +157,18 @@ describe("scene", () => {
     const lamps = Array.from({ length: 50 }, (_, i) => MAPS.lantern.night?.lamp(0, 0, i / 50));
     expect(lamps.some((lamp) => lamp)).toBe(true);
     expect(Math.max(...lamps.map((lamp) => lamp?.r ?? 0))).toBeLessThan(120);
+  });
+
+  it("paints only the walls that show in a region: all for the whole picture, more at night", () => {
+    const maze = newMaze(5);
+    const [before, after] = [segmentsOf(maze), segmentsOf(hit(maze))];
+    const region = changedRegion(view, before, after) ?? { x: 0, y: 0, w: 0, h: 0 };
+    const near = wallsNear(view, after, region);
+    const changed = after.find((s, i) => s.left !== before[i]?.left);
+    expect(near).toContain(changed);
+    expect(near.length).toBeLessThan(after.length / 2);
+    expect(wallsNear(view, after, region, true).length).toBeGreaterThan(near.length);
+    expect(wallsNear(view, after, { x: 0, y: 0, w: view.w, h: view.h })).toEqual(after);
   });
 
   it("limits the repainting to what is around the wall that was hit", () => {

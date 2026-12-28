@@ -15,6 +15,16 @@ test("a device that keeps up is left alone, whatever happens now and then", () =
   expect(pace.level).toBe(0);
 });
 
+test("a device that stumbles again and again is slow, too", () => {
+  const mixed = (slow: number) => {
+    const pace = new Pace();
+    for (let i = 0; i < 200; i++) pace.add(i % 20 < slow ? 1 / 30 : 1 / 60);
+    return pace.level;
+  };
+  expect(mixed(2)).toBe(0);
+  expect(mixed(6)).toBeGreaterThan(0);
+});
+
 test("a window behind another one says nothing about the device", () => {
   const pace = new Pace();
   run(pace, 300, 1);

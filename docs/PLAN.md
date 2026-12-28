@@ -337,6 +337,11 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   và tự tắt khi chọn ít chuyển động.
 - [x] **12.6 Buổi trong ngày.** (nhỏ, cần 12.3) Mỗi ván ngẫu nhiên sáng, trưa, chiều hoặc đêm, không trùng ván trước
   (`render/daytime.ts`). Phố cổ luôn là đêm hội; mức “Nhẹ” không có ánh sáng nên luôn là ban ngày.
+- [x] **12.7 Hết giật trong trận.** (vừa, cần 12.3) Đo trên máy tính dùng GPU tích hợp. Hình xe được lưu theo từng góc
+  (`render/tank-tiles.ts`, vẽ sẵn lúc đếm ngược), bảng tên và tim cũng vậy (`render/stamps.ts`); đèn chỉ tính phần nó chiếu tới;
+  mưa và tuyết không còn là một nét vẽ phủ cả màn hình; ảnh trên HUD chuẩn bị trước, không nén PNG giữa lúc giao tranh.
+  “Theo máy” giảm đồ hoạ khi một phần tư số khung bị chậm.
+  *Xong khi:* hạ xe, gạch vỡ và nhặt vật phẩm không làm khựng; hình vẽ không đổi.
 - [ ] **12.5 Đo trên điện thoại thật.** (nhỏ, cần 12.3) Xem “Theo máy” có chọn đúng mức trên máy yếu và máy vừa.
 
 ---

@@ -7,6 +7,9 @@ import type { View, Weather } from "./types.ts";
 const wrap = (v: number) => ((v % 1) + 1) % 1;
 const sizeOf = ({ x0, y0, x1, y1 }: View) => [x1 - x0, y1 - y0] as const;
 
+/** How far rain drifts to the left for every unit that it falls. */
+const SLANT = 0.2;
+
 /** Rain in two layers, the nearer one longer, and rings where it falls on the ground. */
 export function rain(drop: string, ring: string): Weather {
   const layers = [
@@ -34,21 +37,21 @@ export function rain(drop: string, ring: string): Weather {
     },
     sky(g, view, time) {
       const [w, h] = sizeOf(view);
-      g.strokeStyle = drop;
+      g.save();
+      // All drops slant the same way. As rectangles they are next to nothing for a GPU, whereas a
+      // single path of lines all over the screen would cost it more than all the rest.
+      g.transform(1, 0, -SLANT, 1, 0, 0);
+      g.fillStyle = drop;
       for (const { from, to, length, width, alpha } of layers) {
         g.globalAlpha = alpha;
-        g.lineWidth = width;
-        g.beginPath();
         for (let i = from; i < to; i++) {
           const down = wrap(hash(i, 2) + time * (1.1 + length * 0.027));
           const x = view.x0 + wrap(hash(i, 1) - down * 0.12) * w;
           const y = view.y0 + down * (h + 60) - 30;
-          g.moveTo(x, y);
-          g.lineTo(x - length * 0.2, y + length);
+          g.fillRect(x + y * SLANT - width / 2, y, width, length);
         }
-        g.stroke();
       }
-      g.globalAlpha = 1;
+      g.restore();
     },
   };
 }
@@ -63,18 +66,15 @@ export function snowfall(flake: string): Weather {
   return {
     sky(g, view, time) {
       const [w, h] = sizeOf(view);
-      g.fillStyle = flake;
       for (const { n, r, speed, alpha } of layers) {
         g.globalAlpha = alpha;
-        g.beginPath();
+        // One by one: a path that spans the whole screen is slow on a GPU.
         for (let i = 0; i < n; i++) {
           const sway = Math.sin(time * 0.8 + i) * 0.012;
           const x = view.x0 + wrap(hash(n, i) + time * speed * 0.7 + sway) * w;
           const y = view.y0 + wrap(hash(i, n) + time * speed) * h;
-          g.moveTo(x + r, y);
-          g.arc(x, y, r, 0, 7);
+          dot(g, x, y, r, flake);
         }
-        g.fill();
       }
       g.globalAlpha = 1;
     },

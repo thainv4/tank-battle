@@ -1,7 +1,7 @@
 import { createMatch, MINE, type GameState } from "@tank/core";
 import { expect, test } from "vitest";
 import { LYING, STANDING } from "./facing.ts";
-import { lampsOf, traceShade } from "./lights.ts";
+import { boxOf, lampsOf, shelve, traceShade } from "./lights.ts";
 import { recorder } from "./test-canvas.ts";
 
 const newState = (): GameState =>
@@ -41,6 +41,41 @@ test("a blast fades", () => {
     lampsOf({ state }, [], [{ x: 0, y: 0, r: 300, blast: true, life, max: 1 }], LYING)[0];
   expect(at(0.9)?.strength).toBeGreaterThan(at(0.3)?.strength ?? 1);
   expect(at(0.9)?.glare).toBeGreaterThan(at(0.3)?.glare ?? 1);
+});
+
+test("a headlight only takes the room that it lights up, and nothing out of sight does", () => {
+  const view = { x0: -100, y0: -100 };
+  const box = (lamp: { x: number; y: number; beam?: number }) =>
+    boxOf({ r: 100, ...lamp }, view, 1, 400, 400);
+  expect(box({ x: 100, y: 100 })).toEqual({ x: 100, y: 100, w: 200, h: 200 });
+  for (const beam of [0, 1, 2.5, -1.3, 40]) {
+    const { x, y, w, h } = box({ x: 100, y: 100, beam });
+    expect(w * h).toBeLessThan(200 * 200 * 0.4);
+    // The lamp itself, the tip of the beam and the ends of its arc.
+    const spots = [-0.42, 0, 0.42].map((a) => [Math.cos(beam + a) * 100, Math.sin(beam + a) * 100]);
+    for (const [dx = 0, dy = 0] of [[0, 0], ...spots]) {
+      expect(200 + dx).toBeGreaterThanOrEqual(x - 1e-6);
+      expect(200 + dx).toBeLessThanOrEqual(x + w + 1e-6);
+      expect(200 + dy).toBeGreaterThanOrEqual(y - 1e-6);
+      expect(200 + dy).toBeLessThanOrEqual(y + h + 1e-6);
+    }
+  }
+  expect(box({ x: 900, y: 0 }).w).toBe(0);
+});
+
+test("lamps get a place each on their sheet, without overlaps", () => {
+  const sizes = [30, 60, 20, 100, 45, 10, 80].map((w, i) => ({ w, h: 10 + ((i * 17) % 40) }));
+  const { placed, height } = shelve(sizes, 100);
+  expect(placed.map(({ w, h }) => ({ w, h }))).toEqual(sizes);
+  for (const [i, a] of placed.entries()) {
+    expect(a.left + a.w).toBeLessThanOrEqual(100);
+    expect(a.top + a.h).toBeLessThanOrEqual(height);
+    for (const b of placed.slice(i + 1)) {
+      const beside = a.left + a.w <= b.left || b.left + b.w <= a.left;
+      expect(beside || a.top + a.h <= b.top || b.top + b.h <= a.top).toBe(true);
+    }
+  }
+  expect(shelve([], 100)).toEqual({ placed: [], height: 0 });
 });
 
 /** The corners of the shade behind a wall. */

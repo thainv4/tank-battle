@@ -7,9 +7,12 @@ const SLOW = 1 / 40;
 /** Browsers draw this rarely when the window is behind another one. */
 const HIDDEN = 0.5;
 
+/** This share of the frames has to be slow: a picture that stumbles now and then is no better. */
+const SHARE = 0.25;
+
 /**
- * Notices when a device cannot keep up. It goes by the middle frame of many, as single long ones
- * happen everywhere: a new round being painted, another tab in front.
+ * Notices when a device cannot keep up. It takes many slow frames, as single long ones happen
+ * everywhere: a new round being painted, another tab in front.
  */
 export class Pace {
   /** How often things had to be made simpler so far. */
@@ -23,9 +26,10 @@ export class Pace {
     this.times.push(seconds);
     this.span += seconds;
     if (this.span < SPAN || this.times.length < LEAST) return;
-    const middle = this.times.sort((a, b) => a - b)[this.times.length >> 1] ?? 0;
+    const slow = this.times.filter((time) => time > SLOW).length;
+    const isSlow = slow >= this.times.length * SHARE;
     this.restart();
-    if (middle > SLOW) this.level++;
+    if (isSlow) this.level++;
   }
 
   reset(): void {

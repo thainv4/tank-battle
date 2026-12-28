@@ -173,7 +173,8 @@ function picture(key: string, w: number, h: number, scale: number, draw: (g: Ctx
     const canvas = document.createElement("canvas");
     canvas.width = w * scale;
     canvas.height = h * scale;
-    const g = canvas.getContext("2d");
+    // It is read right away: getting it back from the GPU would hold up the game.
+    const g = canvas.getContext("2d", { willReadFrequently: true });
     if (!g) return "";
     g.scale(scale, scale);
     g.translate(w / 2, h / 2);

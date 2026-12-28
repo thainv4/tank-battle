@@ -3,7 +3,7 @@ import type { GameView, Pose } from "../game/view.ts";
 import { ART, GLOW, TEAM_COLORS } from "../theme.ts";
 import type { Daylight } from "./daytime.ts";
 import type { Facing } from "./facing.ts";
-import { createSheet, glow } from "./maps/bake.ts";
+import { createSheet, glow, type Region } from "./maps/bake.ts";
 import { hash } from "./maps/noise.ts";
 import { rgb } from "./maps/tones.ts";
 import type { Segment, View } from "./maps/types.ts";
@@ -31,7 +31,10 @@ const DETAIL = 0.3;
 /** The many strokes of light are quicker on the CPU than in dozens of trips to the GPU. */
 const SMALL = { willReadFrequently: true };
 /** Half the angles of the cones that make up a headlight, from its soft edge to the middle. */
-const CONES = [0.42, 0.33, 0.25, 0.17];
+const CONES = [0.42, 0.33, 0.25, 0.17] as const;
+const QUARTER = Math.PI / 2;
+/** How often per second the sunbeams move on: less than a pixel at a time. */
+const SUN_RATE = 8;
 const HEADLIGHT = { ahead: 17, r: 185 };
 /** Half the width of a tank, as far as its shadow in the light of a blast is concerned. */
 const HALF = 13;
@@ -74,10 +77,18 @@ export function lampsOf(
  */
 export class Lights {
   private readonly map = createSheet(1, 1, SMALL);
+  /** Daylight and sunbeams, which change so slowly that a picture of them lasts for a while. */
+  private readonly sun = createSheet(1, 1, SMALL);
+  private sunIs = "";
+  /** A headlight that points to the right, by its look. */
+  private readonly beams = new Map<string, HTMLCanvasElement>();
   /** What is brighter than daylight, added on top. */
   private readonly glare = createSheet(1, 1, SMALL);
-  /** One lamp at a time. */
-  private readonly one = createSheet(1, 1, SMALL);
+  /**
+   * All lamps of a frame, side by side: a browser has to finish a sheet and copy it whenever it is
+   * painted on after it was shown, so they are all painted before the first of them is shown.
+   */
+  private readonly sheet = createSheet(1, 1, SMALL);
   /** The walls around each tank, side by side: as they are, and as bright as they are now. */
   private readonly walls = createSheet(1, 1);
   private readonly lit = createSheet(1, 1);
@@ -104,33 +115,36 @@ export class Lights {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = "source-over";
       g.clearRect(0, 0, w, h);
-      if (g === map.g) {
-        g.fillStyle = sky;
-        g.fillRect(0, 0, w, h);
-      }
-      g.setTransform(k, 0, 0, k, -view.x0 * k, -view.y0 * k);
+      if (g === map.g)
+        g.drawImage(this.daylight(view, k, w, h, { sky, sunbeam, beams }, time), 0, 0);
       g.globalCompositeOperation = "lighter";
     }
-    paintSunbeams(map.g, view, sunbeam, beams, time);
     const solid = walls.map(({ x, y, flat }): Line =>
       flat ? [x, y, x + ARENA.cell, y] : [x, y, x, y + ARENA.cell],
     );
-    for (const lamp of lamps) {
-      if (lamp.strength <= 0) continue;
-      const size = this.paintLamp(
-        lamp,
-        lamp.blast ? [...solid, ...inTheWay(lamp, living)] : solid,
-        k,
-      );
-      const { x, y, r } = lamp;
-      const add = (target: Ctx, share: number) => {
-        target.globalAlpha = share;
-        const from = [0, 0, size, size] as const;
-        target.drawImage(this.one.canvas, ...from, x - r, y - r, size / k, size / k);
-      };
-      add(map.g, 1);
-      add(glare.g, lamp.glare * shine);
+    const seen = lamps.flatMap((lamp) => {
+      const box = boxOf(lamp, view, k, w, h);
+      return lamp.strength > 0 && box.w > 0 && box.h > 0 ? [{ lamp, ...box }] : [];
+    });
+    const { placed, height } = shelve(seen, w);
+    const { canvas: sheet, g: s } = this.sheet;
+    if (sheet.width !== w || sheet.height < height) [sheet.width, sheet.height] = [w, height];
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.clearRect(0, 0, w, height);
+    for (const { lamp, left, top, ...box } of placed) {
+      s.save();
+      s.beginPath();
+      s.rect(left, top, box.w, box.h);
+      s.clip();
+      s.setTransform(k, 0, 0, k, left - box.x - view.x0 * k, top - box.y - view.y0 * k);
+      this.paintLamp(s, lamp, lamp.blast ? [...solid, ...inTheWay(lamp, living)] : solid, k);
+      s.restore();
     }
+    for (const { g } of [map, glare])
+      for (const { lamp, left, top, x, y, w, h } of placed) {
+        g.globalAlpha = g === map.g ? 1 : lamp.glare * shine;
+        g.drawImage(sheet, left, top, w, h, x, y, w, h);
+      }
     for (const { g } of [map, glare]) g.globalAlpha = 1;
     const all = [view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0] as const;
     g.save();
@@ -181,33 +195,132 @@ export class Lights {
     g.drawImage(this.lit.canvas, i * size, 0, size, size, left, top, side, side);
   }
 
-  /** Returns how many pixels wide it is. */
-  private paintLamp({ x, y, r, color, strength, beam }: Lamp, walls: readonly Line[], k: number) {
-    const { canvas, g } = this.one;
-    const size = Math.ceil(r * 2 * k);
-    if (canvas.width < size + 2) canvas.width = canvas.height = size + 2;
+  private daylight(
+    view: View,
+    k: number,
+    w: number,
+    h: number,
+    { sky, sunbeam, beams }: Daylight,
+    time: number,
+  ): HTMLCanvasElement {
+    const { canvas, g } = this.sun;
+    const now = Math.floor(time * SUN_RATE);
+    const is = [w, h, k, view.x0, view.y0, sky, sunbeam, beams, now].join();
+    if (is === this.sunIs) return canvas;
+    this.sunIs = is;
+    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = "source-over";
-    g.clearRect(0, 0, size + 2, size + 2);
-    g.setTransform(k, 0, 0, k, (r - x) * k, (r - y) * k);
-    g.fillStyle = glow(g, x, y, r, color, strength);
-    if (beam === undefined) g.fillRect(x - r, y - r, r * 2, r * 2);
-    else
-      for (const half of CONES) {
-        g.globalAlpha = 0.45;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.arc(x, y, r, beam - half, beam + half);
-        g.closePath();
-        g.fill();
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    g.setTransform(k, 0, 0, k, -view.x0 * k, -view.y0 * k);
+    g.globalCompositeOperation = "lighter";
+    paintSunbeams(g, view, sunbeam, beams, now / SUN_RATE);
+    return canvas;
+  }
+
+  /** The light of one lamp, without what lies in the shadow of a wall. `k`: pixels per unit. */
+  private paintLamp(
+    g: Ctx,
+    { x, y, r, color, strength, beam }: Lamp,
+    walls: readonly Line[],
+    k: number,
+  ): void {
+    if (beam === undefined) {
+      g.fillStyle = glow(g, x, y, r, color, strength);
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    } else {
+      const key = [r, color, strength, k].join();
+      let picture = this.beams.get(key);
+      if (!picture) {
+        this.beams.clear(); // of another size
+        this.beams.set(key, (picture = paintBeam(r, color, strength, k)));
       }
-    g.globalAlpha = 1;
+      g.save();
+      g.translate(x, y);
+      g.rotate(beam);
+      g.drawImage(picture, 0, -r / 2, picture.width / k, picture.height / k);
+      g.restore();
+    }
     g.globalCompositeOperation = "destination-out";
     g.beginPath();
-    for (const wall of walls) traceShade(g, { x, y, r }, wall);
+    for (const wall of walls)
+      if (beam === undefined || isAhead({ x, y, beam }, wall)) traceShade(g, { x, y, r }, wall);
     g.fill();
-    return size;
   }
+}
+
+/** A headlight from the left edge to the right, as high as its reach, `k` pixels per unit. */
+function paintBeam(r: number, color: string, strength: number, k: number): HTMLCanvasElement {
+  const { canvas, g } = createSheet(Math.ceil(r * k), Math.ceil(r * k), SMALL);
+  g.setTransform(k, 0, 0, k, 0, (r / 2) * k);
+  g.fillStyle = glow(g, 0, 0, r, color, strength);
+  g.globalAlpha = 0.45;
+  for (const half of CONES) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, r, -half, half);
+    g.closePath();
+    g.fill();
+  }
+  return canvas;
+}
+
+/** Boxes side by side in rows no longer than `w`, and how high all of the rows are. */
+export function shelve<T extends Pick<Region, "w" | "h">>(
+  boxes: readonly T[],
+  w: number,
+): { placed: (T & { left: number; top: number })[]; height: number } {
+  let [left, top, row] = [0, 0, 0];
+  const placed = boxes.map((box) => {
+    if (left + box.w > w) [left, top, row] = [0, top + row, 0];
+    const at = { ...box, left, top };
+    left += box.w;
+    row = Math.max(row, box.h);
+    return at;
+  });
+  return { placed, height: top + row };
+}
+
+/** The pixels that a lamp can light up, on a picture of `w` by `h` with `k` pixels per unit. */
+export function boxOf(
+  { x, y, r, beam }: Pick<Lamp, "x" | "y" | "r" | "beam">,
+  { x0, y0 }: Pick<View, "x0" | "y0">,
+  k: number,
+  w: number,
+  h: number,
+): Region {
+  let [left, top, right, bottom] = [x - r, y - r, x + r, y + r];
+  if (beam !== undefined) {
+    const wide = CONES[0];
+    // Where the arc of the beam ends, and where it is furthest to a side.
+    const angles = [beam - wide, beam + wide];
+    for (let a = Math.ceil((beam - wide) / QUARTER) * QUARTER; a < beam + wide; a += QUARTER)
+      angles.push(a);
+    const [xs, ys] = [
+      angles.map((a) => x + Math.cos(a) * r),
+      angles.map((a) => y + Math.sin(a) * r),
+    ];
+    [left, right] = [Math.min(x, ...xs), Math.max(x, ...xs)];
+    [top, bottom] = [Math.min(y, ...ys), Math.max(y, ...ys)];
+  }
+  const pixel = (at: number, from: number, most: number) =>
+    Math.max(0, Math.min(most, (at - from) * k));
+  const [fromX, fromY] = [Math.floor(pixel(left, x0, w)), Math.floor(pixel(top, y0, h))];
+  return {
+    ...{ x: fromX, y: fromY },
+    w: Math.ceil(pixel(right, x0, w)) - fromX,
+    h: Math.ceil(pixel(bottom, y0, h)) - fromY,
+  };
+}
+
+/** Whether a wall can throw a shadow into a beam: not if all of it is behind the lamp. */
+function isAhead(
+  { x, y, beam }: { x: number; y: number; beam: number },
+  [x1, y1, x2, y2]: Line,
+): boolean {
+  const [c, s] = [Math.cos(beam), Math.sin(beam)];
+  return (x1 - x) * c + (y1 - y) * s > 0 || (x2 - x) * c + (y2 - y) * s > 0;
 }
 
 /** Sunlight that falls between leaves or clouds, in long patches that hardly move. */

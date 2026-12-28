@@ -40,6 +40,8 @@ import { Pace } from "./pace.ts";
 import { paintShell } from "./particles.ts";
 import { paintDome, paintShadow } from "./solid.ts";
 import { spotlight } from "./spotlight.ts";
+import { Stamps } from "./stamps.ts";
+import { TankTiles, type LivePose } from "./tank-tiles.ts";
 import { placeNames, type NameSide, type NameTag, type PlacedName } from "./names.ts";
 import { box, dot, ellipse, OUTLINE, paint, type Ctx } from "./shapes.ts";
 import { drawText, fontOf } from "./text.ts";
@@ -62,10 +64,12 @@ const DOME = { r: 30, up: 6 };
 /** Buffs blink when this many seconds are left. */
 const SHIELD_WARNING = 1.5;
 const PICKUP_WARNING = 5;
-/** Hearts next to a tank: size, distance from each other and from the tank. */
-const HEART = { r: 4.6, step: 12, gap: 30 };
+/** Hearts next to a tank: size, distance from each other and from the tank, room for each. */
+const HEART = { r: 4.6, step: 12, gap: 30, room: 8 };
 /** Names of others step back behind the game, further where they cover something. */
 const NAME_ALPHA = { bot: 0.85, crowded: 0.3 };
+/** Room for the line around a name. */
+const NAME_EDGE = 2;
 /** The deciding shot pulls the view in by this much, for this many seconds. */
 const ZOOM = { by: 0.16, time: 1.1 };
 /** Radius of the plate under the player's own tank and of the light on it, before a round begins. */
@@ -85,10 +89,12 @@ interface TankVisual {
   sinceTrack: number;
   /** Seconds until the gun is back in place. */
   recoil: number;
+  /** It neither drives nor is pushed. */
+  steady: boolean;
 }
 
 function freshVisual({ x, y }: Tank): TankVisual {
-  return { x, y, driven: 0, sinceTrack: 0, recoil: 0 };
+  return { x, y, driven: 0, sinceTrack: 0, recoil: 0, steady: true };
 }
 
 /** What is left of the arena inside the outer `rings` rings. */
@@ -133,6 +139,8 @@ export class Renderer {
   /** Where the view is being pulled to, and for how much longer. */
   private focus = { x: 0, y: 0, left: 0 };
   private readonly lights = new Lights();
+  private readonly tiles = new TankTiles();
+  private readonly stamps = new Stamps();
   private readonly pace = new Pace();
   private graphics: Settings["graphics"] = "auto";
   private weather = true;
@@ -221,7 +229,8 @@ export class Renderer {
   update(passed: number): void {
     const { session } = this;
     if (!session || session.paused) return;
-    this.pace.add(passed);
+    // The countdown is busy with what is painted in advance, which says nothing about the game.
+    if (session.phase === "play") this.pace.add(passed);
     const dt = Math.min(passed, 0.1);
     this.clock += dt;
     this.sinceArrival += dt;
@@ -239,6 +248,7 @@ export class Renderer {
       v.x = t.x;
       v.y = t.y;
       v.driven += moved;
+      v.steady = moved === 0 && !t.moving;
       v.sinceTrack += moved;
       if (t.alive && v.sinceTrack > TRACK_SPACING) {
         v.sinceTrack = 0;
@@ -659,6 +669,17 @@ export class Renderer {
     return look ? { look } : {};
   }
 
+  private livePoseOf(t: Tank, turn: number): LivePose {
+    const v = this.visuals.get(t.id);
+    return {
+      turn,
+      hurt: this.session ? maxLives(this.session.state.config) - t.lives : 0,
+      kick: (v?.recoil ?? 0) / RECOIL_TIME,
+      tread: v?.driven ?? 0,
+      ...this.lookOf(t),
+    };
+  }
+
   private drawTank(t: Tank, pose: { x: number; y: number; a: number }): void {
     const { g } = this;
     const v = this.visuals.get(t.id);
@@ -675,14 +696,10 @@ export class Renderer {
     g.scale(TANK_SCALE, TANK_SCALE);
     // Just lost a life and cannot lose another yet.
     if (t.buffs.safe > 0 && this.blink(8)) g.globalAlpha = 0.35;
-    g.rotate(pose.a);
-    paintTank(g, t.color, {
-      turn: pose.a,
-      hurt: this.session ? maxLives(this.session.state.config) - t.lives : 0,
-      kick: (v?.recoil ?? 0) / RECOIL_TIME,
-      tread: v?.driven ?? 0,
-      ...this.lookOf(t),
-    });
+    const seen = this.livePoseOf(t, pose.a);
+    this.tiles.draw(g, t.color, seen, this.scale * TANK_SCALE, v?.steady ?? true);
+    // Nobody moves yet, which leaves time for what comes.
+    if (this.session?.phase === "count") this.tiles.prepare(t.color, seen, this.scale * TANK_SCALE);
     g.restore();
     this.drawSpinEffects(t, pose);
     const { shield } = t.buffs;
@@ -746,13 +763,23 @@ export class Renderer {
     if (!t.alive || max <= 1) return;
     const half = ((max - 1) * HEART.step) / 2;
     const left = clamp(x, half + HEART.step, this.facing.width - half - HEART.step) - half;
-    for (let i = 0; i < max; i++) {
-      g.save();
-      g.translate(left + i * HEART.step, y + (nameBelow ? -HEART.gap : HEART.gap));
-      traceHeart(g, HEART.r);
-      paint(g, i < t.lives ? powerup("heart").color : ART.white, 2);
-      g.restore();
-    }
+    const { room } = HEART;
+    const top = y + (nameBelow ? -HEART.gap : HEART.gap) - room;
+    const size = [2 * (half + room), 2 * room] as const;
+    this.stamps.draw(
+      g,
+      `lives ${t.lives}/${max}`,
+      [left - room, top, ...size],
+      this.scale,
+      (own) => {
+        own.translate(room, room);
+        for (let i = 0; i < max; i++) {
+          traceHeart(own, HEART.r);
+          paint(own, i < t.lives ? powerup("heart").color : ART.white, 2);
+          own.translate(HEART.step, 0);
+        }
+      },
+    );
   }
 
   /** Size and place of a name, before it is known on which side of the tank there is room. */
@@ -791,7 +818,8 @@ export class Renderer {
       if (!place) continue;
       this.nameSides.set(t.id, place.side);
       const own = this.isOwn(t);
-      g.globalAlpha = own ? ownStrength : 1;
+      // In steps, as each strength takes a picture of its own.
+      g.globalAlpha = own ? Math.round(ownStrength * 20) / 20 : 1;
       this.drawLives(t, pose, place.side === "below");
       if (!own) g.globalAlpha = place.crowded ? NAME_ALPHA.crowded : NAME_ALPHA.bot;
       this.drawName(t, pose, place);
@@ -809,13 +837,18 @@ export class Renderer {
       const below = side === "below";
       this.drawArrow(pose.x, below ? top - 6 : top + h + 6, below ? 10 : -10, t.color);
     }
-    box(g, [left, top, w, h, h / 2], t.color, this.isOwn(t) ? 3 : 2.2);
-    drawText(g, t.name, left + (w + mark) / 2, top + h / 2 + 1.2, size, readableOn(t.color));
-    if (!isTeamId(t.side)) return;
-    g.save();
-    g.translate(left + mark / 2 + 5, top + h / 2);
-    paintTeam(g, t.side, size * 0.42);
-    g.restore();
+    const own = this.isOwn(t);
+    // The width also tells apart the fonts, before and after they are loaded.
+    const key = ["name", t.name, t.color, t.side, own, size, w].join();
+    const area = [left - NAME_EDGE, top - NAME_EDGE, w + 2 * NAME_EDGE, h + 2 * NAME_EDGE] as const;
+    this.stamps.draw(g, key, area, this.scale, (g) => {
+      g.translate(NAME_EDGE, NAME_EDGE);
+      box(g, [0, 0, w, h, h / 2], t.color, own ? 3 : 2.2);
+      drawText(g, t.name, (w + mark) / 2, h / 2 + 1.2, size, readableOn(t.color));
+      if (!isTeamId(t.side)) return;
+      g.translate(mark / 2 + 5, h / 2);
+      paintTeam(g, t.side, size * 0.42);
+    });
   }
 
   private drawCountdown(left: number): void {

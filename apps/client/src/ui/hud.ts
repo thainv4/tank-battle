@@ -57,6 +57,9 @@ export class Hud {
   private heldSignature = "";
   /** Captures on display. */
   private score = "";
+  private time = "";
+  /** Pictures that this round may need, still to be painted. */
+  private ahead: (() => string)[] = [];
   private online = false;
   private lessonTimer: ReturnType<typeof setTimeout> | undefined;
   private session: GameView | null = null;
@@ -141,7 +144,10 @@ export class Hud {
     if (!session) return;
     const { ctf, config, time } = session.state;
     // With flags the clock runs down, as time decides many a round.
-    byId("time").textContent = formatTime(ctf ? Math.max(0, timeLimitOf(config) - time) : time);
+    const clock = formatTime(ctf ? Math.max(0, timeLimitOf(config) - time) : time);
+    if (this.time !== clock) byId("time").textContent = this.time = clock;
+    // One per frame: painted when they are needed, they would hold up the fight.
+    this.ahead.shift()?.();
     if (ctf) this.updateScore(session, ctf);
     byId("pause").hidden = !session.paused;
     const icon = session.paused ? "play" : "pause";
@@ -226,6 +232,13 @@ export class Hud {
         signature: "",
       });
     byId("chips").replaceChildren(...[...this.chips.values()].map((c) => c.node));
+    this.ahead = [
+      ...session.state.tanks.flatMap(({ id, color }) =>
+        [false, true].map((dead) => () => tankPicture(color, dead, 4, session.looks[id])),
+      ),
+      ...POWERUPS.map((p) => () => powerupPicture(p.id)),
+      ...[boomPicture, giftPicture, starPicture],
+    ];
     if (!survival) return;
     // The bots come and go too fast for a list: lives and the record are what counts.
     this.best = loadBest(session.state.config.control);

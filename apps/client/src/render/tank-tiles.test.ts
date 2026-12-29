@@ -74,3 +74,38 @@ test("the marks of lost lives go on top of a tank, one picture for all colours",
   tiles.draw(g, "#3f8cff", { turn: 1, hurt: 1 }, 1, true);
   expect([made, shown()]).toEqual([3, 5]);
 });
+
+test("the marks are still there for a hit late in the round, when others had to go", () => {
+  const tiles = new TankTiles();
+  const { g } = recorder();
+  const large = 10; // some forty pictures are all there is room for
+  for (let i = 0; i < 300; i++) tiles.prepare(RED, { turn: 0 }, large);
+  for (let turn = 0; turn < 7; turn += 0.03) tiles.draw(g, RED, { turn }, large, true);
+  tiles.draw(g, RED, { turn: 3 }, large, true);
+  const before = made;
+  tiles.draw(g, RED, { turn: 3, hurt: 1 }, large, true);
+  tiles.draw(g, RED, { turn: 3, hurt: 2 }, large, true);
+  expect(made).toBe(before);
+});
+
+test("an animal needs no new pictures after a hit, either", () => {
+  const tiles = new TankTiles();
+  const { g } = recorder();
+  const look = { ...PLAIN_LOOK, model: "cat" as const };
+  for (let i = 0; i < 300; i++) tiles.prepare(RED, { turn: 0, look }, 1);
+  const before = made;
+  for (const hurt of [0, 1, 2])
+    for (let turn = 0; turn < 7; turn += 0.03) tiles.draw(g, RED, { turn, hurt, look }, 1, true);
+  expect(made).toBe(before);
+});
+
+test("what an animal may need later takes no room from what is there", () => {
+  const tiles = new TankTiles();
+  const { g } = recorder();
+  const look = { ...PLAIN_LOOK, model: "cat" as const };
+  const scale = 6; // room for one full turn, not for three
+  for (let i = 0; i < 300; i++) tiles.prepare(RED, { turn: 0, look }, scale);
+  const before = made;
+  for (let turn = 0; turn < 6.2; turn += 0.03) tiles.draw(g, RED, { turn, look }, scale, true);
+  expect(made).toBe(before);
+});

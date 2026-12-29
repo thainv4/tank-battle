@@ -27,6 +27,8 @@ type Effect = { x: number; y: number; life: number; max: number } & (
 
 const MAX_SHAKE = 10;
 const SHAKE_DECAY = 20;
+/** The view swings, as jumping about would look like missing frames: how far, and rad per second. */
+const SWING = { by: 0.3, x: 56, y: 43 };
 /** Sparks lose this share of their speed per 1/60 s. */
 const SPARK_DRAG = 0.94;
 /** How often, per second, a tank that drives raises dust, and one on its last life smokes. */
@@ -37,7 +39,9 @@ const WORD = { up: 40, rise: 20, size: 25 };
 /** Short-lived visuals. Reacts to events only; never touches the game state. */
 export class Effects {
   facing = LYING;
-  shake = 0;
+  private shake = 0;
+  /** Seconds since the view began to swing. */
+  private swinging = 0;
   /** Enlarges the labels on small screens. */
   labelScale = 1;
   private list: Effect[] = [];
@@ -55,6 +59,14 @@ export class Effects {
     this.list = [];
     this.shake = 0;
     this.particles.clear();
+  }
+
+  /** How far the view is from where it belongs, in world units; null while nothing shakes it. */
+  get sway(): { x: number; y: number } | null {
+    if (!this.shake) return null;
+    const far = this.shake * SWING.by;
+    const { swinging: time } = this;
+    return { x: Math.sin(time * SWING.x) * far, y: Math.sin(time * SWING.y) * far };
   }
 
   /** What flashes right now, in the coordinates of the game. */
@@ -100,7 +112,8 @@ export class Effects {
         particles.cloud(e.x, e.y, 4, BLAST.fire);
         particles.flash(e.x, e.y, 130, 0.25);
         this.ring(e.x, e.y, 34, 0.35, powerup("heart").color);
-        this.addShake(3);
+        // With seven tanks around, somebody is hit all the time.
+        if (localIds.includes(e.tank)) this.addShake(3);
         break;
       case "tankKilled": {
         const color = colorOf(e.tank);
@@ -204,6 +217,7 @@ export class Effects {
   /** Age the effects and add the continuous ones (boost dust, missile exhaust). */
   update(dt: number, state: GameState, simulating: boolean): void {
     this.shake = Math.max(0, this.shake - dt * SHAKE_DECAY);
+    this.swinging += dt;
     const drag = SPARK_DRAG ** (dt * 60);
     for (const f of this.list) {
       f.life -= dt;
@@ -325,6 +339,7 @@ export class Effects {
   }
 
   private addShake(amount: number): void {
+    if (!this.shake) this.swinging = 0;
     this.shake = Math.min(MAX_SHAKE, this.shake + amount);
   }
   private ring(x: number, y: number, r: number, life: number, color: string): void {

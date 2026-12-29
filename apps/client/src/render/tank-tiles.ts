@@ -56,9 +56,14 @@ export function tileOf(
 export class TankTiles {
   /** The one that has not been used for longest comes first. */
   private readonly tiles = new Map<string, HTMLCanvasElement>();
-  /** How many angles of a tank have been painted in advance, by what it looks like. */
+  /**
+   * The marks of lost lives. They wait for a hit that may come late in a round: among the others,
+   * they would be the first to go. There are only a few, so all of them stay.
+   */
+  private readonly marks = new Map<string, HTMLCanvasElement>();
+  /** How many pictures of a tank have been painted in advance, by what it looks like. */
   private readonly ready = new Map<string, number>();
-  /** The same for the marks of lost lives. */
+  /** The same for the marks. */
   private marksReady = 0;
   /** Pixels per unit of the tank. */
   private scale = 0;
@@ -89,17 +94,21 @@ export class TankTiles {
 
   /**
    * Paint a few more angles of a tank that is about to turn, and of the marks that it may get, as
-   * long as there are any left.
+   * long as there are any left. The marks of an animal are part of its picture, so it is painted
+   * with them as well, but only where that takes no room from others.
    */
   prepare(color: string, pose: LivePose, scale: number): void {
-    const tile = tileOf(color, { ...pose, turn: 0 }, true);
+    const tile = tileOf(color, { ...pose, turn: 0, hurt: 0 }, true);
     if (!tile) return;
     this.fit(scale);
+    const looks = tile.pose.look?.model === "plain" ? 1 : 1 + HURTS;
     for (let i = 0; i < AT_ONCE; i++) {
       const done = this.ready.get(tile.key) ?? 0;
-      if (done < TURNS) {
+      const hurt = Math.floor(done / TURNS);
+      if (hurt < looks && (!hurt || this.hasRoom(scale))) {
         this.ready.set(tile.key, done + 1);
-        const next = tileOf(color, { ...pose, turn: (done / TURNS) * FULL }, true);
+        const turn = ((done % TURNS) / TURNS) * FULL;
+        const next = tileOf(color, { ...pose, turn, hurt }, true);
         if (next) this.tankAt(color, next.pose, next.key, scale);
       }
       if (this.marksReady < TURNS * HURTS) {
@@ -114,42 +123,57 @@ export class TankTiles {
     if (scale === this.scale) return;
     this.scale = scale;
     this.tiles.clear();
+    this.marks.clear();
     this.ready.clear();
     this.marksReady = 0;
   }
 
+  /** Whether one more picture of a tank fits without another one having to go. */
+  private hasRoom(scale: number): boolean {
+    const [w, h] = sizeAt(scale);
+    return (this.tiles.size + 1) * w * h <= MOST;
+  }
+
   private tankAt(color: string, pose: LivePose, key: string, scale: number): HTMLCanvasElement {
-    return this.pictureOf(key, scale, (g) => {
-      g.rotate(pose.turn);
-      paintTank(g, color, pose);
-    });
-  }
-
-  private marksAt(turn: number, hurt: number, scale: number): HTMLCanvasElement {
-    return this.pictureOf(["marks", hurt, turn].join(), scale, (g) => {
-      paintSteelBurns(g, turn, hurt);
-    });
-  }
-
-  private pictureOf(key: string, scale: number, paint: (g: Ctx) => void): HTMLCanvasElement {
-    const { tiles } = this;
     this.fit(scale);
+    const { tiles } = this;
     const known = tiles.get(key);
     if (known) {
       tiles.delete(key);
       tiles.set(key, known);
       return known;
     }
-    const { canvas, g } = createSheet(
-      Math.ceil(REACH.side * 2 * scale),
-      Math.ceil((REACH.up + REACH.down) * scale),
-    );
-    g.setTransform(scale, 0, 0, scale, REACH.side * scale, REACH.up * scale);
-    paint(g);
-    tiles.set(key, canvas);
     const [oldest] = tiles.keys();
-    if (oldest !== undefined && tiles.size * canvas.width * canvas.height > MOST)
-      tiles.delete(oldest);
-    return canvas;
+    if (oldest !== undefined && !this.hasRoom(scale)) tiles.delete(oldest);
+    const picture = pictureOf(scale, (g) => {
+      g.rotate(pose.turn);
+      paintTank(g, color, pose);
+    });
+    tiles.set(key, picture);
+    return picture;
   }
+
+  private marksAt(turn: number, hurt: number, scale: number): HTMLCanvasElement {
+    this.fit(scale);
+    const key = [hurt, turn].join();
+    let picture = this.marks.get(key);
+    if (!picture) {
+      picture = pictureOf(scale, (g) => {
+        paintSteelBurns(g, turn, hurt);
+      });
+      this.marks.set(key, picture);
+    }
+    return picture;
+  }
+}
+
+/** Pixels of a picture, `scale` of them per unit of the tank. */
+const sizeAt = (scale: number) =>
+  [Math.ceil(REACH.side * 2 * scale), Math.ceil((REACH.up + REACH.down) * scale)] as const;
+
+function pictureOf(scale: number, paint: (g: Ctx) => void): HTMLCanvasElement {
+  const { canvas, g } = createSheet(...sizeAt(scale));
+  g.setTransform(scale, 0, 0, scale, REACH.side * scale, REACH.up * scale);
+  paint(g);
+  return canvas;
 }

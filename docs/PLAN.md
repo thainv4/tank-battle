@@ -346,6 +346,11 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   trúng đạn không phải vẽ lại xe ở mọi góc; bọt sóng chia thành nét ngắn; mọi đèn vẽ chung một tấm rồi mới ghép.
   “Theo máy” chỉ đánh giá tốc độ khi đang chơi, không tính lúc đếm ngược.
   *Xong khi:* đủ 7 xe trên đảo, mức “Đẹp”, dưới 1% số khung dài hơn 25 ms; hình vẽ không đổi.
+- [x] **12.9 Hết khựng khi xe mình trúng đạn.** (nhỏ, cần 12.8) Trái tim vừa mất phóng to làm trang dài thêm 1 px: thanh cuộn
+  hiện ra rồi biến mất, mỗi lần như vậy cả bản đồ bị vẽ lại, mất khoảng 120 ms. Phần tràn ra ngoài trang nay bị cắt
+  (`.wrap` trong `style.css`). Vết cháy vẽ sẵn không còn bị xoá trong ván dài, xe hình thú cũng có sẵn hình bị cháy.
+  Màn hình lắc êm thay vì giật ngẫu nhiên, và chỉ khi xe mình trúng đạn hoặc có xe nổ.
+  *Xong khi:* 0,6 giây sau khi trúng đạn có dưới 1% số khung dài hơn 25 ms (trước: 15%, sau: dưới 0,3%).
 - [ ] **12.5 Đo trên điện thoại thật.** (nhỏ, cần 12.3) Xem “Theo máy” có chọn đúng mức trên máy yếu và máy vừa.
 
 ---

@@ -60,3 +60,22 @@ test("a shot lights up the gun that fired it, in the direction of the tank", () 
   effects.clear();
   expect(effects.flashes).toEqual([]);
 });
+
+test("only a hit on the player's own tank shakes the view, which then swings back", () => {
+  const state = stateOf("arcade");
+  const [own, other] = state.tanks;
+  if (!own || !other) throw new Error("no tanks");
+  const effects = new Effects(new Decals(), JUNGLE);
+  const view = { state, looks: {}, localIds: [own.id] };
+  const hit = { type: "tankHit", cause: "bullet", lives: 2, x: 10, y: 20 } as const;
+  effects.handle({ ...hit, tank: other.id, by: own.id }, view);
+  expect(effects.sway).toBeNull();
+
+  effects.handle({ ...hit, tank: own.id, by: other.id }, view);
+  expect(effects.sway).toEqual({ x: 0, y: 0 }); // no jump at the start
+  wait(effects, state, 0.03);
+  expect(effects.sway?.x).toBeGreaterThan(0);
+  expect(effects.sway).toEqual(effects.sway); // stands still while the game is paused
+  wait(effects, state, 0.3);
+  expect(effects.sway).toBeNull();
+});

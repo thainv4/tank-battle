@@ -9,6 +9,7 @@ interface DebugTank {
   x: number;
   y: number;
   a: number;
+  lives: number;
 }
 interface DebugSession {
   phase: string;
@@ -509,4 +510,27 @@ test("quick taps and pinches do not zoom a match, and its buttons still work", a
   await page.locator("#settings").getByRole("button", { name: "Xong" }).tap();
   await page.locator("#bResume").tap();
   await expect(page.locator("#pause")).toBeHidden();
+});
+
+test("a lost life does not make the page longer, which would paint the map again", async ({
+  page,
+}) => {
+  await page.locator("#bStart").click();
+  await waitForPlay(page);
+  const [before, most] = await page.evaluate(async () => {
+    const height = () => document.documentElement.scrollHeight;
+    const own = window.tankDebug()?.state.tanks[0];
+    const before = height();
+    if (own) own.lives--;
+    let most = 0;
+    let seen = false;
+    // As long as the lost heart moves.
+    for (const end = performance.now() + 700; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      seen ||= document.querySelector(".hearts .lost") !== null;
+      most = Math.max(most, height());
+    }
+    return [before, seen ? most : NaN];
+  });
+  expect(most).toBe(before);
 });

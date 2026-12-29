@@ -34,8 +34,10 @@ import { LYING, STANDING, type Facing } from "./facing.ts";
 import { daylightOf, pickDaytime } from "./daytime.ts";
 import { Decals } from "./layers.ts";
 import { Lights, lampsOf } from "./lights.ts";
+import { MAPS, type MapId } from "./maps/index.ts";
 import { Scene } from "./maps/scene.ts";
-import type { MapArt, View } from "./maps/types.ts";
+import type { View } from "./maps/types.ts";
+import { Workshop } from "./maps/workshop.ts";
 import { Pace } from "./pace.ts";
 import { paintShell } from "./particles.ts";
 import { paintDome, paintShadow } from "./solid.ts";
@@ -48,6 +50,8 @@ import { drawText, fontOf } from "./text.ts";
 
 /** Limits of what is drawn, for screens with very many pixels. */
 const MAX = { ratio: 2, pixels: 4.2e6 };
+/** On the canvas while there is nothing to show; style.css fades it out and in. */
+const WAITING = "waiting";
 /** Tanks are drawn slightly larger than their hit circle. */
 const TANK_SCALE = 1.08;
 /** Below this many CSS px per world px (phones), text is drawn larger. */
@@ -122,6 +126,8 @@ export class Renderer {
     this.fit();
   });
   private readonly g: Ctx;
+  private readonly workshop = new Workshop();
+  private map: MapId;
   private scene: Scene;
   private view: View | null = null;
   private facing = LYING;
@@ -149,20 +155,34 @@ export class Renderer {
   /** Seconds since the player's tank last landed in the middle of a round. */
   private sinceArrival = Infinity;
 
-  constructor(canvas: HTMLCanvasElement, art: MapArt) {
+  constructor(canvas: HTMLCanvasElement, map: MapId) {
     const g = canvas.getContext("2d");
     if (!g) throw new Error("Canvas 2D is not available");
     this.canvas = canvas;
     this.g = g;
-    this.scene = new Scene(art);
-    this.effects = new Effects(this.decals, art.colors);
+    this.map = map;
+    this.scene = this.sceneOf(map);
+    this.effects = new Effects(this.decals, MAPS[map].colors);
   }
 
-  setMap(art: MapArt): void {
-    if (art === this.scene.art) return;
+  private sceneOf(map: MapId): Scene {
+    return new Scene(
+      MAPS[map],
+      (order, done) => {
+        this.workshop.order(map, order, done);
+      },
+      () => {
+        this.draw();
+      },
+    );
+  }
+
+  setMap(map: MapId): void {
+    if (map === this.map) return;
+    this.map = map;
     const { labelScale, facing } = this.effects;
-    this.scene = new Scene(art);
-    this.effects = new Effects(this.decals, art.colors);
+    this.scene = this.sceneOf(map);
+    this.effects = new Effects(this.decals, MAPS[map].colors);
     Object.assign(this.effects, { labelScale, facing });
     if (this.view) this.scene.setView(this.view);
   }
@@ -190,6 +210,13 @@ export class Renderer {
     // The frame also moves when what is next to it grows or shrinks.
     const around = frame.closest("section")?.children ?? [];
     for (const node of [this.canvas, ...around, frame]) this.observer.observe(node);
+    // Not only once the observer calls: until then, the map would be ordered for the old place.
+    this.fit();
+  }
+
+  /** Whether the arena can be seen; if not, it is still being painted. */
+  get isReady(): boolean {
+    return !this.canvas.classList.contains(WAITING);
   }
 
   /** What the screen adds to every angle of the game. */
@@ -258,12 +285,17 @@ export class Renderer {
   }
 
   draw(): void {
-    const { g, session, scale, effects } = this;
+    const { g, session, scale, effects, canvas, view } = this;
     if (!session) return;
     const { state } = session;
+    const isReady = this.scene.update(state.maze, session.match.round);
+    canvas.classList.toggle(WAITING, !isReady);
+    if (!isReady || !view) return;
+    // Only now, as this clears the canvas: what was there before may fade out.
+    if (canvas.width !== view.w || canvas.height !== view.h)
+      [canvas.width, canvas.height] = [view.w, view.h];
     const sway = isCalm() ? null : effects.sway;
 
-    this.scene.update(state.maze, session.match.round);
     // In quickly, out slowly, and always around the focus so that the map keeps filling the view.
     const { focus, origin, facing } = this;
     const middle = facing.at(focus);
@@ -282,16 +314,16 @@ export class Renderer {
     g.drawImage(this.decals.canvas, 0, 0, facing.width, facing.height);
     const poses = state.tanks.map((t) => ({ t, pose: this.poseOf(t) }));
     const living = poses.filter(({ t }) => t.alive);
-    const { scene, view, isLit, hasWeather } = this;
+    const { scene, isLit, hasWeather } = this;
     const { weather } = scene.art;
-    if (view && hasWeather) weather.ground?.(g, view, time);
+    if (hasWeather) weather.ground?.(g, view, time);
     this.drawBases();
     this.drawShadows(living);
     this.drawPickups();
     this.drawMines();
     scene.drawWalls(g);
     this.drawWater();
-    if (view && isLit) {
+    if (isLit) {
       const seen = living.map(({ pose }) => pose);
       const lamps = lampsOf(session, seen, effects.flashes, facing);
       if (hasWeather)
@@ -319,15 +351,16 @@ export class Renderer {
     if (dim > 0) for (const { pose } of own) this.drawPlate(pose, dim);
     if (!isLit) for (const { pose } of living) scene.drawHeadlight(g, pose);
     const inOrder = living.toSorted((a, b) => a.pose.y - b.pose.y);
-    if (view && isLit)
+    const { wallPicture } = scene;
+    if (wallPicture && isLit)
       this.lights.prepareWalls(
         view,
-        scene.wallPicture,
+        wallPicture,
         inOrder.map(({ pose }) => pose),
       );
     for (const [i, { t, pose }] of inOrder.entries()) {
       this.drawTank(t, pose);
-      if (view && isLit)
+      if (isLit)
         scene.drawCover(g, pose, () => {
           this.lights.drawWalls(g, view, i, pose);
         });
@@ -337,7 +370,7 @@ export class Renderer {
     this.drawFlags(living);
     effects.draw(g);
     if (!isCalm()) scene.drawAir(g, time);
-    if (view && hasWeather) weather.sky(g, view, time);
+    if (hasWeather) weather.sky(g, view, time);
     this.drawNames(living, 1 - cue); // the cue says it louder
     effects.drawLabels(g);
     if (own.length && dim > 0)
@@ -368,11 +401,10 @@ export class Renderer {
     const [x, y] = [(frame.left - all.left) * ratio, (frame.top - all.top) * ratio];
     const { origin } = this;
     const same =
-      canvas.width === w &&
-      canvas.height === h &&
+      this.view?.w === w &&
+      this.view.h === h &&
       [scale - this.scale, x - origin.x, y - origin.y].every((d) => Math.abs(d) < 0.01);
     if (same) return;
-    [canvas.width, canvas.height] = [w, h];
     this.scale = scale;
     this.origin = { x, y };
     this.facing = this.effects.facing = facing;

@@ -23,6 +23,8 @@ export const COUNT_BEAT = COUNTDOWN.beatTicks * DT;
 /** Longest frame that is simulated; a longer hitch slows the game instead of freezing it. */
 const MAX_FRAME = 0.1;
 const FAST_FORWARD = 2.5;
+/** The countdown waits at most this many seconds for the arena to be painted. */
+const PATIENCE = 3;
 /** The shot that decides a round is shown this much slower for this long, in real seconds. */
 const SLOW_MOTION = { rate: 0.25, time: 0.5 };
 /** Nobody replays these records here, so no time goes into fingerprints. */
@@ -44,6 +46,10 @@ export class Session implements GameView {
   /** Poses before the latest step, keyed by `poseKey`. */
   readonly previous = new Map<string, Pose>();
 
+  /** There is no arena on the screen yet: the countdown stops right after it has begun. */
+  waiting = false;
+
+  private waited = 0;
   private lag = 0;
   /** Real seconds of slow motion left. */
   private slow = 0;
@@ -121,6 +127,7 @@ export class Session implements GameView {
     this.paused = false;
     this.lag = 0;
     this.slow = 0;
+    this.waited = 0;
     this.alpha = 1;
     this.previous.clear();
   }
@@ -132,7 +139,7 @@ export class Session implements GameView {
   /** Advance by `seconds` of real time. `readInputs` is sampled once per simulation step. */
   advance(seconds: number, readInputs: () => Record<string, TankInput>): SessionEvent[] {
     const events = this.pending.splice(0);
-    if (this.paused || this.phase === "over") return events;
+    if (this.paused || this.phase === "over" || this.isHeld(seconds)) return events;
     // The countdown keeps its real-time pace; only the play itself is sped up.
     const rate =
       this.phase === "play"
@@ -158,6 +165,14 @@ export class Session implements GameView {
     }
     this.alpha = this.phase === "play" ? this.lag / DT : 1;
     return events;
+  }
+
+  /** The first step has to be made: it tells everybody else about the round. */
+  private isHeld(seconds: number): boolean {
+    const begun = this.match.countdown < COUNTDOWN.from * COUNTDOWN.beatTicks;
+    if (!this.waiting || this.phase !== "count" || !begun) return false;
+    this.waited += seconds;
+    return this.waited < PATIENCE;
   }
 
   private isDecidedBy(events: readonly SessionEvent[]): boolean {

@@ -75,6 +75,13 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
+  transition: opacity 0.2s;
+}
+/* The map is still being painted; what is on the canvas belongs to the screen before. */
+#cv.waiting {
+  opacity: 0;
+  object-fit: cover;
+  object-position: top;
 }
 .wrap {
   max-width: 1300px;
@@ -650,6 +657,9 @@ body {
 html:not([data-screen="menu"], [data-screen="game"]) #cv {
   position: fixed;
   height: 100lvh;
+  /* It may still be the picture of the menu, which can be longer. */
+  object-fit: cover;
+  object-position: top;
 }
 /* The arena behind these pages. */
 #backdrop {

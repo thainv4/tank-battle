@@ -21,6 +21,12 @@ const HURTS = 2;
 /** Angles per tank and frame: the countdown has fewer than a hundred frames on a slow device. */
 const AT_ONCE = 2;
 
+/**
+ * Dozens of new pictures per frame, of hundreds of shapes each, make the GPU fall behind: the
+ * countdown then stands still for up to half a second.
+ */
+const ON_CPU = { willReadFrequently: true };
+
 /** What a tank looks like right now. `turn` is needed: this is for the arena. */
 export type LivePose = TankPose & { turn: number };
 
@@ -172,7 +178,7 @@ const sizeAt = (scale: number) =>
   [Math.ceil(REACH.side * 2 * scale), Math.ceil((REACH.up + REACH.down) * scale)] as const;
 
 function pictureOf(scale: number, paint: (g: Ctx) => void): HTMLCanvasElement {
-  const { canvas, g } = createSheet(...sizeAt(scale));
+  const { canvas, g } = createSheet(...sizeAt(scale), ON_CPU);
   g.setTransform(scale, 0, 0, scale, REACH.side * scale, REACH.up * scale);
   paint(g);
   return canvas;

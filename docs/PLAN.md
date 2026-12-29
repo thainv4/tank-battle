@@ -351,6 +351,11 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   (`.wrap` trong `style.css`). Vết cháy vẽ sẵn không còn bị xoá trong ván dài, xe hình thú cũng có sẵn hình bị cháy.
   Màn hình lắc êm thay vì giật ngẫu nhiên, và chỉ khi xe mình trúng đạn hoặc có xe nổ.
   *Xong khi:* 0,6 giây sau khi trúng đạn có dưới 1% số khung dài hơn 25 ms (trước: 15%, sau: dưới 0,3%).
+- [x] **12.10 Hết khựng khi chuyển màn.** (vừa, cần 12.7) Mỗi lần đổi màn, cả bản đồ bị vẽ lại ngay lúc bấm nút, trang đứng
+  100–300 ms, máy bận thì tới 0,9 giây. Nay bản đồ do một worker vẽ (`render/maps/workshop.ts`): màn mới hiện ngay, sân mờ dần
+  vào khi vẽ xong, đếm ngược chờ sân. Online, hồ sơ, xếp hạng dùng lại nền của menu nên không vẽ gì. Hình xe vẽ sẵn lúc đếm
+  ngược chuyển sang CPU. Trình duyệt không có `OffscreenCanvas` thì vẽ ngay trên trang như trước.
+  *Xong khi:* qua lại giữa menu và các trang khác không có khung nào dài hơn 50 ms.
 - [ ] **12.5 Đo trên điện thoại thật.** (nhỏ, cần 12.3) Xem “Theo máy” có chọn đúng mức trên máy yếu và máy vừa.
 
 ---

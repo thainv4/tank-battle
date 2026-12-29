@@ -55,7 +55,8 @@ test.each([
   run(particles, 0.5);
   const [later] = circles(drawn(particles, facing));
   expect(Math.hypot((first?.[0] ?? 0) - x, (first?.[1] ?? 0) - y)).toBeLessThan(30);
-  expect(later?.[1]).toBeLessThan((first?.[1] ?? 0) - 5);
+  // Chance decides how far: from 4.6 to 11.1.
+  expect(later?.[1]).toBeLessThan((first?.[1] ?? 0) - 4);
   expect(Math.abs((later?.[0] ?? 0) - (first?.[0] ?? 0))).toBeLessThan(6);
 });
 

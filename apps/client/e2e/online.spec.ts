@@ -35,6 +35,9 @@ test("two friends meet by room code, play, and survive a reload", async ({ page,
   // Both wanted gold: the first one has it.
   const colors = (p: Page) => p.locator("#lobbyColors");
   await expect(other.locator("#colorNote")).toContainText("đã có người chọn");
+  // Above the players, where it is seen without scrolling.
+  const top = async (id: string) => (await other.locator(id).boundingBox())?.y ?? 0;
+  expect(await top("#colorNote")).toBeLessThan(await top("#players"));
   await expect(colors(other).getByRole("button", { name: "Vàng, Thái đang dùng" })).toBeDisabled();
   await colors(other).getByRole("button", { name: "Đỏ" }).click();
   await expect(other.locator("#colorNote")).toBeEmpty();

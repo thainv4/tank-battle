@@ -27,6 +27,27 @@ test("a round starts with 3, 2, 1, go", () => {
   expect(s.phase).toBe("play");
 });
 
+test("the countdown waits for the arena, once everybody knows about the round, but not for ever", () => {
+  const s = make();
+  s.waiting = true;
+  expect(types(play(s, 1))).toEqual(["roundStarted", "countdown"]);
+  const { countdown } = s;
+  play(s, 1);
+  expect(s.countdown).toBe(countdown);
+  s.waiting = false;
+  play(s, 2);
+  expect(s.phase).toBe("play");
+  s.waiting = true; // only matters before the round
+  const { time } = s.state;
+  play(s, 0.5);
+  expect(s.state.time).toBeGreaterThan(time);
+
+  const stuck = make();
+  stuck.waiting = true;
+  play(stuck, 6);
+  expect(stuck.phase).toBe("play");
+});
+
 test("the result does not depend on the frame rate", () => {
   const finish = (dt: number) => {
     const s = make({}, 3);

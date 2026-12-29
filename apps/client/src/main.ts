@@ -52,7 +52,7 @@ const BUTTON_SIZES = [0.85, 1, 1.15];
 const controls = new Controls();
 const firstTimes = new FirstTimes(localStorage);
 const sound = new Sound(settings);
-const renderer = new Renderer(byId("cv") as HTMLCanvasElement, MAPS[settings.scene]);
+const renderer = new Renderer(byId("cv") as HTMLCanvasElement, settings.scene);
 const hud = new Hud();
 const menu = new Menu(settings, changeSettings, startMatch);
 const helpDialog = setUpDialog("help");
@@ -100,7 +100,7 @@ function showSettings(): void {
   menu.update(settings);
   settingsDialog.update(settings);
   hud.setSound(settings.sound);
-  renderer.setMap(MAPS[settings.scene]);
+  renderer.setMap(settings.scene);
   wearMap(MAPS[settings.scene].colors);
   renderer.configure(settings);
   setMotion(settings.motion);
@@ -168,8 +168,10 @@ const frameOf = (screen: Screen) =>
 
 onScreen((next) => {
   screen = next;
-  renderer.setFrame(frameOf(screen));
+  // Little can be seen behind the other pages: the picture that is there already will do.
+  const keep = showcase !== null && screen !== "menu" && screen !== "game";
   if (!resuming) showScenery();
+  if (!keep) renderer.setFrame(frameOf(screen));
 });
 
 /** What the pages other than the game are decorated with. */
@@ -182,6 +184,7 @@ function startShowcase(): void {
   showcase = new Showcase(settings.map, matchSeed());
   renderer.attach(showcase.session);
   renderer.handle(showcase.start());
+  renderer.draw(); // the other pages do it only once
 }
 
 function backToMenu(): void {
@@ -297,6 +300,8 @@ function frame(now: number): void {
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
   if (session) {
+    const own = local();
+    if (own) own.waiting = !renderer.isReady;
     const events = advance(session, now, dt);
     renderer.handle(events);
     hud.handle(events);

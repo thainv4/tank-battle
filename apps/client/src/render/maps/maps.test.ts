@@ -4,6 +4,7 @@ import { recorder } from "../test-canvas.ts";
 import { changedRegion, segmentsOf, wallsNear } from "./bake.ts";
 import { MAPS } from "./index.ts";
 import { createNoise } from "./noise.ts";
+import { paintMap, type Painter } from "./painting.ts";
 import { Scene } from "./scene.ts";
 import type { MapArt, Segment, View } from "./types.ts";
 
@@ -166,6 +167,77 @@ describe("scene", () => {
     scene.setView({ ...view, w: 90 });
     scene.update(maze, 1);
     expect(painted()).toEqual({ ground: true, walls: true });
+  });
+
+  /** A scene whose pictures are only painted when the test says so. */
+  const setUpLater = () => {
+    const orders: Parameters<Painter>[] = [];
+    const onPainted = vi.fn();
+    const scene = new Scene(MAPS.jungle, (...order) => orders.push(order), onPainted);
+    scene.setView(view);
+    const finish = (at: number) => {
+      const [order, done] = orders[at] ?? [];
+      if (order) done?.(paintMap(MAPS.jungle, order));
+    };
+    return { scene, orders, onPainted, finish };
+  };
+
+  it("has nothing to show until its pictures are painted, and says when they are", () => {
+    const { scene, orders, onPainted, finish } = setUpLater();
+    const maze = newMaze(5);
+    expect(scene.update(maze, 1)).toBe(false);
+    expect(scene.update(maze, 1)).toBe(false);
+    expect(orders).toHaveLength(1);
+    finish(0);
+    expect(onPainted).toHaveBeenCalledOnce();
+    expect(scene.update(maze, 1)).toBe(true);
+    scene.reset();
+    expect(scene.update(newMaze(6), 2)).toBe(false);
+  });
+
+  it("ignores pictures of a round that is over by the time they are painted", () => {
+    const { scene, onPainted, finish } = setUpLater();
+    scene.update(newMaze(5), 1);
+    scene.reset();
+    scene.update(newMaze(6), 2);
+    finish(0);
+    expect(onPainted).not.toHaveBeenCalled();
+    expect(scene.update(newMaze(6), 2)).toBe(false);
+    finish(1);
+    expect(scene.update(newMaze(6), 2)).toBe(true);
+  });
+
+  it("goes on with the old pictures in another size, but not when the arena is turned", () => {
+    const { scene, orders, finish } = setUpLater();
+    const maze = newMaze(5);
+    scene.update(maze, 1);
+    finish(0);
+    scene.setView({ ...view, w: 90 });
+    expect(scene.update(maze, 1)).toBe(true);
+    expect(scene.wallPicture?.width).toBe(90);
+    expect(orders).toHaveLength(2);
+    scene.setView({ ...view, width: view.height, height: view.width });
+    expect(scene.update(maze, 1)).toBe(false);
+    expect(orders).toHaveLength(3);
+  });
+
+  it("shows the hits that bricks took while it was being painted", () => {
+    const { scene, painted } = setUp();
+    const { art } = scene;
+    let finish: (() => void) | undefined;
+    const later = new Scene(art, (order, done) => {
+      finish = () => {
+        const painting = paintMap(art, order);
+        painted();
+        done(painting);
+      };
+    });
+    later.setView(view);
+    const maze = newMaze(5);
+    later.update(maze, 1);
+    expect(later.update(hit(maze), 1)).toBe(false);
+    finish?.();
+    expect(painted()).toEqual({ ground: false, walls: true });
   });
 
   it("repaints as far as a lamp shines at night, as it may go out", () => {

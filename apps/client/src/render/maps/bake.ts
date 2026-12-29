@@ -16,12 +16,26 @@ const HALF = 8;
 const DETAILS = 150;
 const PROPS = { tries: 900, most: 240 };
 
+export interface Sheet {
+  canvas: HTMLCanvasElement;
+  g: Ctx;
+}
+
+/** Workers have canvases of another kind, which can do all that is needed here. */
+const newCanvas = (): HTMLCanvasElement =>
+  typeof document === "undefined"
+    ? (new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement)
+    : document.createElement("canvas");
+
 export function createSheet(
   w: number,
   h: number,
-  options?: CanvasRenderingContext2DSettings,
-): { canvas: HTMLCanvasElement; g: Ctx } {
-  const canvas = document.createElement("canvas");
+  // A worker paints by itself: on the GPU it would still hold up the page.
+  options: CanvasRenderingContext2DSettings = {
+    willReadFrequently: typeof document === "undefined",
+  },
+): Sheet {
+  const canvas = newCanvas();
   canvas.width = Math.max(1, Math.round(w));
   canvas.height = Math.max(1, Math.round(h));
   const g = canvas.getContext("2d", options);
@@ -249,7 +263,7 @@ export function bakeWalls(
   art: MapArt,
   view: View,
   all: readonly Segment[],
-  ground: { canvas: HTMLCanvasElement; lights: readonly Light[] },
+  ground: { canvas: CanvasImageSource; lights: readonly Light[] },
   { floor, solids }: { floor: Ctx; solids: Ctx },
   region: Region = { x: 0, y: 0, w: view.w, h: view.h },
 ): void {

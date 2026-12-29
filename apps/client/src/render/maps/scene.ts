@@ -2,15 +2,17 @@ import { ARENA, type Maze } from "@tank/core";
 import { SCENERY } from "../../theme.ts";
 import type { Ctx } from "../shapes.ts";
 import {
-  bakeGround,
+  aim,
   bakeWalls,
   bakeWater,
   changedRegion,
   createSheet,
   glow,
   segmentsOf,
+  type Sheet,
 } from "./bake.ts";
 import { createNoise } from "./noise.ts";
+import { paintMap, type Painter, type Painting } from "./painting.ts";
 import type { MapArt, Segment, View } from "./types.ts";
 
 /** What of a wall can stand in front of a tank, around its corner or upper end. */
@@ -32,31 +34,51 @@ const hitsLeft = (maze: Maze) => maze.bricks.reduce((sum, n) => sum + Math.max(0
 /** The map on the canvas: pictures painted once and shown until something about them changes. */
 export class Scene {
   readonly art: MapArt;
+  private readonly paint: Painter;
+  private readonly onPainted: () => void;
   private view: View | null = null;
   /** Whether anything but a hit on a brick may have changed. */
   private stale = true;
   /** As they are seen, see facing.ts. */
   walls: readonly Segment[] = [];
-  /** What the ground was painted with. */
+  /** What the ground is painted with. */
   private seed = NaN;
   /** Hits left of all bricks when the walls were painted; every shot at one lowers it. */
   private hits = 0;
-  private ground: ReturnType<typeof bakeGround> | null = null;
+  /** The pictures of this round; null until they are painted. */
+  private painting: Painting | null = null;
+  /** Counts the orders: only the latest matters. */
+  private orders = 0;
   private noise = createNoise(0);
-  private readonly floor = createSheet(1, 1);
-  private readonly solids = createSheet(1, 1);
   private water: HTMLCanvasElement | null = null;
   private cloud: HTMLCanvasElement | null = null;
   private beam: HTMLCanvasElement | null = null;
 
-  constructor(art: MapArt) {
+  /** `onPainted`: pictures that `paint` had to be asked for are there. */
+  constructor(
+    art: MapArt,
+    paint: Painter = (order, done) => {
+      done(paintMap(art, order));
+    },
+    onPainted: () => void = () => undefined,
+  ) {
     this.art = art;
+    this.paint = paint;
+    this.onPainted = onPainted;
   }
 
+  /** Until there are pictures of the new size, those of the old one take their place. */
   setView(view: View): void {
+    const { view: before, painting } = this;
     this.view = view;
-    this.ground = null;
     this.stale = true;
+    if (before?.width !== view.width || !this.walls.length) {
+      this.painting = null;
+      this.walls = [];
+      return;
+    }
+    if (painting) this.painting = moved(painting, before, view);
+    this.order(view);
   }
 
   /** Maybe another round: the next `update` looks closer. */
@@ -64,38 +86,59 @@ export class Scene {
     this.stale = true;
   }
 
-  /** Bring the pictures up to date, and paint only what has changed. */
-  update(maze: Maze, seed: number): void {
-    const { view, art } = this;
-    if (!view) return;
+  /**
+   * Bring the pictures up to date, and paint only what has changed. False: there are none of this
+   * round yet, and nothing can be drawn.
+   */
+  update(maze: Maze, seed: number): boolean {
+    const { view } = this;
+    if (!view) return false;
     const hits = hitsLeft(maze);
-    if (!this.stale && hits === this.hits) return;
+    if (!this.stale && hits === this.hits) return this.painting !== null;
+    this.stale = false;
     this.hits = hits;
     const before = this.walls;
     this.walls = segmentsOf(maze, view.height > view.width);
-    const layers = { floor: this.floor.g, solids: this.solids.g };
     // Walls only ever go: the same round, unless there is one that was not there before.
     const known = new Set(before.map(placeOf));
     const same = seed === this.seed && this.walls.every((wall) => known.has(placeOf(wall)));
-    if (!this.ground || (this.stale && !same)) {
-      this.stale = false;
+    if (same) this.repaint(view, before);
+    else {
       this.seed = seed;
-      for (const { canvas } of [this.floor, this.solids]) {
-        canvas.width = view.w;
-        canvas.height = view.h;
-      }
-      this.noise = createNoise(seed);
-      this.ground = bakeGround(art, view, this.walls, seed, this.noise);
-      bakeWalls(art, view, this.walls, this.ground, layers);
-      return;
+      this.painting = null;
+      this.order(view);
     }
-    this.stale = false;
-    const region = changedRegion(view, before, this.walls, !!art.night);
-    if (region) bakeWalls(art, view, this.walls, this.ground, layers, region);
+    return this.isPainted();
+  }
+
+  /** Asks again: TypeScript cannot see that `order` may already have been carried out. */
+  private isPainted(): boolean {
+    return this.painting !== null;
+  }
+
+  private order(view: View): void {
+    const { walls, seed } = this;
+    const order = ++this.orders;
+    this.paint({ view, walls, seed }, (painting) => {
+      if (order !== this.orders) return;
+      this.painting = painting;
+      this.noise = createNoise(seed);
+      this.repaint(view, walls); // what was hit in the meantime
+      this.onPainted();
+    });
+  }
+
+  /** Walls have been hit since they looked like `before`. */
+  private repaint(view: View, before: readonly Segment[]): void {
+    const { art, painting, walls } = this;
+    const region = painting && changedRegion(view, before, walls, !!art.night);
+    if (!region) return;
+    const layers = { floor: painting.floor.g, solids: painting.solids.g };
+    bakeWalls(art, view, walls, painting.ground, layers, region);
   }
 
   drawFloor(g: Ctx): void {
-    this.show(g, this.floor.canvas);
+    this.show(g, this.painting?.floor.canvas);
   }
 
   /** What moves on the ground. */
@@ -118,17 +161,18 @@ export class Scene {
   }
 
   drawWalls(g: Ctx): void {
-    this.show(g, this.solids.canvas);
+    this.show(g, this.wallPicture);
   }
 
   /** All walls, on a canvas as large as that of the game. */
-  get wallPicture(): HTMLCanvasElement {
-    return this.solids.canvas;
+  get wallPicture(): HTMLCanvasElement | undefined {
+    return this.painting?.solids.canvas;
   }
 
-  private show(g: Ctx, picture: HTMLCanvasElement): void {
+  private show(g: Ctx, picture: HTMLCanvasElement | undefined): void {
     const { view } = this;
-    if (view) g.drawImage(picture, view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
+    if (view && picture)
+      g.drawImage(picture, view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
   }
 
   /** Walls in front of a tank show again on top of it, half transparent, as `draw` paints them. */
@@ -219,6 +263,24 @@ export class Scene {
     const { view } = this;
     if (view) g.rect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
   }
+}
+
+/** The same pictures in another view, blurred where they have to be larger. */
+function moved({ floor, solids, ground }: Painting, from: View, to: View): Painting {
+  const move = (picture: HTMLCanvasElement | ImageBitmap, fill: boolean): Sheet => {
+    const sheet = createSheet(to.w, to.h);
+    const { g } = sheet;
+    // Something similar for the edges, where there may be more to see than before.
+    if (fill) g.drawImage(picture, 0, 0, to.w, to.h);
+    aim(g, to);
+    g.drawImage(picture, from.x0, from.y0, from.x1 - from.x0, from.y1 - from.y0);
+    return sheet;
+  };
+  return {
+    floor: move(floor.canvas, true),
+    solids: move(solids.canvas, false),
+    ground: { canvas: move(ground.canvas, true).canvas, lights: ground.lights },
+  };
 }
 
 function paintGlow(color: string): HTMLCanvasElement {

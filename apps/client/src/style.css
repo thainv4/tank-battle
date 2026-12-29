@@ -81,6 +81,9 @@ body {
   margin: 0 auto;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  /* What grows for a moment, like a lost heart, must not make the page longer: a scrollbar would
+     come and go, and with every change of its size the whole map is painted again. */
+  overflow-y: clip;
 }
 .help .keys {
   margin-top: 6px;

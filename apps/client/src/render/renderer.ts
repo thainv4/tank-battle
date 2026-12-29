@@ -261,8 +261,7 @@ export class Renderer {
     const { g, session, scale, effects } = this;
     if (!session) return;
     const { state } = session;
-    const shake = isCalm() ? 0 : effects.shake * scale;
-    const jitter = () => (Math.random() - 0.5) * shake;
+    const sway = isCalm() ? null : effects.sway;
 
     this.scene.update(state.maze, session.match.round);
     // In quickly, out slowly, and always around the focus so that the map keeps filling the view.
@@ -273,8 +272,10 @@ export class Renderer {
     const x = origin.x + middle.x * (scale - size);
     const y = origin.y + middle.y * (scale - size);
     g.setTransform(size, 0, 0, size, x, y);
-    if (shake) this.scene.drawFloor(g); // shows along the edges of the shaken one
-    g.setTransform(size, 0, 0, size, x + jitter(), y + jitter());
+    if (sway) {
+      this.scene.drawFloor(g); // shows along the edges of the shaken one
+      g.setTransform(size, 0, 0, size, x + sway.x * scale, y + sway.y * scale);
+    }
     this.scene.drawFloor(g);
     const time = isCalm() ? 0 : this.clock;
     this.scene.drawWaves(g, time);

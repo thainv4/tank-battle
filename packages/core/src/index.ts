@@ -19,7 +19,7 @@ export { areFoes, hasTeams, isSpared, isTeamId, livingSides, TEAMS, type TeamId 
 export { BULLET, GHOST, MINE, MISSILE, TANK } from "./data/tank.ts";
 export { maxLives } from "./lives.ts";
 export { angleDiff, clamp } from "./math.ts";
-export { PLAYER_COLORS } from "./data/players.ts";
+export { isTankColor, PLAYER_COLORS, TANK_COLORS, type TankColorId } from "./data/players.ts";
 export { RULES, type RulesId, type Ruleset, type ZoneRules } from "./data/rules.ts";
 export { RULES_VERSION } from "./data/version.ts";
 export { buildWalls, damageWall, edgeOf, lineOfSight } from "./maze.ts";

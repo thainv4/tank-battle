@@ -127,3 +127,14 @@ test("a recorded run replays", () => {
     recorder.step({ p1: { move: i % 90 < 40, fire: i % 20 === 0, item: i % 50 === 0 } });
   expect(replayMatch(recorder.record).divergedAt).toBeNull();
 });
+
+test("no bot has the colour of the player, and each one lands in the colour it was announced in", () => {
+  const [first] = waveAt(1).bots;
+  const color = BOTS.find((b) => b.id === first)?.color ?? "";
+  const s = createGame({ ...config, humans: [{ id: "p1", name: "P1", color }] }, 3);
+  step(s);
+  const announced = s.survival?.arrivals.map((a) => [a.id, a.color]);
+  expect(announced?.map(([, c]) => c)).not.toContain(color);
+  runUntil(s, () => s.survival?.arrivals.length === 0);
+  expect(bots(s).map((t) => [t.id, t.color])).toEqual(announced);
+});

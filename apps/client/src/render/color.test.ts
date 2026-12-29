@@ -1,9 +1,9 @@
-import { BOTS } from "@tank/core";
+import { TANK_COLORS as COLORS } from "@tank/core";
 import { describe, expect, it } from "vitest";
 import { ART, PLAYERS, UI } from "../theme.ts";
 import { trimFor, colorDistance, luminance, readableOn, rgb } from "./color.ts";
 
-const TANK_COLORS = [...BOTS.map((b) => b.color), PLAYERS.p1, PLAYERS.p2];
+const TANK_COLORS = COLORS.map((c) => c.color);
 
 describe("rgb", () => {
   it("reads long and short hex", () => {
@@ -26,9 +26,16 @@ describe("luminance", () => {
 
 describe("readableOn", () => {
   it("keeps the name tags of today's tanks as they were", () => {
-    // Before readableOn, a hand-kept list said which tank colours take dark text.
-    const dark = new Set(["#ffc815", "#ff8a3c", "#12c2c9", "#ff8fd0"]);
+    const light = ["gold", "pink", "green", "lime", "sky", "orange", "teal"];
+    const dark = new Set<string>(COLORS.filter((c) => light.includes(c.id)).map((c) => c.color));
     for (const c of TANK_COLORS) expect(readableOn(c), c).toBe(dark.has(c) ? UI.ink : UI.white);
+  });
+  it("gives every tank colour a name that can be read", () => {
+    // Large bold text needs 3:1.
+    for (const c of TANK_COLORS) {
+      const [low = 0, high = 0] = [luminance(c), luminance(readableOn(c))].sort((x, y) => x - y);
+      expect((high + 0.05) / (low + 0.05), c).toBeGreaterThan(3);
+    }
   });
   it("picks dark text on light colours and white on dark ones", () => {
     expect(readableOn("#ffffff")).toBe(UI.ink);

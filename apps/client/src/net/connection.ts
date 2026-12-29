@@ -26,6 +26,8 @@ export type ConnectRequest =
 export interface Identity {
   name: string;
   token?: string;
+  /** Wanted tank colour. */
+  color?: string;
 }
 
 export interface Handlers {
@@ -85,11 +87,15 @@ export class Connection {
   static async open(
     url: string,
     request: ConnectRequest,
-    { name, token }: Identity,
+    { name, token, color }: Identity,
     handlers: Handlers,
   ): Promise<Connection> {
     const client = new Client(url);
-    const who: JoinOptions = { v: PROTOCOL_VERSION, name, ...(token ? { token } : {}) };
+    const who: JoinOptions = {
+      ...{ v: PROTOCOL_VERSION, name },
+      ...(token ? { token } : {}),
+      ...(color ? { color } : {}),
+    };
     const join = (): Promise<Room> => {
       if (request.kind === "quick") return client.joinOrCreate(ROOM_NAME, { ...who, quick: true });
       if (request.kind === "create")
@@ -106,6 +112,10 @@ export class Connection {
 
   chooseSide(side: TeamId): void {
     this.room.send(C2S.side, side);
+  }
+
+  chooseColor(color: string): void {
+    this.room.send(C2S.color, color);
   }
 
   sendInput(input: InputWire): void {

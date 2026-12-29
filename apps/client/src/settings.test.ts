@@ -1,3 +1,4 @@
+import { TANK_COLORS } from "@tank/core";
 import { expect, test } from "vitest";
 import {
   choose,
@@ -5,6 +6,7 @@ import {
   describeMatch,
   effective,
   hiddenDeviceOptions,
+  pickColor,
   shown,
   parseSettings,
   toGameConfig,
@@ -111,4 +113,21 @@ test("every mode adds its humans to the bots", () => {
     humans: [{ id: "p1" }],
   });
   expect(toGameConfig({ ...DEFAULTS, mode: "duo" }).humans).toHaveLength(2);
+});
+
+test("both people at this device keep their colours, which are never the same", () => {
+  const [first, second] = DEFAULTS.colors;
+  const other = TANK_COLORS[8].color;
+  const colors = (raw: unknown) => parseSettings(JSON.stringify({ colors: raw })).colors;
+  expect(colors([other, first])).toEqual([other, first]);
+  for (const raw of [[other, other], [other], ["red", other], "x", null, {}])
+    expect(colors(raw)).toEqual(DEFAULTS.colors);
+  expect(pickColor(DEFAULTS, 0, other).colors).toEqual([other, second]);
+  expect(pickColor(DEFAULTS, 1, other).colors).toEqual([first, other]);
+  expect(pickColor(DEFAULTS, 0, first).colors).toEqual([first, second]);
+  // Somebody playing alone may want the colour that is kept for the other one.
+  expect(pickColor(DEFAULTS, 0, second).colors).toEqual([second, first]);
+  expect(pickColor(DEFAULTS, 1, first).colors).toEqual([second, first]);
+  const { humans } = toGameConfig({ ...DEFAULTS, mode: "duo", colors: [other, first] });
+  expect(humans.map((h) => h.color)).toEqual([other, first]);
 });

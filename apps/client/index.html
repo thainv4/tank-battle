@@ -42,7 +42,9 @@
           <div class="formats" id="formats" role="group" aria-label="Thể thức"></div>
           <div class="picker" id="picker">
             <button class="ib" id="bPrevModel" aria-label="Mẫu xe trước">‹</button>
-            <div class="hero" id="heroPic" aria-hidden="true"></div>
+            <button class="hero" id="bColor" title="Màu xe" aria-label="Màu xe">
+              <span id="heroPic"></span>
+            </button>
             <div class="model">
               <p id="modelName" role="status"></p>
               <div class="dots" id="models" role="group" aria-label="Mẫu xe"></div>
@@ -125,6 +127,8 @@
             <div class="panel">
               <p id="roomInfo"></p>
               <ul class="players" id="players"></ul>
+              <div id="lobbyColors"></div>
+              <p id="colorNote" role="status"></p>
             </div>
             <div class="panel" id="progressCard" hidden>
               <h2>Thành tích của bạn</h2>
@@ -267,6 +271,15 @@
           <button class="btn" data-close>Xong</button>
         </div>
         <div id="opts"></div>
+      </div>
+    </dialog>
+    <dialog class="dlg" id="colors" aria-labelledby="colorsTitle">
+      <div class="panel">
+        <div class="head">
+          <h2 id="colorsTitle">Màu xe</h2>
+          <button class="btn" data-close>Xong</button>
+        </div>
+        <div id="colorOpts"></div>
       </div>
     </dialog>
     <dialog class="dlg" id="help" aria-labelledby="helpTitle">

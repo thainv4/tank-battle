@@ -11,7 +11,7 @@ import {
 } from "@tank/protocol";
 import { vi } from "../i18n/vi.ts";
 import { boomPicture, tankPicture, trackPicture } from "../render/art.ts";
-import { PLAYERS } from "../theme.ts";
+import { loadSettings } from "../settings.ts";
 import { byId, el, img } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 
@@ -65,6 +65,6 @@ function locked(needs: AchievementId): HTMLElement {
 }
 
 function pictureOf(slot: LookSlot, look: Look): string {
-  if (slot === "pattern") return tankPicture(PLAYERS.p1, false, 4, look);
+  if (slot === "pattern") return tankPicture(loadSettings().colors[0], false, 4, look);
   return slot === "track" ? trackPicture(look.track) : boomPicture(look.boom);
 }

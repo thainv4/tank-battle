@@ -6,7 +6,7 @@ import { maxLives } from "./lives.ts";
 import { distance } from "./math.ts";
 import { cellCenter } from "./maze.ts";
 import { pickOne } from "./rng.ts";
-import { createTank } from "./spawn.ts";
+import { botColors, createTank } from "./spawn.ts";
 import type { Difficulty, GameEvent, GameState, SurvivalState, Tank } from "./types.ts";
 
 /** Side of every bot in survival, so that they do not fight each other. */
@@ -63,8 +63,9 @@ type Point = Pick<Tank, "x" | "y">;
 function nextWave(state: GameState, run: SurvivalState, events: GameEvent[]): void {
   run.wave++;
   events.push({ type: "waveStarted", wave: run.wave });
+  const colors = botColors(state.config.humans);
   waveAt(run.wave).bots.forEach((botId, i) => {
-    const color = BOTS.find((b) => b.id === botId)?.color ?? "";
+    const color = colors[botId] ?? "";
     // The same bot comes again and again, but every tank needs an id of its own.
     const id = `${botId}#${state.nextId++}`;
     const left = SURVIVAL.warning + i * SURVIVAL.stagger;
@@ -90,7 +91,7 @@ function land(state: GameState, a: Arrival, events: GameEvent[]): void {
   }
   const bot = BOTS.find((b) => b.id === a.botId);
   if (!bot) return;
-  const spec = { ...bot, id: a.id };
+  const spec = { ...bot, id: a.id, color: a.color };
   state.tanks.push(createTank(state, spec, HORDE, a.botId, a, maxLives(state.config)));
 }
 

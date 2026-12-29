@@ -4,7 +4,7 @@ import type { MazeWire, SnapshotWire } from "./snapshot.ts";
 import type { RoomSettings } from "./room.ts";
 
 /** Raise when either side could no longer understand the other. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 export const ROOM_NAME = "battle";
 
 /** Server ticks per second, and how many of them pass between two snapshots (20 Hz). */
@@ -14,7 +14,13 @@ export const SNAPSHOT_EVERY = 3;
 export const RECONNECT_SECONDS = 20;
 
 /** Client → server message types. */
-export const C2S = { input: "i", start: "start", side: "side", ping: "p" } as const;
+export const C2S = {
+  input: "i",
+  start: "start",
+  side: "side",
+  color: "color",
+  ping: "p",
+} as const;
 /** Server → client message types. */
 export const S2C = {
   welcome: "welcome",
@@ -35,6 +41,8 @@ export const JOIN_ERROR = {
 export interface JoinOptions {
   v: number;
   name: string;
+  /** Wanted tank colour, one of `TANK_COLORS`; whoever is in the room already keeps theirs. */
+  color?: string;
   /** Access token of the account service; without it the player is anonymous. */
   token?: string;
   /** Quick match: join any public room, with the default settings. */

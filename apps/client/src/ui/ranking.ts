@@ -11,7 +11,7 @@ import { vi } from "../i18n/vi.ts";
 import { ApiError, type AccountClient } from "../net/account.ts";
 import { loadLook, saveLook } from "../look-store.ts";
 import { heroPicture, tankPicture } from "../render/art.ts";
-import { PLAYERS } from "../theme.ts";
+import { loadSettings } from "../settings.ts";
 import { byId, el, img } from "./dom.ts";
 import { AuthDialog, type AuthMode } from "./auth-dialog.ts";
 import { GOOGLE_CLIENT_ID, googleButton } from "./google.ts";
@@ -171,7 +171,7 @@ export class Ranking {
 
   /** The tank of the person at this device. */
   private showOwn(look: Look): void {
-    byId("profilePic").replaceChildren(img(heroPicture(PLAYERS.p1, look)));
+    byId("profilePic").replaceChildren(img(heroPicture(loadSettings().colors[0], look)));
   }
 
   private showProfile({ name, rating, rank, games, wins }: Profile): void {

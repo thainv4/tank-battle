@@ -1,7 +1,7 @@
 import type { AchievementId, Look, LookSlot } from "@tank/protocol";
 import type { Award } from "../game/standings.ts";
 import type { MapId } from "../render/maps/index.ts";
-import type { GameMode, ItemId, PowerupId, TeamId } from "@tank/core";
+import type { GameMode, ItemId, PowerupId, TankColorId, TeamId } from "@tank/core";
 
 /** Every piece of player-facing text. */
 export const vi = {
@@ -193,6 +193,14 @@ export const vi = {
     matches100: "Lão làng: chơi 100 trận",
   } satisfies Record<AchievementId, string>,
   earned: "Đã đạt",
+  color: "Màu xe",
+  colorOf: (name: string) => `Màu xe của ${name}`,
+  colorTakenBy: (color: string, name: string) => `${color}, ${name} đang dùng`,
+  colors: {
+    ...{ gold: "Vàng", pink: "Hồng", green: "Xanh lá", brown: "Nâu" },
+    ...{ lime: "Xanh nõn chuối", sky: "Xanh da trời", orange: "Cam", blue: "Xanh dương" },
+    ...{ slate: "Xám", teal: "Xanh ngọc", red: "Đỏ", purple: "Tím" },
+  } satisfies Record<TankColorId, string>,
   looks: {
     slots: {
       model: "Mẫu xe",
@@ -201,7 +209,7 @@ export const vi = {
       boom: "Kiểu nổ của xe bạn hạ",
     },
     model: {
-      plain: "Thép vàng",
+      plain: "Xe Thép",
       crab: "Cua Nhỏ",
       cat: "Mèo Con",
       dino: "Khủng Long",
@@ -306,6 +314,7 @@ export const vi = {
     toLobby: "Về phòng chờ…",
     watching: "Bạn đã bị hạ, chờ ván sau nhé",
     joinSide: "Sang đội này",
+    colorTaken: "Màu của bạn đã có người chọn, hãy chọn màu khác nhé.",
     seats: "Số xe trong trận",
     fill: "Máy lấp chỗ trống",
     target: "Thắng trước",

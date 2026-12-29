@@ -32,6 +32,14 @@ test("two friends meet by room code, play, and survive a reload", async ({ page,
   await expect(other.getByRole("button", { name: "Bắt đầu" })).toBeHidden();
   await noSidewaysScroll(page);
 
+  // Both wanted gold: the first one has it.
+  const colors = (p: Page) => p.locator("#lobbyColors");
+  await expect(other.locator("#colorNote")).toContainText("đã có người chọn");
+  await expect(colors(other).getByRole("button", { name: "Vàng, Thái đang dùng" })).toBeDisabled();
+  await colors(other).getByRole("button", { name: "Đỏ" }).click();
+  await expect(other.locator("#colorNote")).toBeEmpty();
+  await expect(colors(page).getByRole("button", { name: "Đỏ, Lan đang dùng" })).toBeDisabled();
+
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   for (const p of [page, other]) {
     await expect(p.locator("#game")).toBeVisible();

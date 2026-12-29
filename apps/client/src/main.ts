@@ -19,7 +19,7 @@ import { API_URL } from "./net/endpoints.ts";
 import { OnlineSession } from "./net/online-session.ts";
 import { MAPS } from "./render/maps/index.ts";
 import { Renderer } from "./render/renderer.ts";
-import { effective, loadSettings, saveSettings, type Settings } from "./settings.ts";
+import { effective, loadSettings, pickColor, saveSettings, type Settings } from "./settings.ts";
 import { isCalm, setMotion } from "./motion.ts";
 import { isDialogOpen, setUpDialog } from "./ui/dialog.ts";
 import { byId } from "./ui/dom.ts";
@@ -63,7 +63,13 @@ for (const node of document.querySelectorAll(".version"))
 const accounts = new AccountClient(API_URL, localStorage);
 const progress = new Progress(accounts);
 const online = new Online({
-  identify: (name) => accounts.identify(name, loadLook().model),
+  identify: async (name) => ({
+    ...(await accounts.identify(name, loadLook().model)),
+    color: settings.colors[0],
+  }),
+  onColor: (color) => {
+    if (color !== settings.colors[0]) applySettings(pickColor(settings, 0, color));
+  },
   onSession: startOnline,
   onPing: (ms) => {
     hud.setPing(ms);

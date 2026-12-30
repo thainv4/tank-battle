@@ -32,7 +32,7 @@ import {
 import { clashBullets, moveBullet, pushOutOfWalls, separateTanks, wallDistSq } from "./physics.ts";
 import { nextRandom, randomInt, shuffle } from "./rng.ts";
 import { areFoes, isSpared, isTeamId, livingSides, sidePicker, TEAMS } from "./sides.ts";
-import { createTank, startCells } from "./spawn.ts";
+import { botColors, createTank, startCells } from "./spawn.ts";
 import { pauseOf, startSurvival, stepSurvival } from "./survival.ts";
 import type {
   ControlMode,
@@ -111,9 +111,10 @@ export function createGame(config: GameConfig, seed: number): GameState {
   ).slice(0, config.bots);
   // Sides are dealt in this order: sorted, one side would always get the stronger bots.
   if (!ctf) roster.sort((a, b) => a - b);
+  const colors = botColors(config.humans);
   for (const i of roster) {
     const bot = BOTS[i];
-    if (bot) tanks.push(spawn(bot, bot.id));
+    if (bot) tanks.push(spawn({ ...bot, color: colors[bot.id] ?? bot.color }, bot.id));
   }
   if (new Set(tanks.map((t) => t.id)).size !== tanks.length)
     throw new Error("createGame: duplicate tank id");

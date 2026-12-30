@@ -3,6 +3,7 @@ import manifest from "../package.json" with { type: "json" };
 
 interface DebugTank {
   id: string;
+  color: string;
   moving: boolean;
   aiming: boolean;
   cooldown: number;
@@ -327,7 +328,7 @@ test("the arrows and a swipe change the model", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(x - 80, y, { steps: 4 });
   await page.mouse.up();
-  await expect(name).toHaveText("Thép vàng");
+  await expect(name).toHaveText("Xe Thép");
 });
 
 test("the menu says which version this is", async ({ page }) => {
@@ -338,7 +339,7 @@ test("the model chosen in the menu is driven, and still chosen after a reload", 
   page,
 }) => {
   const models = page.getByRole("group", { name: "Mẫu xe" });
-  await expect(models.getByRole("button", { name: "Thép vàng" })).toHaveAttribute(
+  await expect(models.getByRole("button", { name: "Xe Thép" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -356,6 +357,24 @@ test("the model chosen in the menu is driven, and still chosen after a reload", 
       ).tankDebug().looks,
   );
   expect(looks.p1?.model).toBe("cat");
+});
+
+test("both people choose a colour, and no two tanks have the same", async ({ page }) => {
+  await pick(page, "2 người");
+  await page.locator("#bColor").click();
+  const first = page.getByRole("group", { name: "Màu xe của P1" });
+  const second = page.getByRole("group", { name: "Màu xe của P2" });
+  await expect(first.getByRole("button", { name: "Hồng, P2 đang dùng" })).toBeDisabled();
+  await second.getByRole("button", { name: "Đỏ" }).click();
+  await first.getByRole("button", { name: "Xanh dương" }).click();
+  await expect(first.getByRole("button", { name: "Đỏ, P2 đang dùng" })).toBeDisabled();
+  await expect(second.getByRole("button", { name: "Xanh dương, P1 đang dùng" })).toBeDisabled();
+  await page.reload();
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  const colors = await page.evaluate(() => window.tankDebug()?.state.tanks.map((t) => t.color));
+  expect(colors?.slice(0, 2)).toEqual(["#3f8cff", "#ff4d5e"]);
+  expect(colors).toHaveLength(8);
+  expect(new Set(colors).size).toBe(8);
 });
 
 test("settings survive a reload and nothing scrolls sideways", async ({ page }) => {

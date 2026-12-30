@@ -268,7 +268,7 @@ Số đo trước khi làm (6 bot, kiểu `spin`, 500 ván mỗi bản đồ, se
   để phân biệt các xe. API kiểm tra quyền dùng; không món nào đổi sức mạnh hay kích thước xe.
   *Xong khi:* người khác trong phòng thấy đúng ngoại hình; món chưa mở khoá bị từ chối; 6 xe vẫn dễ phân biệt ở 390px.
 
-- [x] **8.6 Mẫu xe.** (vừa, cần 8.5) Năm mẫu: Thép vàng, Cua Nhỏ, Mèo Con, Khủng Long, Voi Chiến; vẽ trong `render/tanks.ts`,
+- [x] **8.6 Mẫu xe.** (vừa, cần 8.5) Năm mẫu: Xe Thép (trước đây: Thép vàng), Cua Nhỏ, Mèo Con, Khủng Long, Voi Chiến; vẽ trong `render/tanks.ts`,
   chọn ở menu trước trận, mở sẵn cho mọi người. Chỉ khác hình vẽ; hoa văn đã mở khoá vẫn hiện trên mọi mẫu.
   Máy nhớ lựa chọn và gửi lên tài khoản khi vào phòng online. Tăng `PROTOCOL_VERSION` lên 7.
   *Xong khi:* người khác trong phòng thấy đúng mẫu; đổi mẫu không đổi luật chơi; chọn được ở 390px.
@@ -357,6 +357,13 @@ Chỉ sửa client: luật chơi và tin nhắn mạng giữ nguyên. Mẫu đ�
   ngược chuyển sang CPU. Trình duyệt không có `OffscreenCanvas` thì vẽ ngay trên trang như trước.
   *Xong khi:* qua lại giữa menu và các trang khác không có khung nào dài hơn 50 ms.
 - [ ] **12.5 Đo trên điện thoại thật.** (nhỏ, cần 12.3) Xem “Theo máy” có chọn đúng mức trên máy yếu và máy vừa.
+
+## Phase 13 — Màu xe
+
+- [x] **13.1 Chọn màu xe.** (vừa) 12 màu trong `data/players.ts`, chọn ở menu (cả hai người chung máy) và ở phòng chờ online.
+  Xe máy bị người chơi lấy màu thì đổi sang màu còn trống (`botColors`). Online: ai chọn trước được trước, server quyết định.
+  Sinh tồn: xe máy cùng loại vẫn cùng màu nhau. Tăng `PROTOCOL_VERSION` lên 8; luật chơi không đổi.
+  *Xong khi:* không có hai xe trùng màu trong trận; vào phòng mà màu của mình đã có người giữ thì được báo và chọn lại.
 
 ---
 

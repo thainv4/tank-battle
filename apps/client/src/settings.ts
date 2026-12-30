@@ -6,7 +6,7 @@ import type {
   HumanSpec,
   MapStyle,
 } from "@tank/core";
-import { hasTeams, TEAMS } from "@tank/core";
+import { hasTeams, isTankColor, TEAMS } from "@tank/core";
 import { TEAM_SIZE } from "@tank/protocol";
 import { vi } from "./i18n/vi.ts";
 import { DEFAULT_MAP, isMapId, type MapId } from "./render/maps/index.ts";
@@ -33,6 +33,8 @@ export interface Settings {
   target: number;
   /** The map to look at; plays no part in the rules. */
   scene: MapId;
+  /** Tank colours of the first and the second person at this device, never the same. */
+  colors: readonly [string, string];
   /** Master switch, the button in the game. */
   sound: boolean;
   /** Volume: 0 = silent, 1 = low, 2 = high. */
@@ -50,6 +52,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
+  colors: [PLAYERS.p1, PLAYERS.p2],
   format: "ffa",
   control: "spin",
   mode: "solo",
@@ -72,7 +75,7 @@ export const DEFAULTS: Settings = {
 
 type DeviceKey =
   ("effects" | "music" | "vibration" | "motion") | ("graphics" | "weather" | "buttons" | "hand");
-type MatchKey = Exclude<keyof Settings, DeviceKey | "scene" | "sound">;
+type MatchKey = Exclude<keyof Settings, DeviceKey | "scene" | "sound" | "colors">;
 
 const onOff: Option["choices"] = [
   [true, vi.on],
@@ -183,6 +186,21 @@ export function choose(s: Settings, key: MatchKey | DeviceKey, value: Value): Se
   return { ...s, [key]: value, sound: s.sound || louder };
 }
 
+/** Give person 0 or 1 a colour. If the other one has it, the two swap. */
+export function pickColor(s: Settings, person: 0 | 1, color: string): Settings {
+  const old = s.colors[person];
+  const other = s.colors[person ? 0 : 1];
+  const rest = other === color ? old : other;
+  return { ...s, colors: person ? [rest, color] : [color, rest] };
+}
+
+function parseColors(raw: unknown): Settings["colors"] {
+  const [first, second] = Array.isArray(raw) ? (raw as unknown[]) : [];
+  return isTankColor(first) && isTankColor(second) && first !== second
+    ? [first, second]
+    : DEFAULTS.colors;
+}
+
 const STORAGE_KEY = "tank.settings.v1";
 
 /** Keep only known keys holding allowed values; anything else falls back to the default. */
@@ -203,6 +221,7 @@ export function parseSettings(raw: string | null): Settings {
     ...(Object.fromEntries(valid) as Partial<Settings>),
     ...(typeof source.scene === "string" && isMapId(source.scene) ? { scene: source.scene } : {}),
     ...(typeof source.sound === "boolean" ? { sound: source.sound } : {}),
+    colors: parseColors(source.colors),
   };
 }
 
@@ -222,19 +241,19 @@ export function saveSettings(s: Settings): void {
   }
 }
 
-const HUMANS: Record<Mode, HumanSpec[]> = {
-  solo: [{ id: "p1", name: vi.you, color: PLAYERS.p1 }],
-  duo: [
-    { id: "p1", name: vi.player(1), color: PLAYERS.p1 },
-    { id: "p2", name: vi.player(2), color: PLAYERS.p2 },
-  ],
-};
+function peopleOf({ mode, colors: [first, second] }: Settings): HumanSpec[] {
+  if (mode === "solo") return [{ id: "p1", name: vi.you, color: first }];
+  return [
+    { id: "p1", name: vi.player(1), color: first },
+    { id: "p2", name: vi.player(2), color: second },
+  ];
+}
 
 /** Translate menu settings into a core game config. */
 export function toGameConfig(chosen: Settings): GameConfig {
   const s = effective(chosen);
   const teams = hasTeams(s.format);
-  const people = HUMANS[s.mode];
+  const people = peopleOf(s);
   return {
     rules: "arcade",
     mode: s.format,

@@ -1,6 +1,6 @@
 import type { Room as ClientRoom } from "@colyseus/sdk";
 import { boot, type ColyseusTestServer } from "@colyseus/testing";
-import { replayMatch, type MatchRecord } from "@tank/core";
+import { BOTS, PLAYER_COLORS, replayMatch, type MatchRecord } from "@tank/core";
 import {
   C2S,
   decodeSnapshot,
@@ -410,4 +410,54 @@ test("a flood of messages gets the sender disconnected, not the room", async () 
   await vi.waitFor(() => {
     expect(a.lobby?.players.some((p) => p.name === "Phá" && p.connected)).toBe(false);
   });
+});
+
+test("nobody can have the colour somebody else in the room chose first", async () => {
+  const [gold, pink] = PLAYER_COLORS as [string, string];
+  const [bot] = BOTS;
+  const red = bot?.color ?? "";
+  const settings = { bots: true, seats: 6, target: 1 } as never;
+  const a = await create(options("An", { settings, color: pink }));
+  const b = await join(a.room.roomId, options("Bình", { color: pink }));
+  const c = await join(a.room.roomId, options("Chi", { color: "url(evil)" }));
+  const colors = () => a.lobby?.players.map((p) => p.color);
+  const third = PLAYER_COLORS[2];
+  await vi.waitFor(() => {
+    expect(colors()).toEqual([pink, gold, third]);
+  });
+  b.room.send(C2S.color, pink); // An's
+  b.room.send(C2S.color, "#123456");
+  b.room.send(C2S.color, { evil: true });
+  b.room.send(C2S.color, red);
+  await vi.waitFor(() => {
+    expect(colors()).toEqual([pink, red, third]);
+  });
+  // Free again once the owner has another one, or has left.
+  c.room.send(C2S.color, gold);
+  await vi.waitFor(() => {
+    expect(colors()).toEqual([pink, red, gold]);
+  });
+  await c.room.leave();
+  await vi.waitFor(() => {
+    expect(colors()).toEqual([pink, red]);
+  });
+  b.room.send(C2S.color, gold);
+  a.room.send(C2S.color, red); // Bình had it until just now, or still has it
+  await vi.waitFor(() => {
+    expect(colors()?.[1]).toBe(gold);
+  });
+  a.room.send(C2S.color, red);
+  await vi.waitFor(() => {
+    expect(colors()).toEqual([red, gold]);
+  });
+  a.room.send(C2S.start);
+  await vi.waitFor(() => {
+    expect(a.rounds).toHaveLength(1);
+  });
+  b.room.send(C2S.color, pink); // too late
+  await pause(50);
+  expect(colors()).toEqual([red, gold]);
+  const tanks = a.rounds[0]?.tanks.map((t) => t.color) ?? [];
+  expect(tanks.slice(0, 2)).toEqual([red, gold]);
+  expect(new Set(tanks).size).toBe(6);
 });

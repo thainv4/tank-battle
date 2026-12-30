@@ -20,6 +20,7 @@ import {
 } from "../online-settings.ts";
 import { heroPicture, tankPicture, teamPicture } from "../render/art.ts";
 import { PLAYERS, TEAM_COLORS } from "../theme.ts";
+import { ColorPicker } from "./color-picker.ts";
 import { byId, el, img } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { OptionGroups } from "./options.ts";
@@ -38,6 +39,8 @@ const MATES = [
 export interface OnlineHost {
   /** Who is playing; `name` is what was typed into the form. */
   identify: (name: string) => Promise<Identity>;
+  /** The room gave the person this colour, which they had asked for. */
+  onColor: (color: string) => void;
   /** A match began on the server, or there is none any more. */
   onSession: (session: OnlineSession | null) => void;
   /** Round trip in ms, null while the connection is gone. */
@@ -55,6 +58,9 @@ export class Online {
   private session: OnlineSession | null = null;
   private lobby: LobbyState | null = null;
   private you = "";
+  private readonly colors: ColorPicker;
+  /** The colour asked for, until the room has decided. */
+  private wanted: string | null = null;
   private startsAt: number | null = null;
   private busy = false;
 
@@ -68,6 +74,13 @@ export class Online {
     });
     this.showOptions();
     byId("roomOpts").replaceChildren(...this.groups.nodes);
+
+    this.colors = new ColorPicker((color) => {
+      this.wanted = color;
+      byId("colorNote").textContent = "";
+      this.connection?.chooseColor(color);
+    });
+    byId("lobbyColors").replaceChildren(this.colors.node);
 
     byId("mates").replaceChildren(
       ...MATES.map(([color, model]) => img(heroPicture(color, { ...PLAIN_LOOK, model }))),
@@ -140,7 +153,9 @@ export class Online {
       if (!net) throw new Error("offline");
       const { name } = this.settings;
       // The seat already knows who is coming back.
-      const who = quiet ? { name } : await this.host.identify(name);
+      const who: Identity = quiet ? { name } : await this.host.identify(name);
+      this.wanted = who.color ?? null;
+      byId("colorNote").textContent = "";
       this.connection = await net.Connection.open(SERVER_URL, request, who, {
         welcome: (you) => (this.you = you),
         lobby: (lobby) => {
@@ -217,7 +232,23 @@ export class Online {
           })
         : this.rows(lobby, lobby.players, lobby.settings.seats)),
     );
+    this.showColors(lobby);
     this.showStatus();
+  }
+
+  /** The colours, and whether the one asked for was to be had: the first to ask gets it. */
+  private showColors({ players }: LobbyState): void {
+    const own = players.find((p) => p.id === this.you)?.color ?? "";
+    const taken = new Map(
+      players.filter((p) => p.id !== this.you).map((p) => [p.color, p.name] as const),
+    );
+    this.colors.show(vi.color, own, taken);
+    const { wanted } = this;
+    if (wanted === null) return;
+    if (own === wanted) this.host.onColor(own);
+    else if (taken.has(wanted)) byId("colorNote").textContent = vi.online.colorTaken;
+    else return; // news from before the room heard of it
+    this.wanted = null;
   }
 
   /** The people, then what becomes of the seats nobody took. */

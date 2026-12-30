@@ -5,8 +5,16 @@ import { loadLook, saveLook } from "../look-store.ts";
 import { heroPicture } from "../render/art.ts";
 import { MAPS, type MapId } from "../render/maps/index.ts";
 import { mapPicture } from "../render/maps/picture.ts";
-import { choose, describeMatch, hiddenOptions, MATCH_OPTIONS, type Settings } from "../settings.ts";
-import { PLAYERS } from "../theme.ts";
+import {
+  choose,
+  describeMatch,
+  effective,
+  hiddenOptions,
+  MATCH_OPTIONS,
+  pickColor,
+  type Settings,
+} from "../settings.ts";
+import { ColorPicker } from "./color-picker.ts";
 import { setUpDialog } from "./dialog.ts";
 import { byId, el, img } from "./dom.ts";
 import { helpContent } from "./help.ts";
@@ -31,6 +39,9 @@ export class Menu {
   /** Maps without a picture so far. */
   private waiting: [MapId, HTMLButtonElement][] = [];
   private painting = false;
+  private readonly colors: readonly [ColorPicker, ColorPicker];
+  /** The finger that was lifted last had changed the model: that is no tap on the picture. */
+  private swiped = false;
   private readonly dots = new Map<Look["model"], HTMLButtonElement>();
 
   constructor(settings: Settings, onChange: (s: Settings) => void, onStart: () => void) {
@@ -50,6 +61,17 @@ export class Menu {
     byId("bCustom").addEventListener("click", () => {
       custom.showModal();
     });
+    const picker = (person: 0 | 1) =>
+      new ColorPicker((color) => {
+        onChange(pickColor(this.settings, person, color));
+      });
+    this.colors = [picker(0), picker(1)];
+    byId("colorOpts").replaceChildren(...this.colors.map((c) => c.node));
+    const colors = setUpDialog("colors");
+    byId("bColor").addEventListener("click", (e) => {
+      const byKey = e.detail === 0;
+      if (byKey || !this.swiped) colors.showModal();
+    });
     for (const [format, name] of Object.entries(vi.format) as [GameMode, string][]) {
       const node = el("button", {}, name);
       node.type = "button";
@@ -67,6 +89,7 @@ export class Menu {
   update(settings: Settings): void {
     this.settings = settings;
     this.showModel();
+    this.showColors();
     const { name, note } = vi.scene[settings.scene];
     byId("mapName").textContent = name;
     byId("mapNote").textContent = note;
@@ -142,7 +165,8 @@ export class Menu {
     addEventListener("pointerup", (e) => {
       const way = from === null ? 0 : e.clientX - from;
       from = null;
-      if (Math.abs(way) >= SWIPE) this.turn(way < 0 ? 1 : -1);
+      this.swiped = Math.abs(way) >= SWIPE;
+      if (this.swiped) this.turn(way < 0 ? 1 : -1);
     });
     addEventListener("pointercancel", () => {
       from = null;
@@ -159,9 +183,20 @@ export class Menu {
     this.showModel();
   }
 
+  private showColors(): void {
+    const [first, second] = this.settings.colors;
+    const [one, two] = this.colors;
+    byId("bColor").style.setProperty("--tank", first);
+    const duo = effective(this.settings).mode === "duo";
+    const [name, mate] = [vi.player(1), vi.player(2)];
+    one.show(duo ? vi.colorOf(name) : vi.color, first, new Map(duo ? [[second, mate]] : []));
+    two.show(vi.colorOf(mate), second, new Map([[first, name]]));
+    two.node.hidden = !duo;
+  }
+
   private showModel(): void {
     const look = loadLook();
-    byId("heroPic").replaceChildren(img(heroPicture(PLAYERS.p1, look)));
+    byId("heroPic").replaceChildren(img(heroPicture(this.settings.colors[0], look)));
     byId("modelName").textContent = vi.looks.model[look.model];
     this.dots.forEach((node, model) => {
       press(node, model === look.model);

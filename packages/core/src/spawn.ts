@@ -1,4 +1,5 @@
-import { BOT_TUNING } from "./data/bots.ts";
+import { BOT_TUNING, BOTS } from "./data/bots.ts";
+import { PLAYER_COLORS } from "./data/players.ts";
 import { noBuffs } from "./data/powerups.ts";
 import { distance } from "./math.ts";
 import { cellCenter, lineOfSight } from "./maze.ts";
@@ -35,6 +36,18 @@ export function startCells(
     if (chosen.length === count) return chosen;
   }
   return cells.slice(0, count);
+}
+
+/**
+ * The colour of every bot of the roster, by its id: its own, or a free one when a person has that.
+ * Depends on nothing but the people, so a bot looks the same in every round.
+ */
+export function botColors(humans: readonly HumanSpec[]): Record<string, string> {
+  const taken = new Set(humans.map((h) => h.color));
+  const spare = PLAYER_COLORS.filter((c) => !taken.has(c));
+  return Object.fromEntries(
+    BOTS.map(({ id, color }) => [id, taken.has(color) ? (spare.shift() ?? color) : color]),
+  );
 }
 
 /** A fresh tank at a point, facing anywhere. */

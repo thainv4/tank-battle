@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { Room, ServerError, type Client } from "@colyseus/core";
-import { hasTeams, isTeamId, PLAYER_COLORS, TEAMS, type TeamId } from "@tank/core";
+import { hasTeams, isTankColor, isTeamId, PLAYER_COLORS, TEAMS, type TeamId } from "@tank/core";
 import {
   C2S,
   CODE_LENGTH,
@@ -126,6 +126,12 @@ export function battleRoom(services: Services): new () => BattleRoomView {
         seat.side = raw;
         this.sendLobby();
       });
+      this.onMessage(C2S.color, (client, raw: unknown) => {
+        const seat = this.allow(client);
+        if (!seat || this.running || !this.isFree(raw)) return;
+        seat.color = raw;
+        this.sendLobby();
+      });
       this.onMessage(C2S.ping, (client, raw: unknown) => {
         if (this.allow(client) && typeof raw === "number") client.send(S2C.pong, raw);
       });
@@ -154,10 +160,11 @@ export function battleRoom(services: Services): new () => BattleRoomView {
       if (account && taken.some((s) => s.account?.sub === account.sub))
         throw new ServerError(JOIN_ERROR.alreadyInRoom, "this account is already in the room");
       const index = PLAYER_COLORS.findIndex((_, i) => !taken.some((s) => s.id === `p${i + 1}`));
+      const { color } = asObject(options);
       const seat: Seat = {
         id: `p${index + 1}`,
         name: account?.name ?? parseName(asObject(options).name) ?? NAMELESS,
-        color: PLAYER_COLORS[index] ?? "",
+        color: this.isFree(color) ? color : (PLAYER_COLORS.find((c) => this.isFree(c)) ?? ""),
         side: hasTeams(this.settings.mode) ? this.smallerSide() : null,
         account,
         connected: true,
@@ -290,6 +297,11 @@ export function battleRoom(services: Services): new () => BattleRoomView {
       const result = running.game.result(running.id, this.quick, running.startedAt, new Date());
       if (!result.players.some((p) => p.userId !== null)) return;
       services.background.add(services.report(result), `match ${running.id}: result not reported`);
+    }
+
+    /** A colour that nobody in the room has, not even somebody whose connection is gone just now. */
+    private isFree(color: unknown): color is string {
+      return isTankColor(color) && ![...this.seats.values()].some((s) => s.color === color);
     }
 
     /** People on a side of a team game. */

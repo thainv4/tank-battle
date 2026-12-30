@@ -279,10 +279,39 @@ test("bots fight behind the menu, unless less movement is wanted", async ({ page
     return (await picture()) !== before;
   };
   expect(await page.evaluate(() => window.tankDebug())).toBeNull();
-  expect(await moves()).toBe(true);
+  // The map behind them is still being painted when the page opens.
+  await expect.poll(moves, { timeout: 15_000 }).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForTimeout(100);
   expect(await moves()).toBe(false);
+});
+
+test("another page keeps the picture of the menu instead of painting a new one", async ({
+  page,
+}) => {
+  const canvas = page.locator("#cv");
+  await expect(canvas).not.toHaveClass(/waiting/);
+  await page.evaluate(() => {
+    const cv = document.getElementById("cv") as HTMLCanvasElement;
+    // Any change of its size clears a canvas and means that the map is painted again.
+    new MutationObserver(() => (cv.dataset.changed = "yes")).observe(cv, {
+      attributeFilter: ["width", "height", "class"],
+    });
+  });
+  await page.locator("#bOnline").click();
+  await expect(page.locator("#online")).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.locator("#bOnlineBack").click();
+  await expect(page.locator("#menu")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await canvas.getAttribute("data-changed")).toBeNull();
+});
+
+test("the countdown only goes on once the arena can be seen", async ({ page }) => {
+  await page.locator("#bStart").click();
+  await expect(page.locator("#cv")).not.toHaveClass(/waiting/);
+  expect(await page.evaluate(() => window.tankDebug()?.phase)).toBe("count");
+  await waitForPlay(page);
 });
 
 test("the arrows and a swipe change the model", async ({ page }) => {
